@@ -1,0 +1,173 @@
+// Entry point: loads assets, builds the station and the sky, and runs the loop.
+import * as THREE from 'three';
+import { Renderer } from './render/renderer.js';
+import { loadTextures } from './render/textures.js';
+import { createNoiseVolume } from './render/glsl.js';
+import { createEarth } from './render/earth.js';
+import { createSky } from './render/sky.js';
+import { createStationMaterials, lighting } from './render/materials.js';
+import { buildStationMeshes, createGlassMaterial } from './render/stationBuilder.js';
+import { loadBake } from './render/bake.js';
+import { buildStation } from './scene/stationDef.js';
+import { buildSurfaceMeshes } from './scene/geometry.js';
+import { StaticWorld } from './sim/physics.js';
+import { Player } from './game/player.js';
+import { OrbitClock, SUN_E } from './game/world.js';
+import { pickQuality } from './engine/quality.js';
+
+const params = new URLSearchParams(location.search);
+const quality = pickQuality(params);
+const canvas = document.getElementById('view');
+const loadingText = document.getElementById('loading-text');
+const loadingBar = document.getElementById('loading-bar');
+const api = (window.__iss = { ready: false, quality });
+
+async function main() {
+  const R = new Renderer(canvas, quality);
+  addEventListener('resize', () => R.resize());
+  const noise = createNoiseVolume();
+
+  loadingText.textContent = 'Loading textures';
+  const tex = await loadTextures(R.gl, (f) => { loadingBar.style.width = `${Math.round(f * 70)}%`; });
+  tex.detailNormal = tex.detailNormal || tex.detailNormal;
+
+  loadingText.textContent = 'Building the station';
+  const station = buildStation();
+  const world = new StaticWorld(station.colliders);
+  const atlas = buildSurfaceMeshes(station).atlas;
+  const bake = await loadBake(atlas);
+  loadingBar.style.width = '80%';
+  const mats = createStationMaterials({ ...tex, detailNormal: tex.detailNormal ?? tex.detailNormal }, bake.lightmap);
+  const glass = createGlassMaterial(tex.smudge);
+  const built = buildStationMeshes(station, mats, { glassMaterial: glass });
+  R.scene.add(built.root);
+
+  // ---- sunlight
+  const sun = new THREE.DirectionalLight(0xffffff, SUN_E);
+  sun.castShadow = quality.shadows !== false;
+  sun.shadow.mapSize.set(quality.shadowSize ?? 4096, quality.shadowSize ?? 4096);
+  const sc = sun.shadow.camera; sc.left = -17; sc.right = 17; sc.top = 17; sc.bottom = -17; sc.near = 0.5; sc.far = 60;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
+  const stationCenter = new THREE.Vector3(1, -0.5, -0.4);
+  sun.target.position.copy(stationCenter);
+  R.scene.add(sun, sun.target);
+
+  // ---- Earth and sky
+  const earth = createEarth({ textures: tex, noise, quality });
+  const sky = createSky({ noise, quality });
+  sky.setTextures(tex);
+  R.spaceScene.add(sky.group, earth.group);
+
+  // ---- orbit
+  const clock = new OrbitClock({ epochMs: params.has('now') ? Date.now() : undefined });
+  if (params.has('t')) clock.setTime(parseFloat(params.get('t')));
+
+  // ---- player
+  const player = new Player(world, station.rails, R.camera);
+  player.spawn(station.spawn.p, station.spawn.lookAt);
+  player.bindInput(canvas);
+  canvas.addEventListener('click', () => { if (!api.manual) canvas.requestPointerLock?.(); });
+
+  // ---- reflection capture for glass (interior only)
+  const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+  const cubeCam = new THREE.CubeCamera(0.05, 50, cubeRT);
+  cubeCam.position.set(...station.cupolaCenter);
+  R.scene.add(cubeCam);
+  glass.uniforms.uEnv.value = cubeRT.texture;
+  const pmrem = new THREE.PMREMGenerator(R.gl);
+  let envPM = null;
+  const captureEnv = () => {
+    const vis = [];
+    built.root.traverse((o) => { if (o.material === glass) { vis.push(o); o.visible = false; } });
+    R.gl.shadowMap.needsUpdate = true;
+    cubeCam.update(R.gl, R.scene);
+    envPM?.dispose();
+    envPM = pmrem.fromCubemap(cubeRT.texture);
+    for (const m of [...Object.values(mats.surfaces), ...Object.values(mats.props)]) { m.envMap = envPM.texture; m.envMapIntensity = m === mats.props.metal || m === mats.props.blueRail ? 1.0 : 0.6; m.needsUpdate = true; }
+    vis.forEach((o) => (o.visible = true));
+  };
+
+  // ---- HUD (minimal for now)
+  const hud = document.getElementById('hud');
+  if (params.has('nohud')) hud.style.display = 'none';
+  hud.innerHTML = '<div id="crosshair"></div><div id="zone"></div><div id="prof"></div>';
+  const zoneEl = document.getElementById('zone'), profEl = document.getElementById('prof');
+  let showProf = params.has('prof');
+  addEventListener('keydown', (e) => {
+    if (e.code === 'F3') { showProf = !showProf; e.preventDefault(); }
+    if (e.code === 'BracketRight') clock.timeScale = Math.min(600, clock.timeScale * (clock.timeScale < 10 ? 10 : 6));
+    if (e.code === 'BracketLeft') clock.timeScale = Math.max(1, clock.timeScale / (clock.timeScale <= 10 ? 10 : 6));
+  });
+
+  const applyOrbit = (dt) => {
+    const o = clock.update(dt);
+    const sunE = new THREE.Vector3(SUN_E, SUN_E, SUN_E);
+    earth.update(o.earthCenter, o.earthQuat, o.sunDir, sunE, clock.t, o.cloudRot, dt * clock.timeScale);
+    sky.update({ eciToBody: o.eciToBody, sunDir: o.sunDir, sunVisible: o.sunVisible, sunColor: o.sunColor, moonDir: o.moonDir, moonDistKm: o.moonDistKm, earthCenter: o.earthCenter, dt, sunE: SUN_E, earthshine: 0.02 });
+    sun.color.copy(o.sunColor);
+    sun.intensity = SUN_E * o.sunVisible;
+    sun.position.copy(stationCenter).addScaledVector(o.sunDir, 30);
+    sun.visible = o.sunVisible > 0.001;
+    lighting.uEarthshine.value.copy(o.earthshine);
+    glass.uniforms.uSunDir.value.copy(o.sunDir);
+    glass.uniforms.uSunCol.value.set(o.sunColor.r, o.sunColor.g, o.sunColor.b).multiplyScalar(SUN_E * o.sunVisible);
+    return o;
+  };
+
+  let frame = 0, last = performance.now(), time = 0, fpsAvg = 60, lastSunDir = new THREE.Vector3();
+  const step = (dt) => {
+    time += dt;
+    const o = applyOrbit(dt);
+    if (!api.manual) player.update(dt);
+    // shadows: re-render when the sun has moved or every few frames for floating objects
+    if (frame % 4 === 0 || lastSunDir.angleTo(o.sunDir) > 0.001) { R.gl.shadowMap.needsUpdate = true; lastSunDir.copy(o.sunDir); }
+    R.render(dt, time);
+    frame++;
+  };
+  const loop = () => {
+    requestAnimationFrame(loop);
+    if (api.manual) return;
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    fpsAvg += (1 / Math.max(dt, 1e-4) - fpsAvg) * 0.05;
+    step(dt);
+    const zone = station.zones.find((z) => R.camera.position.x >= z.min[0] && R.camera.position.x <= z.max[0] && R.camera.position.y >= z.min[1] - 0.5 && R.camera.position.y <= z.max[1] && R.camera.position.z >= z.min[2] && R.camera.position.z <= z.max[2]);
+    zoneEl.textContent = zone ? zone.name : '';
+    if (showProf) {
+      const i = R.info;
+      profEl.style.display = 'block';
+      profEl.textContent = `${fpsAvg.toFixed(0)} fps | GPU ${R.timer.supported ? R.timer.last.toFixed(2) + ' ms' : 'n/a'} | draws ${i.render.calls} | tris ${(i.render.triangles / 1000).toFixed(0)}k | scale ${R.renderScale.toFixed(2)} | x${clock.timeScale} | lat ${clock.out.subLat.toFixed(1)} lon ${clock.out.subLon.toFixed(1)}`;
+    } else profEl.style.display = 'none';
+  };
+
+  // first frame then reflection capture
+  applyOrbit(0);
+  R.gl.shadowMap.needsUpdate = true;
+  captureEnv();
+  document.getElementById('loading').classList.add('hidden');
+  if (quality.capture) document.getElementById('loading').style.display = 'none';
+  last = performance.now();
+  loop();
+
+  // ---- automation / debugging API (used by capture, benchmark and trailer tools)
+  Object.assign(api, {
+    ready: true, R, clock, player, station, world, earth, sky, built, bake: bake.baked, quality,
+    setPose(p, lookAt, fov) {
+      player.pos.set(...p); player.vel.set(0, 0, 0);
+      R.camera.position.set(...p);
+      const m = new THREE.Matrix4().lookAt(new THREE.Vector3(...p), new THREE.Vector3(...lookAt), new THREE.Vector3(0, 1, 0));
+      player.quat.setFromRotationMatrix(m); R.camera.quaternion.copy(player.quat);
+      if (fov) { R.camera.fov = fov; R.camera.updateProjectionMatrix(); }
+      R.camera.updateMatrixWorld();
+    },
+    setTime(t) { clock.setTime(t); },
+    /** Render n frames with a fixed timestep (deterministic capture). */
+    renderFrames(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) step(dt); },
+    resetExposure() { R.exposure.reset = true; },
+    exposureInfo() { return R.exposure.readExposure(R.gl); },
+    stats() { const i = R.info.render; return { fps: fpsAvg, gpuMs: R.timer.last, calls: i.calls, triangles: i.triangles, scale: R.renderScale, pixelRatio: R.pixelRatio, w: R.width, h: R.height }; },
+    captureEnv,
+  });
+}
+
+main().catch((e) => { console.error(e); loadingText.textContent = 'Error: ' + e.message; api.error = String(e.stack || e); });

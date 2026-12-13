@@ -124,7 +124,7 @@ export const TUNNELS = [
 
 export const CUPOLA = {
   id: 'cupola', name: 'Cupola — Observation Module', host: 'tranquility',
-  topY: -1.62, bottomY: -2.62, R0: 1.42, R1: 0.66, windowInset: 0.11, centerWindowR: 0.40,
+  topY: -2.05, bottomY: -3.02, R0: 1.42, R1: 0.66, windowInset: 0.11, centerWindowR: 0.40,
   tunnelHalf: 0.41, hullR: 1.5, light: [0.9, 0.88, 0.84], acoustic: { size: 0.2, damp: 0.5, fan: 40 },
 };
 
@@ -370,9 +370,10 @@ export function buildStation(seed = STATION_SEED) {
   {
     const op = MODULES[0].openings.find((o) => o.id === 'destiny-window')._face;
     const c = add(op.pl.origin, add(mul(op.pl.ex, op.c2[0]), mul(op.pl.ey, op.c2[1])));
-    const F = makeFrame([c[0], c[1] - 0.2, c[2]], NY, X);
-    tube(F, 0.4, 0.28, 'tunnel', 'destiny-window-shaft', 'destiny');
-    const pl = plane([c[0], c[1] - 0.4, c[2]], X, Y);
+    const depth = 1.12; // through the rack and pressure shell to the hull
+    const F = makeFrame([c[0], c[1] - depth / 2, c[2]], NY, X);
+    tube(F, depth, 0.28, 'tunnel', 'destiny-window-shaft', 'destiny');
+    const pl = plane([c[0], c[1] - depth, c[2]], X, Y);
     windows.push({ id: 'destiny-window', module: 'destiny', ...pl, poly: ccw(circle(0, 0, 0.25, 36)), offset: 0, panes: 4 });
     S({ id: 'destiny-window:frame', module: 'destiny', ...pl, outer: ccw(rect(-0.28, -0.28, 0.28, 0.28)), holes: [cw(circle(0, 0, 0.25, 36))], mat: 'cupolaFrame', bake: true, collide: 'full', thickness: 0.2, uvScale: 1 });
     interactables.push({ id: 'destiny-window', kind: 'window', p: [c[0], c[1] - 0.1, c[2]], label: 'Nadir science window', text: 'Optical-quality window for Earth science imaging.' });

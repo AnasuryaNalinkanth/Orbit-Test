@@ -1,0 +1,295 @@
+{
+  "seed": 1998,
+  "fast": false,
+  "generated": [
+    {
+      "name": "bulkhead_albedo.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 39667,
+      "sha256": "9a9a74fe1ad843b8cb67500fea9a1dbb66e493f9dcdda5ffc5977e8d1005b4b6"
+    },
+    {
+      "name": "bulkhead_normal.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 13023,
+      "sha256": "7e203243c680806ff5c3439c8c9fa940a6dc4a81981cb699ab3949905e472559"
+    },
+    {
+      "name": "bulkhead_orm.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 14659,
+      "sha256": "bf6756e91766d7ed3ebc80c947cd9053a3455b93b0e9d12ccda84dbf73319b45"
+    },
+    {
+      "name": "cupolaframe_albedo.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 30678,
+      "sha256": "a5fa8b0c547cdb5beb02834243bfe9a1006627f8e97bb00ad11a78aa3b0c2ec8"
+    },
+    {
+      "name": "cupolaframe_normal.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 19715,
+      "sha256": "2ad42dbe556af76486f73ee8b4c44c76ac7fb96336f5ba9340410ae56f7a0ccb"
+    },
+    {
+      "name": "cupolaframe_orm.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 126136,
+      "sha256": "646f012c9bb85581f38a2c09bc8586293123ad54feb44bf6db5418273f4509a7"
+    },
+    {
+      "name": "deck_albedo.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 186399,
+      "sha256": "3a13edd44b93c4cae578a630672991b4897018e74a01a38794c44729558b7a9e"
+    },
+    {
+      "name": "deck_normal.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 12515,
+      "sha256": "e27a7d23777c920994bd449f2d84c155460b302dcf5073e4e82aa429721ebcb8"
+    },
+    {
+      "name": "deck_orm.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 138640,
+      "sha256": "2e7e5278ffbeebe7e92c7161cda30c9a32b940c131bf8ecf5fae63df189d2acc"
+    },
+    {
+      "name": "detail_albedo.png",
+      "width": 512,
+      "height": 512,
+      "channels": 3,
+      "bytes": 1490,
+      "sha256": "475ff42166d5789cb1303ff10079fb3c164dcc701a7d997afa3f513953c40307"
+    },
+    {
+      "name": "detail_normal.png",
+      "width": 512,
+      "height": 512,
+      "channels": 3,
+      "bytes": 439304,
+      "sha256": "6c4d24fce7c5d50e8c201c7be1ac1b76734e505e7fbdecbc3e711fe00020cc50"
+    },
+    {
+      "name": "detail_orm.png",
+      "width": 512,
+      "height": 512,
+      "channels": 3,
+      "bytes": 98647,
+      "sha256": "c76ca097096e94b53deea9ba9e6fc3cae5145cdb5159b396f5bcf207461b7f1c"
+    },
+    {
+      "name": "earth_albedo.png",
+      "width": 4096,
+      "height": 2048,
+      "channels": 3,
+      "bytes": 6624534,
+      "sha256": "507a8962760368b5993b5ac685af37b2281c240a2708a78f18d4f45110952e9e"
+    },
+    {
+      "name": "earth_aux.png",
+      "width": 4096,
+      "height": 2048,
+      "channels": 4,
+      "bytes": 2765730,
+      "sha256": "4330eaaa5ef99214e8a3b287ebc3cf782eb65fb11c148a88e4ef56f84532bb97"
+    },
+    {
+      "name": "earth_clouds.png",
+      "width": 4096,
+      "height": 2048,
+      "channels": 1,
+      "bytes": 1663912,
+      "sha256": "0c87b7df94cce7665608befce0fa323e5b5d96ad80f17c0d90781835ef464066"
+    },
+    {
+      "name": "fabric_albedo.png",
+      "width": 512,
+      "height": 512,
+      "channels": 3,
+      "bytes": 32974,
+      "sha256": "35e4e1d6d969c896a7dcb4a5b706e6240230644b630edcaeb8279a07072e2550"
+    },
+    {
+      "name": "fabric_normal.png",
+      "width": 512,
+      "height": 512,
+      "channels": 3,
+      "bytes": 609298,
+      "sha256": "695146901839aa75908998a77c31c122896a022f39b0982213e64315f24910ea"
+    },
+    {
+      "name": "fabric_orm.png",
+      "width": 512,
+      "height": 512,
+      "channels": 3,
+      "bytes": 173222,
+      "sha256": "857473fcba8ab9a1be2ffc8c40c7ee87e77444d8de14e1983bb6d8901b4bdf5b"
+    },
+    {
+      "name": "metal_albedo.png",
+      "width": 512,
+      "height": 512,
+      "channels": 3,
+      "bytes": 2698,
+      "sha256": "248d18a53123cafbf93a0f76b07b9a86fc0c9144d7c718bf2e1c518f59b1db2c"
+    },
+    {
+      "name": "metal_normal.png",
+      "width": 512,
+      "height": 512,
+      "channels": 3,
+      "bytes": 2705,
+      "sha256": "d3abd7beea00571ef33e79995e013eaa6c4d7120bd7c56998ccd25e6f080d284"
+    },
+    {
+      "name": "metal_orm.png",
+      "width": 512,
+      "height": 512,
+      "channels": 3,
+      "bytes": 54488,
+      "sha256": "51dc344c9f7e0b5db8f24211da6e3ad4b27bb31b4a841355ee9f78689cfe81c4"
+    },
+    {
+      "name": "mli_albedo.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 48889,
+      "sha256": "3a87f1d5292e6c155a54d4b738d4221c896c98d9540da5d1f56edeffe7002572"
+    },
+    {
+      "name": "mli_normal.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 514178,
+      "sha256": "e918b31eb18af52400c0a7e40f1dd4f5aa666b56fcda981b83cde58ea6586968"
+    },
+    {
+      "name": "mli_orm.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 178574,
+      "sha256": "28e56bef94a77f9fb6c82922c194cbafeef85c1c5695ae82c419e981d99758b6"
+    },
+    {
+      "name": "moon.png",
+      "width": 2048,
+      "height": 1024,
+      "channels": 4,
+      "bytes": 1991248,
+      "sha256": "fbead62a2d9edde83b8e87a92ece5366824ec60399087ea68359ccbf6536161e"
+    },
+    {
+      "name": "rackwall_albedo.png",
+      "width": 2048,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 171656,
+      "sha256": "a35f26cda6c2e449a1c775e9e49e487d3ace88514a0fabc2a80d7d024f402dbc"
+    },
+    {
+      "name": "rackwall_emissive.png",
+      "width": 2048,
+      "height": 1024,
+      "channels": 1,
+      "bytes": 3931,
+      "sha256": "a0132eae42436d161501539a7aa748e5b520c8dce37301c19921d2cdbe8237b1"
+    },
+    {
+      "name": "rackwall_normal.png",
+      "width": 2048,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 122789,
+      "sha256": "3b7e0179853adc3800994966f341487c86cd547508ae4822bddb7164a850b76d"
+    },
+    {
+      "name": "rackwall_orm.png",
+      "width": 2048,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 329223,
+      "sha256": "2fcd12cd50eca15f5733ec13de8b2dda598e1aec67d55370e4541f2156b3fc05"
+    },
+    {
+      "name": "smudge.png",
+      "width": 512,
+      "height": 512,
+      "channels": 1,
+      "bytes": 40825,
+      "sha256": "0b53712a6fa362f055ac7f871144d27193d5dc605fde93c883da61527c609a88"
+    },
+    {
+      "name": "solar_albedo.png",
+      "width": 512,
+      "height": 512,
+      "channels": 3,
+      "bytes": 13982,
+      "sha256": "a5c7835d2d9d2fa4bfd719e62579a967e5d9fedc49cfb3625af13d68aed0e8ec"
+    },
+    {
+      "name": "solar_normal.png",
+      "width": 512,
+      "height": 512,
+      "channels": 3,
+      "bytes": 2303,
+      "sha256": "c97939985b1822cc37035ea387dafa0d27c5b53a61c240580a98edb6e4f63ab9"
+    },
+    {
+      "name": "solar_orm.png",
+      "width": 512,
+      "height": 512,
+      "channels": 3,
+      "bytes": 2949,
+      "sha256": "b81f8cd0610c600e7b2e7ed9609f2df71af3c9814d04c04210ab18939b9320f1"
+    },
+    {
+      "name": "standoff_albedo.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 54435,
+      "sha256": "8b3db29520ce277064e3edfcaddbdd95c91de0a0ef879488e0b7fded47ef94a6"
+    },
+    {
+      "name": "standoff_normal.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 23429,
+      "sha256": "260c3200bc097bc1ac4a2a8c9a81c43cf1766b476c0ecbad463bd383c17c0096"
+    },
+    {
+      "name": "standoff_orm.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 27577,
+      "sha256": "14e53c5e60065371b4674e4037619db385e286cc6946d2c6161376b0c5debd33"
+    }
+  ],
+  "tool": "tools/gen-textures.mjs"
+}
