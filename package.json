@@ -1,0 +1,30 @@
+{
+  "name": "orbital-iss",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A photorealistic first-person zero-gravity exploration of the International Space Station, in the browser.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "assets": "node tools/gen-textures.mjs",
+    "export-scene": "node tools/export-scene.mjs",
+    "bake:build": "node tools/build-baker.mjs",
+    "bake": "node tools/bake.mjs",
+    "test": "vitest run",
+    "test:baker": "node tools/build-baker.mjs --test",
+    "bench": "node tools/benchmark.mjs",
+    "capture": "node tools/capture.mjs",
+    "trailer": "node tools/trailer.mjs"
+  },
+  "dependencies": {
+    "three": "0.185.1"
+  },
+  "devDependencies": {
+    "mediabunny": "1.66.7",
+    "playwright-core": "1.66.0",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}
