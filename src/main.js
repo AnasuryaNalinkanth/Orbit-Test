@@ -14,13 +14,17 @@ import { StaticWorld } from './sim/physics.js';
 import { Player } from './game/player.js';
 import { OrbitClock, SUN_E } from './game/world.js';
 import { pickQuality } from './engine/quality.js';
+import { buildProps } from './render/props.js';
+import { buildExterior } from './render/exterior.js';
+import { Screens } from './game/screens.js';
+import { createSystems, stepSystems, commsCoverage } from './sim/systems.js';
 
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params);
 const canvas = document.getElementById('view');
 const loadingText = document.getElementById('loading-text');
 const loadingBar = document.getElementById('loading-bar');
-const api = (window.__iss = { ready: false, quality });
+const api = (window.__iss = { ready: false, quality, armPose: [-0.9, 0.6, 2.1, 0.9, 0.0] });
 
 async function main() {
   const R = new Renderer(canvas, quality);
@@ -32,6 +36,8 @@ async function main() {
   tex.detailNormal = tex.detailNormal || tex.detailNormal;
 
   loadingText.textContent = 'Building the station';
+  const clock = new OrbitClock({ epochMs: params.has('now') ? Date.now() : undefined });
+  if (params.has('t')) clock.setTime(parseFloat(params.get('t')));
   const station = buildStation();
   const world = new StaticWorld(station.colliders);
   const atlas = buildSurfaceMeshes(station).atlas;
@@ -41,6 +47,14 @@ async function main() {
   const glass = createGlassMaterial(tex.smudge);
   const built = buildStationMeshes(station, mats, { glassMaterial: glass });
   R.scene.add(built.root);
+  const screens = new Screens();
+  const props = buildProps(station, mats, screens);
+  R.scene.add(props.root);
+  const exterior = buildExterior(mats, station);
+  R.scene.add(exterior.root);
+  for (const f of props.floating) { f.object.position.set(...f.p); f.object.quaternion.fromArray(f.q); R.scene.add(f.object); }
+  const sys = createSystems();
+  let nextTr = clock.nextTransition?.() ?? { seconds: 0 }, trTimer = 0;
 
   // ---- sunlight
   const sun = new THREE.DirectionalLight(0xffffff, SUN_E);
@@ -58,9 +72,6 @@ async function main() {
   sky.setTextures(tex);
   R.spaceScene.add(sky.group, earth.group);
 
-  // ---- orbit
-  const clock = new OrbitClock({ epochMs: params.has('now') ? Date.now() : undefined });
-  if (params.has('t')) clock.setTime(parseFloat(params.get('t')));
 
   // ---- player
   const player = new Player(world, station.rails, R.camera);
@@ -104,11 +115,16 @@ async function main() {
     const sunE = new THREE.Vector3(SUN_E, SUN_E, SUN_E);
     earth.update(o.earthCenter, o.earthQuat, o.sunDir, sunE, clock.t, o.cloudRot, dt * clock.timeScale);
     sky.update({ eciToBody: o.eciToBody, sunDir: o.sunDir, sunVisible: o.sunVisible, sunColor: o.sunColor, moonDir: o.moonDir, moonDistKm: o.moonDistKm, earthCenter: o.earthCenter, dt, sunE: SUN_E, earthshine: 0.02 });
+    exterior.update(o.sunDir, api.armPose);
     sun.color.copy(o.sunColor);
     sun.intensity = SUN_E * o.sunVisible;
     sun.position.copy(stationCenter).addScaledVector(o.sunDir, 30);
     sun.visible = o.sunVisible > 0.001;
     lighting.uEarthshine.value.copy(o.earthshine);
+    const sdt = dt * clock.timeScale;
+    stepSystems(sys, sdt, { sunVisible: o.sunVisible, arrayCos: 1, time: clock.t });
+    trTimer -= sdt; if (trTimer <= 0) { nextTr = clock.nextTransition(); trTimer = 20; } else nextTr.seconds -= sdt;
+    screens.update(dt, { ...o, time: clock.t, epochMs: clock.epochMs, sys, nextTransition: nextTr.seconds, comms: { ...commsCoverage(o.subLat, o.subLon), nextLos: 0 } });
     glass.uniforms.uSunDir.value.copy(o.sunDir);
     glass.uniforms.uSunCol.value.set(o.sunColor.r, o.sunColor.g, o.sunColor.b).multiplyScalar(SUN_E * o.sunVisible);
     return o;
@@ -151,7 +167,7 @@ async function main() {
 
   // ---- automation / debugging API (used by capture, benchmark and trailer tools)
   Object.assign(api, {
-    ready: true, R, clock, player, station, world, earth, sky, built, bake: bake.baked, quality,
+    ready: true, R, clock, sys, screens, props, exterior, player, station, world, earth, sky, built, bake: bake.baked, quality,
     setPose(p, lookAt, fov) {
       player.pos.set(...p); player.vel.set(0, 0, 0);
       R.camera.position.set(...p);

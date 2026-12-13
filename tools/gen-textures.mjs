@@ -342,11 +342,11 @@ function earth() {
       if (land) c -= 0.55 * bilerp(aridF, W2, H2, u, v) + 0.04;
       // marine stratocumulus decks off west coasts (Peru, Namibia, California, Canaries)
       c += 0.35 * blob([[-82, -15, 9, 9, 1], [8, -18, 7, 8, 1], [-125, 27, 8, 6, 0.8], [-20, 25, 6, 5, 0.5]], lon, lat) * (land ? 0 : 1);
-      n = n * 0.9 + (cell - 0.5) * 0.12 * (land ? 0.5 : 1.0);
+      n = n * 0.94 + (cell - 0.5) * 0.05 * (land ? 0.5 : 1.0);
       const thr = 1 - clamp(c, 0.02, 0.98);
       let d = smoothstep(thr - 0.05, thr + 0.2, n);
       // scattered fair-weather cumulus / open cells over subtropical oceans
-      const cu = smoothstep(0.62, 0.8, cell + 0.18 * cn.fbm(p[0] * 120, p[1] * 120, p[2] * 120, 3)) * (land ? 0.25 : 0.55) * (1 - smoothstep(55, 70, al));
+      const cu = smoothstep(0.62, 0.8, cell + 0.18 * cn.fbm(p[0] * 120, p[1] * 120, p[2] * 120, 3)) * (land ? 0.08 : 0.18) * (1 - smoothstep(55, 70, al));
       d = Math.max(d, cu * smoothstep(0.25, 0.5, n));
       // internal optical-thickness texture (streaks, billows) so decks are not flat white
       const tex = cn.fbm(p[0] * 70, p[1] * 70, p[2] * 70 * stretch, 4) * 0.5 + cn.fbm(p[0] * 220, p[1] * 220, p[2] * 220, 2) * 0.25;

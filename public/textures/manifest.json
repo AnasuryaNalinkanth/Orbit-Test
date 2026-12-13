@@ -103,24 +103,24 @@
       "width": 4096,
       "height": 2048,
       "channels": 3,
-      "bytes": 6624534,
-      "sha256": "507a8962760368b5993b5ac685af37b2281c240a2708a78f18d4f45110952e9e"
+      "bytes": 6627069,
+      "sha256": "d2b034f82256ac31ca848d67681d557b7091f9af86de0030cd90b4ddd5f710eb"
     },
     {
       "name": "earth_aux.png",
       "width": 4096,
       "height": 2048,
       "channels": 4,
-      "bytes": 2765730,
-      "sha256": "4330eaaa5ef99214e8a3b287ebc3cf782eb65fb11c148a88e4ef56f84532bb97"
+      "bytes": 2763053,
+      "sha256": "61715fc879410de140eaf4ef948921f4469c4fd42be4dd9a8cc778e136d968f8"
     },
     {
       "name": "earth_clouds.png",
       "width": 4096,
       "height": 2048,
       "channels": 1,
-      "bytes": 1663912,
-      "sha256": "0c87b7df94cce7665608befce0fa323e5b5d96ad80f17c0d90781835ef464066"
+      "bytes": 4182974,
+      "sha256": "0d2ed9f57418010bd971e4e89dfa54bdc8bc487d64ed8bbdc1d9df0e7b96b83e"
     },
     {
       "name": "fabric_albedo.png",
