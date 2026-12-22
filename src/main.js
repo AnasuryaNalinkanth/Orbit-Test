@@ -240,6 +240,14 @@ async function main() {
       R.camera.updateMatrixWorld();
     },
     setTime(t) { clock.setTime(t); },
+    /** Orbit time for a fixed viewpoint: t seconds, optionally offset from the next sunrise/sunset. */
+    poseTime({ t = 0, event, offset = 0 }) {
+      clock.setTime(t);
+      if (!event) return;
+      let n = clock.nextTransition();
+      if (n.event !== event) { clock.setTime(t + n.seconds + 20); const m = clock.nextTransition(); n = { seconds: n.seconds + 20 + m.seconds }; }
+      clock.setTime(t + n.seconds + offset);
+    },
     /** Render n frames with a fixed timestep (deterministic capture). */
     renderFrames(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) step(dt); },
     resetExposure() { R.exposure.reset = true; },

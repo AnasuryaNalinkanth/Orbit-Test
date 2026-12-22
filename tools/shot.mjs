@@ -21,7 +21,7 @@ console.log('GPU:', gpu);
 for (const s of shots) {
   await page.evaluate((s) => {
     const a = window.__iss; a.manual = true;
-    if (s.t !== undefined) a.setTime(s.t);
+    a.poseTime(s);
     a.setPose(s.p, s.look, s.fov);
     a.resetExposure();
     a.renderFrames(s.frames ?? 40, 1 / 30);

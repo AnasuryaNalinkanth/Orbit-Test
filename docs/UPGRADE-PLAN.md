@@ -311,4 +311,5 @@ One agent changes one area at a time, with a separate check of each stage's test
 
 | Stage | State |
 |---|---|
-| 0 Baseline | in progress |
+| 0 Baseline | done: 16 viewpoints, docs/LOOK.md, docs/perf/stage0.json |
+| 1 Correct light | in progress |
