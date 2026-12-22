@@ -232,3 +232,9 @@ export function wingOff(sr) {
   for (let i = 0; i < d.length; i++) { const t = i / sr, f = 29 + 62 * Math.exp(-t / 0.07); ph += f / sr; d[i] = Math.min(1, t / 0.002) * (1.5 * Math.sin(TAU * ph) * Math.exp(-t / 0.75) + 1.1 * low[i] * Math.exp(-t / 0.9) + 0.8 * mid[i] * Math.exp(-t / 0.10) + 0.22 * mid[i] * Math.exp(-(((t - 0.55) / 0.3) ** 2)) * (0.5 + 0.5 * Math.sin(TAU * 23 * t))); d[i] = Math.tanh(1.5 * d[i]); }
   mix(d, strike(sr, 'hull', { size: 2.4, seed: 12 }), 0.7, Math.floor(0.03 * sr)); return fade(peak(d, 1), sr, 1);
 }
+/** The explosion finishing on the far side of a shut hatch: one enormous blow, then air hissing out until there is none. */
+export function blastDoor(sr) {
+  const d = make(sr, 9), rng = new RNG(171), low = filter(noise(rng, d.length), sr, 'low', 95, 0.9), hiss = filter(noise(rng, d.length), sr, 'band', 2300, 0.5); let ph = 0;
+  for (let i = 0; i < d.length; i++) { const t = i / sr, f = 26 + 70 * Math.exp(-t / 0.06); ph += f / sr; const out = Math.max(0, 1 - Math.max(0, t - 0.5) / 7.6); d[i] = Math.tanh(1.7 * Math.min(1, t / 0.0015) * (1.6 * Math.sin(TAU * ph) * Math.exp(-t / 0.6) + 1.3 * low[i] * Math.exp(-t / 1.1))) + 0.20 * hiss[i] * Math.min(1, t / 0.3) * out ** 1.6 * (0.85 + 0.15 * Math.sin(TAU * 5.1 * t)); }
+  mix(d, strike(sr, 'hull', { size: 1.8, seed: 21 }), 0.8, 0); for (let k = 0; k < 9; k++) mix(d, strike(sr, 'metal', { size: rng.range(0.7, 2), seed: 30 + k }), rng.range(0.06, 0.22), Math.floor(rng.range(0.05, 1.3) * sr)); return fade(peak(d, 1), sr, 0.6);
+}

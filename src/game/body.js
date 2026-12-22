@@ -152,11 +152,11 @@ export class Body {
     const cam = this.camera, f = V(0, 0, -1).applyQuaternion(cam.quaternion), u = UP.clone().applyQuaternion(cam.quaternion);
     const fwd = f.clone().addScaledVector(u, -clamp(f.y, -1, 1)); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1).applyQuaternion(this.frame).setY(0);
     { const y = Math.atan2(fwd.x, fwd.z), d = Math.atan2(Math.sin(y - (this.yaw ?? y)), Math.cos(y - (this.yaw ?? y))); this.yaw = y; this.turn += (clamp(d / dt, -3, 3) - this.turn) * damp(8, dt); }
-    this.#choosePose(); const G = this.goal;
+    const R = this.reach ?? null; this.#choosePose(); const G = R ? { q: R.q, hip: 0.5, knee: 1.0, tight: true } : this.goal; // reach: { q, foot: { p, q } }, stretched out to something with one foot
     if (!this.started) { this.torso.copy(G.q); this.legs = [G.hip, G.knee]; this.started = true; }
     const now = { q: this.torso.clone(), hip: this.legs[0], knee: this.legs[1] }; this.#cost(now); const quick = now.hit > 0.01 ? 15 : G.tight ? 6 : 2.8; this.torso.slerp(G.q, damp(quick + 6 * this.#strain(this.torso), dt)); // the neck gives way first, then the body follows
-    const ease0 = cam.quaternion.clone().multiply(Q().setFromAxisAngle(X, -0.5)); for (let i = 0; i < 14 && this.#strain(this.torso) > 0.12; i++) this.torso.slerp(ease0, 0.12); // but it only bends so far: a quick turn takes the body along
-    this.#shove(now, dt);
+    const ease0 = cam.quaternion.clone().multiply(Q().setFromAxisAngle(X, -0.5)); for (let i = 0; !R && i < 14 && this.#strain(this.torso) > 0.12; i++) this.torso.slerp(ease0, 0.12); // but it only bends so far: a quick turn takes the body along
+    if (!R) this.#shove(now, dt); this.step = clamp((this.step ?? 0) + (R ? dt / 0.7 : -dt / 0.5), 0, 1); if (R) this.stepTo = R.foot;
     this.legs[0] += (G.hip - this.legs[0]) * damp(quick, dt); this.legs[1] += (G.knee - this.legs[1]) * damp(quick, dt);
     this.frame.copy(this.torso).multiply(Q().setFromAxisAngle(X, 0.4));
     const down = Math.max(0, -f.y);
@@ -168,7 +168,7 @@ export class Body {
     // a bowed head moves the eyes forward of the neck, so the chest moves back
     const eye = V(...EYE).applyQuaternion(q);
     this.root.position.copy(cam.position).sub(eye).add(V(0, -0.01, 0.035 * down).applyQuaternion(this.frame)).add(this.lean).add(this.give);
-    this.#keepClear(dt);
+    if (!R) this.#keepClear(dt);
     const B = this.fig.bone, t = this.time, set = (n, x, y = 0, z = 0) => B[n].quaternion.setFromEuler(new THREE.Euler(x, y, z));
     const breath = this.air * 2 - 1;
     set('spine', 0.05); set('chest', 0.06 + 0.012 * breath); { const base = q.clone().multiply(B.spine.quaternion).multiply(B.chest.quaternion), rel = base.invert().multiply(cam.quaternion); B.neck.quaternion.identity().slerp(rel, 0.45); B.head.quaternion.copy(B.neck.quaternion).invert().multiply(rel); }
@@ -177,6 +177,13 @@ export class Body {
       const hip = this.legs[0] + drift + z, knee = this.legs[1] + drift * 1.4 - z, out = e * (0.07 + 0.02 * Math.sin(t * 0.4 + e * 2)) - this.sway.x * 0.10 + 0.03 * this.sway.x * e, m = this.#tuck(e, q, hip, knee, out, dt);
       set('thigh' + s, hip + m[0], 0, out + m[2]); set('shin' + s, -Math.max(0.05, knee + m[1])); set('foot' + s, -0.55 + 0.06 * Math.sin(t * 0.7 + e)); set('toe' + s, -0.12);
     }
+    if (this.step > 0 && this.stepTo) this.#stretch(ease(this.step), this.stepTo, q);
+  }
+  /** The right leg reaches for a place: hip and knee worked out so that the foot is exactly there. */
+  #stretch(k, foot, q) {
+    const B = this.fig.bone, H = B.thighR.getWorldPosition(V()); this.root.updateMatrixWorld(true); B.thighR.getWorldPosition(H); const d = foot.p.clone().sub(H), a = LENGTH.thigh, b = LENGTH.shin, l = clamp(d.length(), 0.25, (a + b) * 0.998), y = d.normalize().negate(), z = V(0, 0, 1).applyQuaternion(q); z.addScaledVector(y, -z.dot(y)).normalize();
+    const hip = Math.acos(clamp((a * a + l * l - b * b) / (2 * a * l), -1, 1)), knee = Math.PI - Math.acos(clamp((a * a + b * b - l * l) / (2 * a * b), -1, 1)), thigh = Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(y, z), y, z)).multiply(Q().setFromAxisAngle(X, hip)), shin = thigh.clone().multiply(Q().setFromAxisAngle(X, -knee));
+    const up = B.thighR.parent.getWorldQuaternion(Q()).invert(); this.short = foot.p.distanceTo(H) - (a + b); B.thighR.quaternion.slerp(up.multiply(thigh), k); B.shinR.quaternion.slerp(thigh.clone().invert().multiply(shin), k); B.footR.quaternion.slerp(shin.clone().invert().multiply(foot.q), k); B.toeR.quaternion.slerp(Q().setFromAxisAngle(X, -0.25), k);
   }
   /** Shoulders and chest give way to a wall that is closer than they are wide. */
   #keepClear(dt) {
@@ -295,7 +302,7 @@ export class Body {
   }
   /** Nothing goes through anything: whatever part of the hand, or of the thing in it, would be inside a surface pushes the hand back out. */
   #keepOut(h, S, dt) {
-    const W = this.touch, push = V(); const snug = h.mode === 'plant' ? 0.006 : 0; if (h.mode !== 'rail' && !(h.mode === 'press' && h.t > 0.5) && !this.grab) {
+    const W = this.touch, push = V(); const snug = h.mode === 'plant' ? 0.006 : 0; if (h.mode !== 'rail' && !(h.mode === 'act' && this.act?.close && h.t > 0.5) && !(h.mode === 'press' && h.t > 0.5) && !this.grab) {
       const from = S.clone().lerp(this.camera.position, 0.35), pts = this.#points(h); if (snug) for (const p of pts) p[1] = Math.max(0.002, p[1] - snug); if (h.mode === 'item' && this.item?.got) for (const c of this.item.corners) pts.push([c.clone().applyQuaternion(this.item.hold.q).add(this.item.hold.p), 0.004]);
       for (let pass = 0; pass < 3; pass++) { let any = false; for (const [l, r] of pts) {
         const p = l.clone().applyQuaternion(h.q).add(h.p).add(push), d = p.clone().sub(from), len = d.length(); d.divideScalar(len || 1); const hit = W.raycast(from.toArray(), d.toArray(), len + r);
@@ -353,7 +360,7 @@ export class Body {
 
   #decide(h, S) {
     const pl = this.player, f = this.floating, right = h.s === 'R', other = this.hands[right ? 'L' : 'R'];
-    if (this.act?.[h.s]) { if (h.mode !== 'act') { this.#go(h, 'act', null, null, this.act.grip ?? GRIPS.relaxed); h.dur = 0.5; } return; } // the story moves this hand
+    if (this.act?.[h.s]) { if (h.mode !== 'act') { this.#go(h, 'act', null, null, this.act[`grip${h.s}`] ?? this.act.grip ?? GRIPS.relaxed); h.dur = 0.5; } return; } // the story moves this hand
     if (h.mode === 'act') this.#go(h, 'idle', null, null, GRIPS.relaxed);
     if (right && this.press) { // a tap: out, touch, back
       if (h.mode !== 'press') {

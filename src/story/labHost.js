@@ -11,31 +11,32 @@ export const START = { 2.1: [[5.5, 0, 0], [4, 0, 0]], 2.2: [[2.3, -0.05, 0.05], 
 const WINDOW = V(2.6, -1.9, 0), SWEEP = 15, ORBIT = 5560;
 
 /** Boxes and handholds for everything in the burst that is big enough to matter. Fixed: in here nothing gives. */
-export function obstacles(burst) {
-  const boxes = [], rails = [], q = new THREE.Quaternion(), arr = (v) => v.toArray();
+export function obstacles(burst, s = 0) { // s: how far the explosion has come (burst.js, progress)
+  const boxes = [], rails = [], q = new THREE.Quaternion(), arr = (v) => v.toArray(), M = burst.movers, NAMES = ['door', 'pipe', 'lid'], spun = M.map((m) => m.o.quaternion.clone().multiply(m.q.clone().invert()));
+  const moved = (i, v) => v.clone().sub(M[i].p).applyQuaternion(spun[i]).add(M[i].p).addScaledVector(M[i].v, s), hold = (n) => { const i = NAMES.indexOf(n), [a, b] = HOLDS[n]; return [moved(i, a), moved(i, b), HOLDS[n][2].clone().applyQuaternion(spun[i])]; };
   for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * Math.PI * 2, r = RING_R + 0.11; boxes.push({ c: [RING.x, Math.cos(a) * r, Math.sin(a) * r], h: [0.15, 0.11, 0.18], q: q.setFromAxisAngle(V(1, 0, 0), a).toArray() }); }
   const bar = (a, b, r) => { const d = b.clone().sub(a), l = d.length(); boxes.push({ c: arr(a.clone().lerp(b, 0.5)), h: [r, l / 2, r], q: q.setFromUnitVectors(Y, d.divideScalar(l)).toArray() }); };
-  bar(...HOLDS.pipe, 0.03); { const m = burst.movers; boxes.push({ c: arr(m[0].p.clone().add(V(0, -0.02, 0).applyQuaternion(m[0].q))), h: [0.25, 0.3, 0.03], q: m[0].q.toArray() }, { c: arr(m[2].p.clone().add(V(0, 0.05, 0).applyQuaternion(m[2].q))), h: [0.22, 0.05, 0.22], q: m[2].q.toArray() }); }
+  { const [a, b] = hold('pipe'); bar(a, b, 0.03); } for (const [i, y, h] of [[0, -0.02, [0.25, 0.3, 0.03]], [2, 0.05, [0.22, 0.05, 0.22]]]) { const o = M[i].o; boxes.push({ c: arr(o.position.clone().add(V(0, y, 0).applyQuaternion(o.quaternion))), h, q: o.quaternion.toArray() }); }
   boxes.push({ c: [-0.38, 0.02, 0.82], h: [0.15, 0.32, 0.15] });
-  for (const [a, b, n] of Object.values(HOLDS)) rails.push({ a, b, n: n.clone().normalize(), module: 'burst', story: true });
+  for (const [a, b, n] of Object.keys(HOLDS).map(hold)) rails.push({ a, b, n: n.clone().normalize(), module: 'burst', story: true });
   for (const p of burst.pieces) {
-    if (!p.hot) boxes.push({ c: arr(p.p), h: [p.size * 0.6, p.size * 0.6, p.size * 0.3], q: p.q.toArray() });
+    const here = p.p.clone().addScaledVector(p.v, s); if (!p.hot) boxes.push({ c: arr(here), h: [p.size * 0.6, p.size * 0.6, p.size * 0.3], q: p.q.toArray() });
     if (p.hot || p.size < 0.085) continue;
     let best = null, bd = 9; for (let i = 1; i < PATH.length; i++) { const w = new THREE.Line3(PATH[i - 1], PATH[i]).closestPointToPoint(p.p, true, V()), d = w.distanceTo(p.p); if (d < bd) { bd = d; best = w; } }
-    if (bd > 0.85) continue; const n = best.sub(p.p).normalize(), t = V(1, 0, 0).addScaledVector(n, -n.x).normalize().multiplyScalar(p.size * 0.6); rails.push({ a: p.p.clone().sub(t), b: p.p.clone().add(t), n, module: 'burst', story: true });
+    if (bd > 0.85) continue; const n = best.sub(p.p).normalize(), t = V(1, 0, 0).addScaledVector(n, -n.x).normalize().multiplyScalar(p.size * 0.6); rails.push({ a: here.clone().sub(t), b: here.clone().add(t), n, module: 'burst', story: true });
   }
   return { boxes, rails };
 }
 /** Is a body here touching something hot? Returns where it is, or null. */
-export function touching(burst, p, r = 0.22) {
-  for (const h of burst.pieces) if (h.hot && h.p.distanceTo(p) < h.size * 0.85 + r) return h.p;
-  for (const c of burst.clouds) if (c.p.distanceTo(p) < c.r * 0.7 + r) return c.p; return null;
+export function touching(burst, p, r = 0.22, s = 0) {
+  for (const h of burst.pieces) if (h.hot) { const at = s ? h.p.clone().addScaledVector(h.v, s) : h.p; if (at.distanceTo(p) < h.size * 0.85 + r) return at; }
+  for (const c of burst.clouds) { const at = s ? c.p.clone().addScaledVector(c.v, s * 0.5) : c.p; if (at.distanceTo(p) < c.r * (1 + 2.2 * s) * 0.7 + r) return at; } return null;
 }
 
 export class LabHost {
   constructor(host, lab) {
     this.host = host; this.lab = lab; this.o = obstacles(host.burst); this.on = false; this.outside = 0; this.dark = 0;
-    const item = (o) => ({ kind: 'story', ...o }), at2 = (m) => () => this.on && this.ch.mission >= m;
+    const item = (o) => ({ kind: 'story', ...o }), at2 = (m) => () => this.on && !host.ring?.on && this.ch.mission >= m;
     this.items = [
       item({ id: 'pulse', v: host.mei?.wrist ?? V(-3.1, 0, -0.6), label: 'Mei', verb: 'take her wrist', act: () => this.use('pulse'), on: () => at2('2.3')() && this.ch.pulse === null }),
       item({ id: 'strap', v: host.mei?.belt ?? V(-3.2, -0.3, -0.6), label: 'Mei', verb: 'strap her in place', act: () => this.use('strap'), on: () => at2('2.3')() && this.ch.pulse !== null && !this.ch.still && !this.ch.strapped }),
@@ -67,7 +68,7 @@ export class LabHost {
     this.tellTime(dt); this.sounds(dt, seen); this.sun(dt);
     if (!this.on) return; const c = this.ch, pl = h.player, P = pl.pos, dir = V(0, 0, -1).applyQuaternion(cam.quaternion);
     if (!pl.eva && !pl.rails.includes(this.o.rails[0])) pl.rails.push(...this.o.rails);
-    this.hot = touching(h.burst, P); const near = (s) => { const d = LOCKS[s].clone().sub(eye), l = d.length(); return l < 1.7 && d.divideScalar(l).dot(dir) > 0.972; };
+    this.hot = h.ring.on ? null : touching(h.burst, P); const near = (s) => { const d = LOCKS[s].clone().sub(eye), l = d.length(); return l < 1.7 && d.divideScalar(l).dot(dir) > 0.972; };
     c.update(dt, { x: P.x, hot: !!this.hot && this.back === undefined, looksAt: near('left') ? 'left' : near('right') ? 'right' : null }); this.drain();
     DRIED.value = Math.min(1, DRIED.value + dt / 45); // his hand, an hour later by the wall clock
     if (this.wrist) this.lookAtWatch(dt); if (this.pulse && this.ch) this.takePulse(dt);
@@ -108,6 +109,6 @@ export class LabHost {
     this.tick = (this.tick ?? 0) - dt * Math.min(this.rate, 12); if (this.tick < 0) { this.tick += 1; if (p.distanceTo(CLOCK) < 4) a.once('tick-wall', CLOCK.toArray(), 0.16); }
     this.tock = (this.tock ?? 0) - dt; if (this.tock < 0) { this.tock += 1; if (this.wrist || (p.x < 5 && p.x > 3.4)) a.once('tick-watch', null, 0.05); }
     // the explosion, slowed down: a crackle that becomes one deep knock, then nothing for a while
-    if (d < 4.6 && (this.knock = (this.knock ?? 2.5) - dt) < 0) { this.knock = 7 + 6 * Math.random(); a.once('slow-blast', RING.toArray(), 0.55); if (!this.told) { this.told = true; h.sound('A crackle, then one deep knock', RING); } }
+    if (!h.ring.on && d < 4.6 && (this.knock = (this.knock ?? 2.5) - dt) < 0) { this.knock = 7 + 6 * Math.random(); a.once('slow-blast', RING.toArray(), 0.55); if (!this.told) { this.told = true; h.sound('A crackle, then one deep knock', RING); } }
   }
 }

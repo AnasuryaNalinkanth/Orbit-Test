@@ -6,8 +6,8 @@ export const blink = (id, t) => (t * RATE[id]) % 1 < 0.5;
 
 /** The call's two buttons: id, centre in pixels, words, colour. */
 export const BUTTONS = [['join', 332, 'Join', '#14492f'], ['snooze', 692, 'Snooze', '#172c35']];
-export function drawPanel(c, { muted, calling, call, time, aim }) { // aim: the button he is looking at
-  const W = 1024, H = 665; c.fillStyle = '#0a0d12'; c.fillRect(0, 0, W, H); c.textBaseline = 'middle';
+export function drawPanel(c, { muted, calling, call, time, aim, left = null }) { // aim: the button he is looking at; left: seconds to the next pass, once that is all that matters
+  const W = 1024, H = 665; if (left !== null) { const s = Math.ceil(left); c.fillStyle = '#0a0d12'; c.fillRect(0, 0, W, H); c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillStyle = '#8a96a3'; c.font = F(52, 600); c.fillText('NEXT PASS', W / 2, 190); c.fillStyle = '#ff9d3c'; c.font = F(230, 700); c.fillText(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, W / 2, 370); c.textAlign = 'left'; return; } c.fillStyle = '#0a0d12'; c.fillRect(0, 0, W, H); c.textBaseline = 'middle';
   c.fillStyle = '#161d27'; c.fillRect(0, 0, W, 78); c.fillStyle = '#c9d3de'; c.font = F(34, 600); c.fillText('HARMONY', 34, 40); c.font = F(28); c.fillStyle = '#7f8d9c'; c.textAlign = 'right'; c.fillText(muted.size < 3 ? `${3 - muted.size} alarm${muted.size === 2 ? '' : 's'}` : 'All alarms silenced', W - 34, 41); c.textAlign = 'left';
   if (calling && call !== 'snoozed') { // his sister's call takes over the screen, and stays if he joins
     c.fillStyle = '#11202b'; c.fillRect(0, 78, W, H - 78); const joined = call === 'joined', p = joined ? 0 : 0.5 + 0.5 * Math.sin(time * 2.6);

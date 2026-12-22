@@ -22,6 +22,17 @@ function hands(r, ink, second) {
   return { group: g, set: (t) => { h.rotation.z = -t / 43200 * TAU; m.rotation.z = -t / 3600 * TAU; s.rotation.z = -t / 60 * TAU; } };
 }
 
+/** The ring's screen in chapter 6: what its two clocks say, the two keys, and how long until the next pass. */
+function ringScreen({ g, t, add }) {
+  let told = null, small = null; // the racing digits have a small picture of their own: redrawing the whole screen ten times a second costs frames
+  const clock = (text) => { if (!small) { small = canvas(256, 64); add(small.t); } if (text === told) return; told = text; const c = small.ctx; c.fillStyle = '#101a20'; c.fillRect(0, 0, 256, 64); c.fillStyle = '#ff9d3c'; c.textBaseline = 'middle'; c.font = '700 46px "Segoe UI", system-ui, sans-serif'; c.fillText(text, 4, 34); small.t.needsUpdate = true; };
+  let shown = ''; const F = (px, w = 500) => `${w} ${px}px "Segoe UI", system-ui, sans-serif`, mm = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  return ({ key, stopped, left }) => { clock(mm(Math.ceil(left))); const face = key + stopped; if (face === shown) return; shown = face; const cell = (x, name, state, on) => { const col = on ? '#5fe08a' : '#ff9d3c'; g.fillStyle = '#101a20'; g.fillRect(x, 372, 304, 108); g.fillStyle = col; g.fillRect(x, 372, 8, 108); g.fillStyle = '#c7d6d8'; g.font = F(28, 600); g.fillText(name, x + 26, 402); g.fillStyle = col; g.font = F(42, 700); g.fillText(state, x + 26, 448); };
+    g.fillStyle = '#070b0e'; g.fillRect(0, 0, 1024, 512); g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#c7d6d8'; g.font = F(44, 600); g.fillText('MERIDIAN RING', 44, 54); g.textAlign = 'right'; g.fillStyle = stopped ? '#7f9599' : '#ff9d3c'; g.fillText(stopped ? 'STOPPED' : 'RUNNING', 980, 54); g.textAlign = 'left'; g.fillStyle = '#22313a'; g.fillRect(44, 92, 936, 3);
+    g.fillStyle = '#7f9599'; g.font = F(34); g.fillText('ON BOARD', 44, 146); g.fillText('OUTSIDE', 44, 262); g.fillStyle = '#eef6f6'; g.font = F(74, 700); g.fillText('9 S', 44, 202); g.fillText('63,113,904,000 S', 44, 318);
+    cell(44, 'KEY 1', 'TURNED', true); cell(360, 'KEY 2', key, key === 'TURNED'); cell(676, 'NEXT PASS', '', false); t.needsUpdate = true; };
+}
+
 export function buildLabStory(mats) {
   const P = mats.props, root = new THREE.Group(), materials = []; root.name = 'lab-story';
   const mk = (o, opt) => { const m = new THREE.MeshStandardMaterial(o); patchMaterial(m, { probes: true, detailStrength: 0.05, ...opt }); materials.push(m); return m; };
@@ -51,7 +62,7 @@ export function buildLabStory(mats) {
     k.pop(); root.add(k.build('ring-panel')); }
   const lampAt = (x, c) => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.0095, 28), new THREE.MeshBasicMaterial({ color: c, toneMapped: false })); m.position.copy(PANEL_AT).add(V(x, 0.066, 0.0575)); root.add(m); return m; };
   root.userData.lamps = { left: lampAt(-1, C(0.2, 1.7, 0.45)), right: lampAt(1, C(1.5, 0.42, 0.02)) }; // turned; waiting
-  { const { ctx: g, t, c } = canvas(1024, 512); const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.25), new THREE.MeshBasicMaterial({ map: t, color: C(1.1, 1.1, 1.1), toneMapped: false })); m.position.copy(PANEL_AT).add(V(0, 0, 0.0515)); root.add(m); root.userData.screen = { g, t, w: c.width, h: c.height };
+  { const { ctx: g, t, c } = canvas(1024, 512); const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.25), new THREE.MeshBasicMaterial({ map: t, color: C(1.1, 1.1, 1.1), toneMapped: false })); m.position.copy(PANEL_AT).add(V(0, 0, 0.0515)); root.add(m); root.userData.screen = { g, t, add: (map) => { const w = 0.5 / 1024, s = new THREE.Mesh(new THREE.PlaneGeometry(200 * w, 50 * w), new THREE.MeshBasicMaterial({ map, color: C(1.1, 1.1, 1.1), toneMapped: false })); s.position.copy(PANEL_AT).add(V((698 + 100 - 512) * w, (256 - 448) * w, 0.0522)); root.add(s); } };
     const F = (px, w = 500) => `${w} ${px}px "Segoe UI", system-ui, sans-serif`; g.fillStyle = '#070b0e'; g.fillRect(0, 0, 1024, 512); g.textBaseline = 'middle'; g.fillStyle = '#c7d6d8'; g.font = F(44, 600); g.fillText('MERIDIAN RING', 44, 60); g.fillStyle = '#ff9d3c'; g.textAlign = 'right'; g.fillText('RUNNING', 980, 60); g.textAlign = 'left';
     g.fillStyle = '#22313a'; g.fillRect(44, 100, 936, 3); g.fillStyle = '#7f9599'; g.font = F(34); g.fillText('To shut down, turn both keys together', 44, 152);
     for (const [x, name, state, col] of [[44, 'KEY 1', 'TURNED', '#5fe08a'], [530, 'KEY 2', 'NO KEY', '#ff9d3c']]) { g.fillStyle = '#101a20'; g.fillRect(x, 206, 450, 250); g.fillStyle = col; g.fillRect(x, 206, 10, 250); g.fillStyle = '#c7d6d8'; g.font = F(48, 600); g.fillText(name, x + 44, 274); g.fillStyle = col; g.font = F(66, 700); g.fillText(state, x + 44, 376); } t.needsUpdate = true; }
@@ -68,5 +79,5 @@ export function buildLabStory(mats) {
     const lume = C(0.25, 0.9, 0.5), f = new THREE.Group(); f.position.set(0, y + 0.0037, 0.036); f.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); const face = new THREE.Mesh(new THREE.CircleGeometry(r, 56), mk({ map: dial(512, { back: '#0d0f12', ink: '#dfe6e2', numbers: true }), roughness: 0.35 })), pale = mk({ color: C(0.75, 0.8, 0.77), roughness: 0.4, emissive: lume, emissiveIntensity: 0.10 }), h = hands(r, pale, red); h.group.position.z = 0.0002; f.add(face, h.group); face.material.emissive.copy(lume); face.material.emissiveMap = face.material.map; face.material.emissiveIntensity = 0.07; watch.add(f); // ink that glows in the dark
     watch.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(...HAND_REST.x), V(...HAND_REST.y), V(...HAND_REST.z))); watch.rotateZ(0.38); watch.userData.hands = h; // (the bone's own axes are the body's)
     watch.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); }
-  return { root, watch, clock: root.userData.clock, lamps: root.userData.lamps, screen: root.userData.screen, materials };
+  return { root, watch, clock: root.userData.clock, lamps: root.userData.lamps, drawRing: ringScreen(root.userData.screen), materials };
 }

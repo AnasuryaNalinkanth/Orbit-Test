@@ -35,7 +35,7 @@ export class AudioEngine {
     for (const v of voices) add(`voice-${v}`, 'voice', SR, v);
     this.station.zones.forEach((z, i) => { const a = z.acoustic ?? { size: 0.4, damp: 0.5 }; for (const c of 'LR') add(`room${i}${c}`, 'room', SR, 0.25 + a.size * 1.2, a.damp, i * 2 + (c === 'L' ? 1 : 2)); });
     BREATHS.forEach((s, i) => { add(`in${i}`, 'breath', SR, false, s, 11 + i); add(`out${i}`, 'breath', SR, true, s, 21 + i); });
-    for (const a of ['power', 'air', 'orbit']) add(`alarm-${a}`, 'alarm', SR, a); add('call', 'call', SR); add('line', 'openLine', SR); add('tape-room', 'tapeRoom', SR); add('ratchet', 'clockTick', SR, 720, 0.016); for (const n of [1, 2, 3]) add(`static-${n}`, 'radioStatic', SR, n); add('sizzle', 'sizzle', SR); add('sear', 'sear', SR); add('slow-blast', 'slowBlast', SR); add('tick-wall', 'clockTick', SR, 2100, 0.03); add('tick-watch', 'clockTick', SR, 5200, 0.012); add('ring', 'ringNote', SR); add('pass-hum', 'passHum', SR); add('pass-air', 'passAir', SR); add('buzz', 'buzz', SR); for (const n of [1, 2, 3]) add(`groan-${n}`, 'groan', SR, n); add('wing-off', 'wingOff', SR); for (const n of [1, 2, 3]) add(`strap-${n}`, 'strap', SR, n);
+    for (const a of ['power', 'air', 'orbit']) add(`alarm-${a}`, 'alarm', SR, a); add('call', 'call', SR); add('line', 'openLine', SR); add('tape-room', 'tapeRoom', SR); add('ratchet', 'clockTick', SR, 720, 0.016); for (const n of [1, 2, 3]) add(`static-${n}`, 'radioStatic', SR, n); add('sizzle', 'sizzle', SR); add('sear', 'sear', SR); add('slow-blast', 'slowBlast', SR); add('tick-wall', 'clockTick', SR, 2100, 0.03); add('tick-watch', 'clockTick', SR, 5200, 0.012); add('ring', 'ringNote', SR); add('pass-hum', 'passHum', SR); add('pass-air', 'passAir', SR); add('buzz', 'buzz', SR); for (const n of [1, 2, 3]) add(`groan-${n}`, 'groan', SR, n); add('wing-off', 'wingOff', SR); add('hum-voice', 'humToVoice', SR); add('blast-door', 'blastDoor', SR); for (const n of [1, 2, 3]) add(`strap-${n}`, 'strap', SR, n);
     add('rush-out', 'rush', SR, 7, 3); add('rush-in', 'rush', SR, 5, 4);
     add('music-earth', 'pad', SR, [73.4, 110, 164.8, 246.9, 370], 28, 9); add('music-hatch', 'pad', SR, [55, 82.4, 123.5, 185, 277.2], 28, 12);
     return (this.ready = Promise.all(want));
@@ -121,6 +121,13 @@ export class AudioEngine {
     if (!this.live || !this.lib.has(key)) return null; const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(); const pan = panner(ctx, p, ref); s.buffer = this.#buf(key); s.loop = true; g.gain.value = 0; s.connect(g).connect(pan).connect(this.bus[bus][0]); s.start();
     return { at: (q) => place(pan, q), rate: (x) => s.playbackRate.setTargetAtTime(x, ctx.currentTime, 0.3), level: (x) => g.gain.setTargetAtTime(gain * x, ctx.currentTime, 0.12), stop: () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.04); s.stop(ctx.currentTime + 0.4); } };
   }
+  /** A sound that is everywhere at first and then narrows to one place: aim(0) to aim(1). */
+  approach(key, p, gain) {
+    if (!this.live || !this.lib.has(key)) return null; const ctx = this.ctx, s = ctx.createBufferSource(), wide = ctx.createGain(), near = ctx.createGain(), to = this.bus.radio[0]; s.buffer = this.#buf(key); wide.gain.value = gain * 0.7; near.gain.value = 0; s.connect(wide).connect(to); s.connect(near).connect(panner(ctx, p, 2.2, to)); s.start();
+    return { aim: (x) => { wide.gain.setTargetAtTime(gain * 0.7 * Math.sqrt(1 - x), ctx.currentTime, 0.1); near.gain.setTargetAtTime(gain * 1.25 * Math.sqrt(x), ctx.currentTime, 0.1); }, stop: () => { for (const g of [wide, near]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); s.stop(ctx.currentTime + 0.3); } };
+  }
+  /** Everything but voices steps back: x is how much of it is left. */
+  dip(x) { if (!this.live || Math.abs(x - (this.dipped ?? 1)) < 0.01 && x !== 1 || x === (this.dipped ?? 1)) return; this.dipped = x; for (const k of ['ambience', 'effects']) this.bus[k][0].gain.setTargetAtTime(this.volume[k] ** 2 * x, this.ctx.currentTime, 0.15); }
   /** A single prepared sound at a place. */
   once(key, p, gain, bus = 'effects') { return this.live ? this.#one(this.#buf(key), gain, p ? panner(this.ctx, p, 0.7, this.bus[bus][0]) : this.bus[bus][0]) : null; }
   /** Something loose knocked against the station: what it is made of sets the sound, how hard sets the loudness. */

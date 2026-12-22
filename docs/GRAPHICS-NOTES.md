@@ -121,3 +121,13 @@ From space, 85 to 90% of the light over open sea comes from the **air**, not the
 - The orange light is one unshadowed point light 5 to 6 m below the Cupola. Close to the opening it burned out the hands and left the room black; further away the ratio between near and far surfaces is small enough for both.
 - Burning wreckage: dark panels with fire in front read as "on fire"; an even glow over the panel reads as orange card.
 - Everything loose is moved by one number (`weight(t)` in `chapter5.js`), used by the worker physics, the heavy units, the player and the camera tilt, so they always agree.
+
+## Two keys, and the explosion finishing (chapter 6)
+
+- **The hum is the sentence.** `src/audio/mei.js` makes a voice at normal speed (a throat pulse through four moving formants), then plays it at 0.17 of its speed: a 206 Hz voice becomes a 35 Hz machine. Speeding it back up over 12 seconds is the whole effect. `node dev/voice-look.mjs` draws it, so vowel shapes can be checked without ears.
+- **A reach across two metres** needs the torso tilted 73 degrees and a pointed foot. Arm, trunk and leg only just cover it, so the eye's place was worked out from those lengths, not by trial. `body.reach` takes a torso turn and a foot place and solves the leg.
+- **Wide for the stretch, narrow for the headset**: 84 degrees, then 56. Both are eased, and only while the view is led.
+- **Dark on dark is invisible even dead centre.** The headset only read once a narrow, cool, soft light found it, against warm fire.
+- **Moving wreckage** keeps the same rail objects and changes their ends, so whoever is holding one is carried. Collision boxes are rebuilt only when pieces have moved 12 mm.
+- **Pace**: the explosion runs three times faster while the player is ahead of it, and never leaves less than a fifth of the time.
+- Measured at 1080p in the Lab with the clock racing: median 8 ms, 95% 15 ms, worst single frame about 40 ms. Loudest sample 0.60.
