@@ -143,7 +143,7 @@ export function createEarth({ textures, noise, quality, gl }) {
         // sea: the map's own colour, which holds reefs and shelves, over light scattered back by clear water
         float shallow = smoothstep(0.96, 1.0, aux.a);
         // plus the grey of foam and mirrored sky that takes the edge off the blue
-        vec3 oceanAlb = alb * 0.9 + mix(vec3(0.020, 0.034, 0.040), vec3(0.016, 0.055, 0.060), shallow);
+        vec3 oceanAlb = alb * vec3(0.9, 0.9, 0.7) + mix(vec3(0.026, 0.044, 0.040), vec3(0.018, 0.060, 0.060), shallow);
         vec3 landAlb = alb * (1.0 + 0.30 * d1 + 0.22 * d2);
         landAlb = mix(landAlb, landAlb * vec3(1.08, 0.98, 0.88), clamp(d2 * 2.0, 0.0, 1.0) * 0.35 * (1.0 - ice));
         // the map shows dense forest almost black; lift it to the deep green seen from orbit
@@ -265,18 +265,19 @@ export function createEarth({ textures, noise, quality, gl }) {
         float NoL = dot(N, L);
         // sunlight: follow the ray from the cloud top towards the sun and add up the cloud standing in its way
         vec3 along = normalize(L - N * NoL + vec3(1e-5));
-        float rise = max(NoL, 0.02) / sqrt(max(1.0 - NoL * NoL, 1e-3)), block = 0.0, reach = 0.7;
+        float rise = max(NoL, 0.02) / sqrt(max(1.0 - NoL * NoL, 1e-3)), block = 0.0, reach = 1.2;
         for (int i = 0; i < 4; i++) {
           if (NoL < -0.05 || a < 0.02) break;
           vec2 q = cloudField(normalize(P + along * reach), fp);
-          block += max(q.y - (c.y + reach * rise), 0.0) * q.x * (i == 3 ? 1.6 : 1.0);
-          reach *= 2.3;
+          block += max(q.y - (c.y + 0.25 + reach * rise), 0.0) * q.x * (i == 3 ? 1.6 : 1.0);
+          reach *= 2.0;
         }
         // Light scatters many times inside a cloud, so shade never goes black: weaker, softer copies of the same falloff
         float lit = 0.62 * exp(-block * 2.4) + 0.25 * exp(-block * 0.7) + 0.13 * exp(-block * 0.15);
         // slope towards or away from the sun, from the same field
-        vec2 near = cloudField(normalize(P + along * max(0.35, fp * 1.5)), fp);
-        float lean = clamp((c.y - near.y) / max(0.35, fp * 1.5), -1.2, 1.2);
+        float base = max(1.1, fp * 2.0);
+        vec2 near = cloudField(normalize(P + along * base), max(fp, 0.25));
+        float lean = clamp((c.y - near.y) / base, -1.0, 1.0);
         float face = clamp(NoL + lean * sqrt(max(1.0 - NoL * NoL, 0.0)) * 0.45, 0.0, 1.0);
         vec3 Tsun = sunTransmittance(P, L);
         float body = mix(0.30, 0.80, smoothstep(0.0, 0.8, c.x)); // thin cloud lets light through, thick cloud sends it back
