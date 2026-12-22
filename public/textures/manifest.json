@@ -119,8 +119,8 @@
       "width": 4096,
       "height": 2048,
       "channels": 1,
-      "bytes": 4182974,
-      "sha256": "0d2ed9f57418010bd971e4e89dfa54bdc8bc487d64ed8bbdc1d9df0e7b96b83e"
+      "bytes": 3098781,
+      "sha256": "6ecfa50dda1ec6593c4df9785c3cba90e49faa68fc070fd90266bf491bc52ce6"
     },
     {
       "name": "fabric_albedo.png",

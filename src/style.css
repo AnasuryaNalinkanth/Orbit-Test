@@ -11,3 +11,13 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #crosshair { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(255,255,255,0.55); }
 #zone { position: absolute; left: 24px; bottom: 20px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
 #prof { position: absolute; left: 12px; top: 10px; background: rgba(0,0,0,0.45); padding: 4px 8px; border-radius: 3px; display: none; }
+.prompt { position: absolute; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); font-size: 13px; letter-spacing: 0.04em; color: rgba(235, 240, 245, 0.9); text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.card { position: absolute; right: 28px; top: 28px; width: 340px; padding: 14px 16px; background: rgba(8, 12, 18, 0.78); border-left: 2px solid rgba(140, 190, 255, 0.7); opacity: 0; transition: opacity 0.3s; font: 13px/1.5 "Segoe UI", system-ui, sans-serif; }
+.card.on { opacity: 1; }
+.card h3 { margin: 0 0 6px; font-weight: 500; font-size: 15px; letter-spacing: 0.03em; }
+.card p { margin: 0; color: #c3ced8; }
+.toast { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); max-width: 640px; text-align: center; padding: 8px 14px; background: rgba(8, 12, 18, 0.6); opacity: 0; transition: opacity 0.4s; font: 13px/1.5 "Segoe UI", system-ui, sans-serif; }
+.toast.on { opacity: 1; }
+#help { position: absolute; left: 24px; top: 24px; font: 12px/1.6 "Segoe UI", system-ui, sans-serif; color: rgba(220, 228, 236, 0.75); background: rgba(0,0,0,0.35); padding: 10px 14px; pointer-events: none; transition: opacity 0.6s; }
+#help.off { opacity: 0; }
+#help b { color: #fff; font-weight: 600; }

@@ -201,6 +201,7 @@ export class Renderer {
     this.spaceCam.updateMatrixWorld();
     this.exposure.dt = Math.min(dt, 0.1);
     this.grade.quad.material.uniforms.uTime.value = time;
+    this.gl.info.autoReset = false; this.gl.info.reset(); // count all passes
     this.timer.begin();
     this.composer.render(dt);
     this.timer.end();

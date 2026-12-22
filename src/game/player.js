@@ -40,6 +40,8 @@ export class Player {
     this._tmp = new THREE.Vector3();
   }
 
+  setRails(rails) { this.rails = rails.map((r) => ({ a: new THREE.Vector3(...r.a), b: new THREE.Vector3(...r.b), n: new THREE.Vector3(...r.n), module: r.module })); this.rail = null; }
+
   spawn(p, lookAt) {
     this.pos.set(...p); this.vel.set(0, 0, 0); this.spin.set(0, 0, 0);
     const m = new THREE.Matrix4().lookAt(this.pos, new THREE.Vector3(...lookAt), new THREE.Vector3(0, 1, 0));
@@ -162,6 +164,7 @@ export class Player {
     }
     // push-off: hold Space to brace, release to push along the view direction
     if (this.charging) this.charge = Math.min(1, this.charge + dt / 0.9);
+    if (this.release && this.onRelease && this.onRelease(this.charge)) { this.release = false; this.charge = 0; }
     if (this.release) {
       if (canTouch && !this.eva) {
         const sp = PUSH_MIN + (PUSH_MAX - PUSH_MIN) * this.charge;

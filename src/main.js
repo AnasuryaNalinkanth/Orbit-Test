@@ -16,6 +16,13 @@ import { OrbitClock, SUN_E } from './game/world.js';
 import { pickQuality } from './engine/quality.js';
 import { buildProps } from './render/props.js';
 import { buildExterior } from './render/exterior.js';
+import { FloatingObjects } from './game/floating.js';
+import { Interaction } from './game/interaction.js';
+import { AudioEngine } from './audio/audio.js';
+import { ExteriorWorld } from './sim/exteriorWorld.js';
+import { Kit } from './render/kit.js';
+import { RNG } from './core/rng.js';
+import { TRUSS } from './render/exterior.js';
 import { Screens } from './game/screens.js';
 import { createSystems, stepSystems, commsCoverage } from './sim/systems.js';
 
@@ -39,7 +46,12 @@ async function main() {
   const clock = new OrbitClock({ epochMs: params.has('now') ? Date.now() : undefined });
   if (params.has('t')) clock.setTime(parseFloat(params.get('t')));
   const station = buildStation();
-  const world = new StaticWorld(station.colliders);
+  // the outer EVA hatch is a collider while closed
+  const hatchBox = { c: [station.evaHatch.p[0], station.evaHatch.p[1], station.evaHatch.p[2] + 0.12], h: [0.6, 0.6, 0.08], q: [0, 0, 0, 1] };
+  const worldClosed = new StaticWorld([...station.colliders, hatchBox]);
+  const worldOpen = new StaticWorld(station.colliders);
+  const world = worldClosed;
+  const exteriorWorld = new ExteriorWorld([{ min: [-TRUSS.half, TRUSS.y - TRUSS.half, TRUSS.z0], max: [TRUSS.half, TRUSS.y + TRUSS.half, TRUSS.z1] }]);
   const atlas = buildSurfaceMeshes(station).atlas;
   const bake = await loadBake(atlas);
   loadingBar.style.width = '80%';
@@ -52,6 +64,11 @@ async function main() {
   R.scene.add(props.root);
   const exterior = buildExterior(mats, station);
   R.scene.add(exterior.root);
+  // EVA hatch door
+  const hatchDoor = (() => { const k = new Kit(); k.frame(station.evaHatch.p, [0, 0, -1]); k.cyl([0, 0, -0.02], [0, 0, 0.06], 0.5, mats.props.white, 40); k.cyl([0, 0, 0.06], [0, 0, 0.09], 0.3, mats.props.metal, 32); k.cyl([-0.18, 0, 0.11], [0.18, 0, 0.11], 0.02, mats.props.metal); k.pop(); return k.build('eva-hatch'); })();
+  R.scene.add(hatchDoor);
+  const dropMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0.0, transparent: true, opacity: 0.45, envMapIntensity: 2.5 });
+  const floating = new FloatingObjects(R.scene, [...station.colliders, hatchBox], props.floating, { dropletMaterial: dropMat, seedRng: new RNG(77), useWorker: !params.has('noworker') });
   for (const f of props.floating) { f.object.position.set(...f.p); f.object.quaternion.fromArray(f.q); R.scene.add(f.object); }
   const sys = createSystems();
   let nextTr = clock.nextTransition?.() ?? { seconds: 0 }, trTimer = 0;
@@ -77,7 +94,21 @@ async function main() {
   const player = new Player(world, station.rails, R.camera);
   player.spawn(station.spawn.p, station.spawn.lookAt);
   player.bindInput(canvas);
-  canvas.addEventListener('click', () => { if (!api.manual) canvas.requestPointerLock?.(); });
+  const audio = new AudioEngine(station);
+  const interaction = new Interaction({ camera: R.camera, player, station, floating, hud: document.getElementById('hud'), clock, sys, audio });
+  player.onRelease = (charge) => interaction.throwHeld(charge);
+  let eva = false;
+  const setEva = (on) => {
+    eva = on; player.eva = on;
+    player.world = on ? exteriorWorld : (sys.airlock < 1 ? worldOpen : worldClosed);
+    player.setRails(on ? station.evaRails.map(([a, b]) => { const alongX = Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]); const n = alongX ? [0, a[1], a[2]] : [a[0] + 7.2, a[1], 0]; const l = Math.hypot(...n) || 1; return { a, b, n: n.map((v) => v / l), module: 'exterior' }; }) : station.rails);
+    R.camera.near = on ? 0.05 : 0.03; R.camera.updateProjectionMatrix();
+    const sc = sun.shadow.camera; const e = on ? 40 : 17; sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.far = on ? 120 : 60; sc.updateProjectionMatrix();
+    interaction.notify(on ? 'Outside. Suit pressure 29.6 kPa. Use the yellow handrails (right mouse); WASD fires the backpack thrusters. Return to the hatch to go back in.' : 'Back inside the crew lock.', 6000);
+    audio.play('suitbeep');
+  };
+  api.setEva = setEva;
+  canvas.addEventListener('click', () => { audio.start(); if (!api.manual) canvas.requestPointerLock?.(); });
 
   // ---- reflection capture for glass (interior only)
   const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
@@ -101,11 +132,12 @@ async function main() {
   // ---- HUD (minimal for now)
   const hud = document.getElementById('hud');
   if (params.has('nohud')) hud.style.display = 'none';
-  hud.innerHTML = '<div id="crosshair"></div><div id="zone"></div><div id="prof"></div>';
+  hud.insertAdjacentHTML('afterbegin', '<div id="crosshair"></div><div id="zone"></div><div id="prof"></div><div id="help"><b>Click</b> to look around · <b>W A S D R C</b> move hand-over-hand near surfaces · <b>hold Space</b> brace, release to push off · <b>right mouse</b> grip a handrail · <b>Q E</b> roll<br><b>E</b> use / inspect · <b>click</b> grab or release floating objects · <b>G</b> identify the Earth below · <b>[ ]</b> time warp · <b>H</b> hide help · <b>F3</b> profiler</div>');
   const zoneEl = document.getElementById('zone'), profEl = document.getElementById('prof');
   let showProf = params.has('prof');
   addEventListener('keydown', (e) => {
     if (e.code === 'F3') { showProf = !showProf; e.preventDefault(); }
+    if (e.code === 'KeyH') document.getElementById('help').classList.toggle('off');
     if (e.code === 'BracketRight') clock.timeScale = Math.min(600, clock.timeScale * (clock.timeScale < 10 ? 10 : 6));
     if (e.code === 'BracketLeft') clock.timeScale = Math.max(1, clock.timeScale / (clock.timeScale <= 10 ? 10 : 6));
   });
@@ -130,11 +162,30 @@ async function main() {
     return o;
   };
 
+  const zoneAt = (p) => station.zones.find((z) => p.x >= z.min[0] && p.x <= z.max[0] && p.y >= z.min[1] - 0.5 && p.y <= z.max[1] && p.z >= z.min[2] && p.z <= z.max[2]);
   let frame = 0, last = performance.now(), time = 0, fpsAvg = 60, lastSunDir = new THREE.Vector3();
   const step = (dt) => {
     time += dt;
     const o = applyOrbit(dt);
-    if (!api.manual) player.update(dt);
+    if (!api.manual && player.enabled) player.update(dt);
+    else if (!api.manual) { player.mouse.dx = player.mouse.dy = 0; }
+    // EVA hatch state and crossing the threshold
+    const open = sys.airlock < 1;
+    hatchDoor.visible = !open;
+    if (!eva) player.world = open ? worldOpen : worldClosed;
+    const hp = station.evaHatch.p, P = player.pos;
+    const nearAxis = Math.hypot(P.x - hp[0], P.y - hp[1]) < 0.55;
+    if (!eva && open && P.z > hp[2] + 0.35) setEva(true);
+    // coming home: float back to the hatch; hop through so the threshold does not re-trigger
+    else if (eva && nearAxis && player.vel.z < 0 && P.z < hp[2] + 0.5 && P.z > hp[2] - 1.0) { P.z = hp[2] - 0.25; setEva(false); }
+    if (!api.manual) for (const ev of player.events) { if (ev.type === 'bump') audio.play('bump', P); else if (ev.type === 'push') audio.play('push'); else if (ev.type === 'hands' && Math.random() < dt * 2) audio.play('hands', P); }
+    floating.step(dt);
+    floating.sync(time);
+    for (const ev of floating.events.splice(0)) audio.impact(ev.p, ev.impulse);
+    interaction.update(dt, { earthCenter: o.earthCenter, earthQuat: o.earthQuat });
+    api.armPose = interaction.armPose;
+    audio.update(dt, R.camera, { eva });
+    if (!eva) audio.setAmbientPressure(zoneAt(R.camera.position)?.id === 'crewlock' ? sys.airlock / 101.3 : 1);
     // shadows: re-render when the sun has moved or every few frames for floating objects
     if (frame % 4 === 0 || lastSunDir.angleTo(o.sunDir) > 0.001) { R.gl.shadowMap.needsUpdate = true; lastSunDir.copy(o.sunDir); }
     R.render(dt, time);
@@ -147,8 +198,8 @@ async function main() {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     fpsAvg += (1 / Math.max(dt, 1e-4) - fpsAvg) * 0.05;
     step(dt);
-    const zone = station.zones.find((z) => R.camera.position.x >= z.min[0] && R.camera.position.x <= z.max[0] && R.camera.position.y >= z.min[1] - 0.5 && R.camera.position.y <= z.max[1] && R.camera.position.z >= z.min[2] && R.camera.position.z <= z.max[2]);
-    zoneEl.textContent = zone ? zone.name : '';
+    const zone = zoneAt(R.camera.position);
+    zoneEl.textContent = eva ? 'EVA — outside the station' : zone ? zone.name : '';
     if (showProf) {
       const i = R.info;
       profEl.style.display = 'block';
@@ -167,7 +218,7 @@ async function main() {
 
   // ---- automation / debugging API (used by capture, benchmark and trailer tools)
   Object.assign(api, {
-    ready: true, R, clock, sys, screens, props, exterior, player, station, world, earth, sky, built, bake: bake.baked, quality,
+    ready: true, R, clock, sys, screens, props, exterior, floating, interaction, audio, player, station, world, earth, sky, built, bake: bake.baked, quality,
     setPose(p, lookAt, fov) {
       player.pos.set(...p); player.vel.set(0, 0, 0);
       R.camera.position.set(...p);
