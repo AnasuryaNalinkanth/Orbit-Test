@@ -1,0 +1,12 @@
+import { describe, expect, it } from 'vitest';
+import { AIR, Chapter8, LOST, WIND, WIND_UP } from '../src/story/chapter8.js';
+const run = (c, seconds, f = {}) => { const out = []; for (let i = 0; i < seconds * 30; i++) { c.update(1 / 30, f); out.push(...c.events.splice(0)); } return out.map((x) => x.type); };
+const out = () => { const c = new Chapter8(); c.act('mask'); run(c, 2); c.act('open'); c.events.length = 0; return c; };
+describe('chapter 8', () => {
+  it('will not open the hatch without the mask on', () => { const c = new Chapter8(); expect(c.act('open')).toBe(false); expect(c.act('mask')).toBe(true); expect(c.act('open')).toBe(false); expect(run(c, 2)).toContain('sealed'); expect(c.air).toBe(AIR); expect(c.act('open')).toBe(true); expect(c.pressure).toBe(0); });
+  it('uses air faster when he works, slower when he glides', () => { const a = out(), b = out(); run(a, 10, { work: true, speed: 1 }); run(b, 10, { speed: 0.3 }); expect(AIR - a.air).toBeGreaterThan(2 * (AIR - b.air)); });
+  it('ticks quicker near the end, closes in at zero, and goes back', () => { const c = out(); const early = run(c, 10).filter((t) => t === 'tick').length; c.air = 10; const late = run(c, 8).filter((t) => t === 'tick').length; expect(late).toBeGreaterThan(early); expect(c.edge).toBeGreaterThan(0.6); expect(run(c, 12)).toEqual(expect.arrayContaining(['fail', 'again'])); expect(c.air).toBe(AIR); expect(c.open).toBe(false); });
+  it('needs him to hold on until the wind drops', () => { const c = new Chapter8('8.2'); c.events.length = 0; const e = run(c, WIND_UP + 0.2, { holding: true }); expect(e.indexOf('hint')).toBeLessThan(e.indexOf('wind')); expect(e).toContain('wind'); expect(c.act('pull')).toBe(false); run(c, WIND, { holding: true }); expect(c.free).toBe(true); expect(c.pressure).toBe(1); });
+  it('blows him back with less air when he lets go', () => { const c = new Chapter8('8.2'); run(c, WIND_UP + 1, { holding: true }); const air = c.air; expect(run(c, 0.6)).toContain('blown'); expect(air - c.air).toBeGreaterThan(LOST - 1); expect(c.wind).toBe(null); expect(c.turn).toBe(0); });
+  it('ends with the hatch shut behind him and the mask off', () => { const c = new Chapter8('8.2'); run(c, WIND_UP + WIND + 0.5, { holding: true }); expect(c.act('pull')).toBe(true); expect(c.act('seal')).toBe(false); expect(c.act('seal', { west: true })).toBe(true); expect(c.mission).toBe('8.2'); run(c, 3); expect(c.mission).toBe('end'); });
+});

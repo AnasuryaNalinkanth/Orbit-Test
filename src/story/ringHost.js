@@ -27,7 +27,7 @@ export class RingHost {
       item({ id: 'slam', v: V(4.52, 0.05, 0.30), label: 'Hatch', verb: 'slam it', act: () => this.use('slam'), on: () => this.on && this.ch.mission === '6.2' && !this.ch.shut && host.player.pos.x > OUT }),
     ];
   }
-  begin(at = '6.1') { this.ch = new Chapter6(at); this.on = true; this.s = this.spin = 0; this.dark = this.hurt = this.kick = this.k = 0; this.rest = 0; this.built = 0; this.host.lab.stopped = false; if (at === 'end') { this.ch.events.length = 0; this.close(true); this.host.pass.ch.left = AFTER; } this.drain(); }
+  begin(at = '6.1') { this.ch = new Chapter6(at); this.on = true; this.s = this.spin = 0; this.dark = this.hurt = this.kick = this.k = 0; this.rest = 0; this.built = 0; this.host.lab.stopped = at !== '6.1'; if (at === 'end') { this.ch.events.length = 0; this.close(true); this.host.pass.ch.left = AFTER; } this.drain(); }
   end() { if (!this.on) return; const h = this.host; this.on = false; this.ch = null; this.key.visible = false; h.lab.stopped = false; h.burst.progress(0); this.move(0); if (h.body) h.body.reach = h.body.act = null; h.player.locked = null; h.setFov(72); h.audio.dip(1); this.voice?.stop(); this.voice = null; for (const l of Object.values(this.loops ?? {})) l?.stop(); this.loops = null; this.dark = this.hurt = this.kick = 0; }
   drain() { for (const e of this.ch.events.splice(0)) this.event(e); }
   use(id) { const h = this.host; if (this.ch.act(id, { out: h.player.pos.x > OUT })) this.drain(); }

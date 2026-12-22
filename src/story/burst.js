@@ -15,7 +15,7 @@ export const HOLDS = { door: [V(0.98, -0.34, -0.42), V(0.42, -0.42, -0.22), V(0,
 const toPath = (p) => { let m = 9; for (let i = 1; i < PATH.length; i++) { const a = PATH[i - 1], d = PATH[i].clone().sub(a), t = THREE.MathUtils.clamp(p.clone().sub(a).dot(d) / d.lengthSq(), 0, 1); m = Math.min(m, a.clone().addScaledVector(d, t).distanceTo(p)); } return m; };
 
 /** A torn scrap of sheet metal: jagged outline, curled and crumpled, with a real thickness. aHeat is 1 at the edge. */
-function scrap(rng, { long = 1, curl = 0.8, crumple = 0.12, thick = 0.035 } = {}) {
+export function scrap(rng, { long = 1, curl = 0.8, crumple = 0.12, thick = 0.035 } = {}) {
   const N = 44, K = 7, pos = [], heat = [], idx = [], R = [], ph = [rng.range(0, 6), rng.range(0, 6), rng.range(0, 6)], corners = 4 + Math.floor(rng.next() * 3), spike = Array.from({ length: corners }, () => rng.range(0.62, 1.15));
   for (let i = 0; i < N; i++) { const t = i / N * corners, a = Math.floor(t), f = t - a, s = spike[a] * (1 - f) + spike[(a + 1) % corners] * f; R.push(s * (0.86 + 0.14 * Math.abs(f * 2 - 1)) + rng.range(-0.045, 0.045)); }
   const bend = (x, y) => curl * (x * x * 0.55 + 0.25 * x * y) + crumple * (Math.sin(x * 5 + ph[0]) * Math.cos(y * 4 + ph[1]) + 0.5 * Math.abs(Math.sin((x + y) * 6 + ph[2])));

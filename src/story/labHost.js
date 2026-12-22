@@ -74,7 +74,7 @@ export class LabHost {
     if (this.wrist) this.lookAtWatch(dt); if (this.pulse && this.ch) this.takePulse(dt);
     if (this.back !== undefined) { this.back += dt; if (this.back > 0.7 && !this.moved) { this.moved = true; pl.spawn(...START['2.2']); h.body?.settle(1); h.resetExposure(); } if (this.back > 1.7) { this.back = undefined; this.moved = false; } }
     this.hurt = Math.max(0, (this.hurt ?? 0) - dt * 1.6); this.dark = this.back === undefined ? 0 : this.back < 0.7 ? ease(this.back / 0.5) : 1 - ease((this.back - 0.9) / 0.8);
-    if (h.mei) h.mei.group.visible = P.x < 1.5; // out of sight behind the burst until then
+    if (h.mei) h.mei.group.visible = P.x < 1.5 || h.warm; // out of sight behind the burst until then
     if (this.pulse && h.mei) { const to = h.mei.wrist.clone().add(V(0.24, 0.16, 0.50)).sub(P); pl.vel.copy(to.multiplyScalar(2.2)).clampLength(0, 0.4); } else if (c.still) { pl.vel.multiplyScalar(Math.exp(-dt * 5)); pl.spin.multiplyScalar(Math.exp(-dt * 5)); }
   }
 

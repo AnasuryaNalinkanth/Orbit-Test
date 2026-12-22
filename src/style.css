@@ -61,3 +61,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .guide span { position: absolute; top: 14px; transform: translateX(-50%); white-space: nowrap; }
 
 #help:not(.off) ~ .task { top: 74px; }
+/* the emergency mask, from inside: a soft dark edge that creeps in, and the gauge low on the left, out of focus as things this near are */
+.mask { position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s; pointer-events: none; --e: 0; }
+.mask i { position: absolute; inset: -4%; background: radial-gradient(ellipse calc(66% - 34% * var(--e)) calc(74% - 40% * var(--e)) at 50% 45%, transparent 70%, rgba(3, 4, 6, 0.55) 86%, rgba(2, 3, 4, 0.94) 100%); }
+.mask svg { position: absolute; left: 11%; bottom: 7%; width: 118px; filter: blur(0.7px); overflow: visible; }
+.mask circle { fill: rgba(10, 12, 14, 0.92); stroke: #3c4146; stroke-width: 4; }
+.mask path { fill: none; stroke: #7fbf9a; stroke-width: 5; } .mask .low { stroke: #ff4a30; }
+.mask line { stroke: #f2f4f2; stroke-width: 3.4; stroke-linecap: round; }
+.mask text { fill: #e8eeea; font: 700 21px "Segoe UI", system-ui, sans-serif; text-anchor: middle; } .mask.late text { fill: #ff6a4d; }

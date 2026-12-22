@@ -40,7 +40,7 @@ export class UnityHost {
   }
 
   update(dt) {
-    const h = this.host, P = this.props; P.root.visible = h.camera.position.x < 1.5; if (!this.on) return; const c = this.ch, pl = h.player, eye = h.camera.position;
+    const h = this.host, P = this.props; P.root.visible = h.camera.position.x < 1.5 || h.warm; if (!this.on) return; const c = this.ch, pl = h.player, eye = h.camera.position;
     c.update(dt, { far: eye.distanceTo(INTERCOM) }); this.drain(); if (this.hand) this.take(dt);
     // the intercom: its light blinks until pressed, then stays on while the tape runs
     this.recorded += dt; const lit = c.playing ? 1 : c.blinking ? (h.time % 1.1 < 0.55 ? 1 : 0) : c.mission === '3.1' ? (h.time % 2.2 < 0.4 ? 0.5 : 0) : 0; P.lens.material.color.setRGB(0.05 + 2.3 * lit, 0.02 + 0.95 * lit, 0.01 + 0.12 * lit); this.down = Math.max(0, (this.down ?? 0) - dt * 3); P.button.position.z = INTERCOM.z + 0.040 - 0.006 * Math.min(1, this.down);
