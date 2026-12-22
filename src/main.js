@@ -15,6 +15,7 @@ import { Player } from './game/player.js';
 import { OrbitClock, SUN_E } from './game/world.js';
 import { pickQuality } from './engine/quality.js';
 import { buildProps } from './render/props.js';
+import { buildRackFronts } from './render/rackFronts.js';
 import { buildExterior } from './render/exterior.js';
 import { FloatingObjects } from './game/floating.js';
 import { Interaction } from './game/interaction.js';
@@ -61,7 +62,9 @@ async function main() {
   const built = buildStationMeshes(station, mats, { glassMaterial: glass });
   R.scene.add(built.root);
   const screens = new Screens();
-  const props = buildProps(station, mats, screens);
+  const fronts = buildRackFronts(station, surfaces, mats);
+  R.scene.add(fronts.root);
+  const props = buildProps(station, mats, screens, fronts.sockets);
   R.scene.add(props.root);
   const exterior = buildExterior(mats, station);
   R.scene.add(exterior.root);

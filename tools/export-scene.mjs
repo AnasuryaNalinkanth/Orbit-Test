@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Color } from 'three';
 import { buildProps } from '../src/render/props.js';
+import { buildRackFronts } from '../src/render/rackFronts.js';
 import { buildStation } from '../src/scene/stationDef.js';
 import { buildSurfaceMeshes, lightQuads, sceneHash, BAKE_ALBEDO } from '../src/scene/geometry.js';
 
@@ -27,7 +28,8 @@ export function exportScene(file = path.join(ROOT, 'baker', 'build', 'scene.bin'
   }
   // equipment, bags and cables block and bounce light but receive none themselves (they use the probes)
   let occluders = 0;
-  for (const mesh of buildProps(station, { props: OCCLUDERS }, { slotRect: () => ({ x: 0, y: 0, w: 1, h: 1 }), material: OCCLUDERS.glassDark }).root.children) {
+  const { sockets } = buildRackFronts(station, built, { props: OCCLUDERS, surfaces: {} }); // so cables run exactly as in the game
+  for (const mesh of buildProps(station, { props: OCCLUDERS }, { slotRect: () => ({ x: 0, y: 0, w: 1, h: 1 }), material: OCCLUDERS.glassDark }, sockets).root.children) {
     if (mesh.isInstancedMesh) continue;
     const g = mesh.geometry, pos = g.attributes.position, col = g.attributes.color, a = mesh.material.albedo;
     const n = g.index ? g.index.count : pos.count;

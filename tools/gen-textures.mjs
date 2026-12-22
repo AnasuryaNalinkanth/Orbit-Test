@@ -516,6 +516,7 @@ function rackWall() {
   const nz = new Noise3(SEED + 32);
   const p = new Paint(W, H, { albedo: lin(0.83, 0.83, 0.80), rough: 0.55 });
   paintRacks(p, new RNG(SEED + 31), nz);
+  fs.writeFileSync(path.join(ROOT, 'src/scene/rackParts.json'), '[\n' + p.parts.map((q) => JSON.stringify(q)).join(',\n') + '\n]\n');
   p.noiseTint(nz, 8, 0.05, 3); p.roughNoise(nz, 40, 0.07);
   p.save('rackwall', 0.9, { emissive: true });
 }

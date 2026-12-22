@@ -18,6 +18,8 @@ const GLYPHS = Object.fromEntries(Object.entries({
 
 /** Smooth-edged shapes, lettering and station hardware, in millimetres; S is pixels per millimetre. */
 export function makeBrush(p, rng, S) {
+  p.parts ??= []; // what was painted where, so the game can put solid parts on top
+  const part = (type, x, y, o = {}) => p.parts.push({ type, x: +x.toFixed(1), y: +y.toFixed(1), ...o });
   /** Blend a shape given its signed distance in mm (negative inside); o.bump gives raised height by depth inside. */
   const shape = (x0, y0, x1, y1, sd, o) => {
     for (let j = Math.floor(y0 * S) - 1; j <= Math.ceil(y1 * S) + 1; j++) for (let i = Math.floor(x0 * S) - 1; i <= Math.ceil(x1 * S) + 1; i++) {
@@ -64,6 +66,7 @@ export function makeBrush(p, rng, S) {
     for (let i = 0; i < w * h * 0.09; i++) { const u = x + rng.range(2, w - 2), v = y + rng.range(2, h - 2); disc(u, v, 0.9, { albedo: tone.map((c) => c * rng.range(0.72, 1.1)), bump: () => rng.range(-0.25, 0.35) }); }
   };
   const handle = (x, y, len) => { // recessed pull with a polished bar
+    part('handle', x, y, { len });
     box(x - 13, y - len / 2 - 8, 26, len + 16, 8, { albedo: lin(0.3, 0.3, 0.31), rough: 0.6, metal: 0.2, bump: (d) => -2.4 * smoothstep(0, 4, d) });
     box(x - 5.5, y - len / 2, 11, len, 5, { albedo: lin(0.74, 0.75, 0.76), rough: 0.22, metal: 1, bump: raise(3.4, 5) });
   };
@@ -72,24 +75,26 @@ export function makeBrush(p, rng, S) {
     for (let i = 0; i < 4; i++) disc(x + Math.cos(i * 1.571 + 0.785) * r * 1.16, y + Math.sin(i * 1.571 + 0.785) * r * 1.16, 1.9, { albedo: DARK, bump: () => -0.7 });
     disc(x, y, r, { albedo: lin(0.62, 0.62, 0.6), rough: 0.3, metal: 1, bump: raise(2.4, 2.5) });
     disc(x, y, r * 0.78, { albedo: lin(0.1, 0.1, 0.11), rough: 0.6, metal: 0, bump: () => -2.2 });
-    if (rng.chance(0.3)) disc(x, y, r * 0.95, { albedo: lin(0.16, 0.16, 0.17), rough: 0.55, metal: 0.1, bump: raise(2.6, 3) }); // dust cap
+    const cap = rng.chance(0.3);
+    part(cap ? 'cap' : 'socket', x, y, { r });
+    if (cap) disc(x, y, r * 0.95, { albedo: lin(0.16, 0.16, 0.17), rough: 0.55, metal: 0.1, bump: raise(2.6, 3) }); // dust cap
     else for (let q = 0; q < 3; q++) for (let i = 0; i < (q ? q * 6 : 1); i++) { const a = i / (q ? q * 6 : 1) * 6.283; disc(x + Math.cos(a) * r * 0.27 * q, y + Math.sin(a) * r * 0.27 * q, 1.25, { albedo: lin(0.85, 0.68, 0.35), metal: 1, rough: 0.3 }); }
     text(name, x - widthOf(name, 7) / 2, y + r * 1.34 + 4, 7, WHITE);
   };
   const toggle = (x, y, name) => {
     disc(x, y, 7.5, { albedo: lin(0.55, 0.55, 0.57), metal: 1, rough: 0.35, bump: raise(1.4, 2) });
-    const up = rng.chance(0.6) ? -1 : 1; line(x, y, x, y + up * 9, 5, { albedo: lin(0.8, 0.8, 0.8), metal: 1, rough: 0.2, bump: raise(2.6, 2.4) });
+    const up = rng.chance(0.6) ? -1 : 1; part('toggle', x, y, { up }); line(x, y, x, y + up * 9, 5, { albedo: lin(0.8, 0.8, 0.8), metal: 1, rough: 0.2, bump: raise(2.6, 2.4) });
     box(x - 13, y - 17, 3, 34, 1, { albedo: STEEL, metal: 1, rough: 0.35, bump: raise(2, 1.4) }); box(x + 10, y - 17, 3, 34, 1, { albedo: STEEL, metal: 1, rough: 0.35, bump: raise(2, 1.4) });
     text('ON', x - 4.5, y - 27, 5.5, WHITE); text(name, x - widthOf(name, 5.5) / 2, y + 21, 5.5, WHITE);
   };
   const led = (x, y, c) => { disc(x, y, 4.6, { albedo: STEEL, metal: 1, rough: 0.3, bump: raise(0.8, 1.5) }); disc(x, y, 2.8, { albedo: c, emis: rng.chance(0.75) ? 1 : 0, rough: 0.2, metal: 0 }); };
 
-  return { shape, box, disc, line, text, widthOf, raise, screw, label, velcro, handle, connector, toggle, led };
+  return { part, shape, box, disc, line, text, widthOf, raise, screw, label, velcro, handle, connector, toggle, led };
 }
 
 export function paintRacks(p, rng, noise) {
   const S = p.h / 2100, BAYS = Math.round(p.w / p.h * 2);
-  const { box, disc, line, text, raise, screw, label, velcro, handle, connector, toggle, led } = makeBrush(p, rng, S);
+  const { part, box, disc, line, text, raise, screw, label, velcro, handle, connector, toggle, led } = makeBrush(p, rng, S);
   const WORDS = ['PWR', 'DATA', 'VIDEO', 'COOL', 'FAN', 'HTR', 'AUX', 'N2', 'VAC', 'GND', 'BUS A', 'BUS B', 'TEMP'];
   const STOW = ['CREW PROVISIONS', 'FILTERS', 'TOOLS', 'SPARES', 'CLOTHING', 'FOOD - DAILY', 'WIPES', 'CABLES', 'BATTERIES', 'MEDICAL', 'OFFICE SUPPLIES', 'SAMPLE BAGS'];
   const CAUTION = [['CAUTION', 'HOT SURFACE'], ['CAUTION', 'ROTATING FAN'], ['DO NOT BLOCK', 'AIR RETURN']];
@@ -110,7 +115,7 @@ export function paintRacks(p, rng, noise) {
     kinds.forEach((kind, n) => {
       const h = n === kinds.length - 1 ? 2100 - y : cuts[n] / sum * 2100, x = X + 22, w = 1006, top = y;
       box(x, top, w, h, 0, { albedo: lin(0.06, 0.06, 0.06), rough: 0.9, metal: 0, bump: () => -3 }); // dark gap around every drawer
-      const face = (fx, fy, fw, fh, o) => box(fx + 2.5, fy + 2.5, fw - 5, fh - 5, 5, { metal: 0, bump: raise(4.2, 2.5), ...o });
+      const face = (fx, fy, fw, fh, o) => part('face', fx + 6, fy + 6, { w: +(fw - 12).toFixed(1), h: +(fh - 12).toFixed(1), kind }) && box(fx + 2.5, fy + 2.5, fw - 5, fh - 5, 5, { metal: 0, bump: raise(4.2, 2.5), ...o });
       if (kind === 'cloth') {
         const tone = rng.pick([lin(0.80, 0.77, 0.68), lin(0.83, 0.81, 0.75), lin(0.70, 0.70, 0.67)]);
         face(x, top, w, h, { albedo: tone, rough: 0.93, bump: raise(4.5, 16) });
@@ -123,7 +128,7 @@ export function paintRacks(p, rng, noise) {
         for (const u of [x + w * 0.27, x + w * 0.73]) { // straps with buckles
           box(u - 13, top + 3, 26, h - 6, 1, { albedo: lin(0.42, 0.42, 0.40), rough: 0.85, bump: raise(1.8, 2) });
           for (let v = top + 6; v < top + h - 6; v += 4) line(u - 11, v, u + 11, v, 1, { albedo: lin(0.36, 0.36, 0.35) });
-          const v = top + h * 0.5; box(u - 19, v - 14, 38, 28, 4, { albedo: lin(0.12, 0.12, 0.13), rough: 0.4, bump: raise(3, 3) }); box(u - 12, v - 4, 24, 8, 2, { albedo: DARK, bump: () => -2 });
+          const v = top + h * 0.5; part('buckle', u, v); box(u - 19, v - 14, 38, 28, 4, { albedo: lin(0.12, 0.12, 0.13), rough: 0.4, bump: raise(3, 3) }); box(u - 12, v - 4, 24, 8, 2, { albedo: DARK, bump: () => -2 });
         }
         label(x + w * 0.5 - 95, top + h * 0.5 - 28, [rng.pick(STOW), serial()], 13);
       } else if (kind === 'lockers') {
@@ -132,7 +137,7 @@ export function paintRacks(p, rng, noise) {
           const fx = x + c * w / cols, fy = top + r * h / rows, fw = w / cols, fh = h / rows;
           face(fx, fy, fw, fh, { albedo: paint.map((q) => q * rng.range(0.93, 1.03)), rough: 0.5 });
           box(fx + 16, fy + 16, fw - 32, fh - 32, 8, { bump: (d) => -1.5 * smoothstep(0, 3, d) });
-          for (const u of [fx + 62, fx + fw - 62]) { disc(u, fy + fh - 40, 15, { albedo: STEEL, metal: 1, rough: 0.3, bump: raise(2.2, 3) }); box(u - 11, fy + fh - 43, 22, 6, 3, { albedo: lin(0.5, 0.5, 0.52), metal: 1, rough: 0.25, bump: raise(2.4, 2) }); }
+          for (const u of [fx + 62, fx + fw - 62]) { part('latch', u, fy + fh - 40); disc(u, fy + fh - 40, 15, { albedo: STEEL, metal: 1, rough: 0.3, bump: raise(2.2, 3) }); box(u - 11, fy + fh - 43, 22, 6, 3, { albedo: lin(0.5, 0.5, 0.52), metal: 1, rough: 0.25, bump: raise(2.4, 2) }); }
           label(fx + 30, fy + 32, [`${'ABCD'[c]}${r + 1}`], 20); label(fx + 90, fy + 32, [rng.pick(STOW), serial()], 10);
           if (rng.chance(0.6)) velcro(fx + fw * rng.range(0.45, 0.7), fy + fh * rng.range(0.4, 0.6), rng.range(30, 60), rng.range(24, 40));
         }

@@ -11,9 +11,11 @@ const browser = await chromium.launch({ channel: 'msedge', headless: true, args:
 const page = await browser.newPage({ viewport: { width: +W, height: +H }, deviceScaleFactor: 1 });
 const logs = [];
 page.on('console', (m) => logs.push(`[${m.type()}] ${m.text()}`));
-page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
+let ready = false;
+page.on('pageerror', (e) => { logs.push(`[pageerror] ${e.message}`); if (!ready) { console.error('page failed to load:', e.message); process.exit(1); } });
 await page.goto(`http://localhost:5173/?capture&nohud&${query}`);
 await page.waitForFunction(() => window.__iss && (window.__iss.ready || window.__iss.error), null, { timeout: 120000 });
+ready = true;
 const err = await page.evaluate(() => window.__iss.error);
 if (err) { console.log(logs.join('\n')); console.error(err); process.exit(1); }
 const gpu = await page.evaluate(() => { const gl = window.__iss.R.gl.getContext(); const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : '?'; });
