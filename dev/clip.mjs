@@ -2,8 +2,10 @@
 // Seeds from 10 on play calmly, keeping the view about level. Keeps a picture every two seconds and one of each worst moment.
 import { chromium } from 'playwright-core'; import fs from 'node:fs';
 const out = process.argv[2] ?? 'captures/clip', mode = process.argv[3] ?? 'free', seed = +(process.argv[4] ?? 1); fs.mkdirSync(out, { recursive: true });
-const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } });
-p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500))); await p.goto('http://localhost:5173/?nohud'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 45000 });
+const b = await chromium.launch({ channel: 'msedge', headless: true, ignoreDefaultArgs: process.env.DUMPS ? ['--disable-breakpad'] : [], args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.env.DUMPS ? ['--enable-crash-reporter', `--crash-dumps-dir=${process.cwd()}/${process.env.DUMPS}`] : []), ...(process.env.CLOG ? ['--enable-logging', '--v=0', `--log-file=${process.cwd()}/${process.env.CLOG}`] : [])] }), p = await b.newPage({ viewport: { width: 960, height: 540 } });
+{ const c = await b.newBrowserCDPSession(), t0 = Date.now(); c.on('Target.targetCrashed', (e) => console.log(`CRASHED after ${((Date.now() - t0) / 1000).toFixed(0)} s: status ${e.status}, code ${e.errorCode} (0x${(e.errorCode >>> 0).toString(16)})`)); await c.send('Target.setDiscoverTargets', { discover: true }); }
+if (process.env.NOAUDIO) await p.addInitScript(() => { delete window.AudioContext; delete window.webkitAudioContext; });
+p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500))); await p.goto(`${process.env.GAME ?? 'http://localhost:5173/'}?nohud`); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 45000 });
 await p.evaluate(async () => {
   const a = __iss; await a.solid.ready; const V = a.R.camera.position.constructor, body = a.body, rows = window.clipRows = []; const meshes = []; body.root.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
   const part = (o, i) => { const s = o.geometry.attributes.skinIndex, w = o.geometry.attributes.skinWeight; let m = 0; for (let k = 1; k < 4; k++) if (w.getComponent(i, k) > w.getComponent(i, m)) m = k; return o.skeleton.bones[s.getComponent(i, m)]; };
