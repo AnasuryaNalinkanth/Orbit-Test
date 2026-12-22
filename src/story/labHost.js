@@ -44,14 +44,14 @@ export class LabHost {
     ];
   }
   /** Chapter 2 begins, or is picked up at one of its checkpoints. */
-  begin(at = '2.1') { this.ch = new Chapter2(at); this.on = true; if (at >= '2.3') DRIED.value = 1; this.scorch(0); this.host.mei?.reset(); this.drain(); }
+  begin(at = '2.1') { this.ch = new Chapter2(at); this.on = true; if (at === 'end') { this.ch.events.length = 0; this.ch.pulse = 99; } if (at >= '2.3') DRIED.value = 1; this.scorch(0); this.host.mei?.reset(); this.drain(); }
   end() { this.on = false; this.ch = null; DRIED.value = 0; this.wrist = this.pulse = null; this.dark = 0; this.host.clock.timeScale = 1; this.host.fire.intensity = this.host.beam.intensity = 0; this.scorch(0); const pl = this.host.player; pl.rails = pl.rails.filter((r) => !r.story); pl.lockedView = false; }
   use(id) { if (this.ch.act(id)) this.drain(); }
   scorch(n) { SCORCH.value = Math.min(n, 3); }
   drain() { for (const e of this.ch.events.splice(0)) this.event(e); }
   event(e) {
     const h = this.host, a = h.audio, pl = h.player;
-    if (e.type === 'mission') h.mission(e.mission === 'end' ? null : e.mission, e.goal, e.mission === 'end' && 'chapter 2');
+    if (e.type === 'mission') { if (e.mission === 'end') h.chapterDone(2); else h.mission(e.mission, e.goal); }
     if (e.type === 'hint') h.interaction.notify(e.text, 6000);
     if (e.type === 'watch') { this.wrist = { t: 0 }; this.sweep = 0; h.sound('The wall clock ticks far too fast', CLOCK); }
     if (e.type === 'burn') { this.scorch(this.ch.scorched); a.once('sear', null, 0.5); this.hurt = 1; const away = pl.pos.clone().sub(this.hot ?? RING).normalize(); pl.vel.copy(away.multiplyScalar(0.75)); pl.rail = null; pl.spin.add(V(0.2, 0.35, 0.3)); h.sound(['His sleeve burns', 'Burned again', 'Too many burns'][e.n - 1]); if (e.n < BURNS) h.interaction.notify(`Burned. ${BURNS - e.n} more and he has to go back.`.replace('2 more', 'Two more').replace('1 more', 'One more'), 3500); }

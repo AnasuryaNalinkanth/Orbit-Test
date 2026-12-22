@@ -147,6 +147,13 @@ export function openLine(sr, seconds = 6) {
   const n = Math.floor(sr * seconds), x = Math.floor(sr * 0.5), s = filter(noise(new RNG(83), n + x), sr, 'band', 1500, 0.5), d = make(sr, seconds);
   for (let i = 0; i < n; i++) { const k = Math.min(1, i / x); d[i] = s[i] * Math.sqrt(k) + (i < x ? s[n + i] * Math.sqrt(1 - k) : 0); } return peak(d, 0.6);
 }
+/** An empty room, recorded badly: tape hiss, one fan, and something dripping. Loops. */
+export function tapeRoom(sr, seconds = 11) {
+  const rng = new RNG(97), n = Math.floor(sr * seconds), x = Math.floor(sr * 0.5), hiss = filter(noise(rng, n + x), sr, 'band', 2300, 0.4), air = filter(noise(rng, n + x), sr, 'band', 640, 1.1), d = make(sr, seconds);
+  for (let i = 0; i < n; i++) { const k = Math.min(1, i / x), f = (j) => 0.10 * hiss[j] + 0.22 * air[j], t = i / sr; d[i] = f(i) * Math.sqrt(k) + (i < x ? f(n + i) * Math.sqrt(1 - k) : 0) + 0.035 * (Math.sin(TAU * 236 * t) + 0.5 * Math.sin(TAU * 473 * t)) * (0.8 + 0.2 * Math.sin(TAU * 2 / 11 * 9 * t)); }
+  for (const [at, f0, g] of [[1.7, 1150, 1], [4.55, 1240, 0.8], [7.2, 1110, 1], [9.9, 1290, 0.6]]) { const s = Math.floor(at * sr); for (let i = 0; i < sr * 0.22 && s + i < n; i++) { const t = i / sr; d[s + i] += g * 0.42 * Math.sin(TAU * (f0 * t + 1900 * t * t)) * Math.exp(-t / 0.028) * Math.min(1, t * 900); } }
+  return peak(d, 0.6);
+}
 /** Hot metal: a faint, steady sizzle with small spits in it. Loops: its end is folded over its start. */
 export function sizzle(sr, seconds = 5) {
   const rng = new RNG(91), n = Math.floor(sr * seconds), x = Math.floor(sr * 0.4), hiss = filter(noise(rng, n + x), sr, 'band', 6200, 0.8), s = make(sr, seconds + 0.4), d = make(sr, seconds);

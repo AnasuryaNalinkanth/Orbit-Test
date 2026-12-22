@@ -35,7 +35,7 @@ export class AudioEngine {
     for (const v of voices) add(`voice-${v}`, 'voice', SR, v);
     this.station.zones.forEach((z, i) => { const a = z.acoustic ?? { size: 0.4, damp: 0.5 }; for (const c of 'LR') add(`room${i}${c}`, 'room', SR, 0.25 + a.size * 1.2, a.damp, i * 2 + (c === 'L' ? 1 : 2)); });
     BREATHS.forEach((s, i) => { add(`in${i}`, 'breath', SR, false, s, 11 + i); add(`out${i}`, 'breath', SR, true, s, 21 + i); });
-    for (const a of ['power', 'air', 'orbit']) add(`alarm-${a}`, 'alarm', SR, a); add('call', 'call', SR); add('line', 'openLine', SR); add('sizzle', 'sizzle', SR); add('sear', 'sear', SR); add('slow-blast', 'slowBlast', SR); add('tick-wall', 'clockTick', SR, 2100, 0.03); add('tick-watch', 'clockTick', SR, 5200, 0.012); add('ring', 'ringNote', SR); for (const n of [1, 2, 3]) add(`strap-${n}`, 'strap', SR, n);
+    for (const a of ['power', 'air', 'orbit']) add(`alarm-${a}`, 'alarm', SR, a); add('call', 'call', SR); add('line', 'openLine', SR); add('tape-room', 'tapeRoom', SR); add('sizzle', 'sizzle', SR); add('sear', 'sear', SR); add('slow-blast', 'slowBlast', SR); add('tick-wall', 'clockTick', SR, 2100, 0.03); add('tick-watch', 'clockTick', SR, 5200, 0.012); add('ring', 'ringNote', SR); for (const n of [1, 2, 3]) add(`strap-${n}`, 'strap', SR, n);
     add('rush-out', 'rush', SR, 7, 3); add('rush-in', 'rush', SR, 5, 4);
     add('music-earth', 'pad', SR, [73.4, 110, 164.8, 246.9, 370], 28, 9); add('music-hatch', 'pad', SR, [55, 82.4, 123.5, 185, 277.2], 28, 12);
     return (this.ready = Promise.all(want));
@@ -136,15 +136,17 @@ export class AudioEngine {
   say(lines) { for (const [who, text] of lines) this.queue.push({ who, text, voice: this.#job('murmur', SR, text, { pitch: PITCH[who] ?? 120, seed: text.length }) }); }
   /** Dev speaks: heard from inside his own head, without the radio's beeps. */
   speak(text, who = 'Dev') { this.queue.push({ who, text, own: true, voice: this.#job('murmur', SR, text, { pitch: 118, seed: text.length }) }); }
+  /** A line off a recording: small and tinny, from a loudspeaker on a wall. */
+  tape(who, text, at) { this.queue.push({ who, text, at, voice: this.#job('murmur', SR, text, { pitch: PITCH[who] ?? 120, seed: text.length }) }); }
   /** Forget lines that have not been spoken yet. */
   hush() { this.queue.length = 0; if (!this.talking) this.onLine?.(null); }
   chatter() { if (!this.queue.length && !this.talking) this.say([COMMS[(this.said = (this.said ?? -1) + 1) % COMMS.length]]); }
   #talk() {
     if (this.talking || !this.queue.length || !this.live) return; const l = this.queue.shift(); this.talking = true;
     l.voice.then((d) => {
-      const b = this.ctx.createBuffer(1, d.length, SR), s = this.ctx.createBufferSource(), g = this.ctx.createGain(); b.copyToChannel(d, 0); s.buffer = b; g.gain.value = l.own ? 0.09 : 0.13; if (l.own) s.playbackRate.value = 0.96; s.connect(g).connect(this.bus.radio[0]);
-      if (!l.own) this.#tones([2525], 0.02, 0.1, this.bus.radio[0]); this.onLine?.(l.who, l.text); s.start(this.ctx.currentTime + 0.15);
-      s.onended = () => { if (!l.own) this.#tones([2475], 0.02, 0.1, this.bus.radio[0]); setTimeout(() => { this.talking = false; if (!this.queue.length) this.onLine?.(null); }, l.own ? 1400 : 700); }; // the audio clock stops while paused, and so does the line
+      const b = this.ctx.createBuffer(1, d.length, SR), s = this.ctx.createBufferSource(), g = this.ctx.createGain(); b.copyToChannel(d, 0); s.buffer = b; g.gain.value = l.own ? 0.09 : 0.13; if (l.own) s.playbackRate.value = 0.96; if (l.at) { const lo = this.ctx.createBiquadFilter(), hi = this.ctx.createBiquadFilter(); hi.type = 'highpass'; hi.frequency.value = 520; lo.type = 'peaking'; lo.frequency.value = 1900; lo.gain.value = 7; g.gain.value = 0.34; s.connect(hi).connect(lo).connect(g).connect(panner(this.ctx, l.at, 0.7, this.bus.radio[0])); } else s.connect(g).connect(this.bus.radio[0]);
+      if (!l.own && !l.at) this.#tones([2525], 0.02, 0.1, this.bus.radio[0]); this.onLine?.(l.who, l.text); s.start(this.ctx.currentTime + 0.15);
+      s.onended = () => { if (!l.own && !l.at) this.#tones([2475], 0.02, 0.1, this.bus.radio[0]); setTimeout(() => { this.talking = false; if (!this.queue.length) this.onLine?.(null); }, l.own || l.at ? 1400 : 700); }; // the audio clock stops while paused, and so does the line
     });
   }
 }

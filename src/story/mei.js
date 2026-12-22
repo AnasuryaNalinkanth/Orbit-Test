@@ -10,12 +10,12 @@ import { RNG } from '../core/rng.js';
 import { Noise3 } from '../core/noise.js';
 import { LOCKS } from './labProps.js';
 
-const V = (...a) => new THREE.Vector3(...a), Q = () => new THREE.Quaternion(), C = (h) => new THREE.Color(h), J = (n) => V(...joint(n)), SIZE = 0.93;
+export const V = (...a) => new THREE.Vector3(...a), Q = () => new THREE.Quaternion(), C = (h) => new THREE.Color(h), J = (n) => V(...joint(n)), SIZE = 0.93;
 const HAND0 = new THREE.Matrix4().makeBasis(V(...HAND_REST.x), V(...HAND_REST.y), V(...HAND_REST.z));
 const handRest = (s) => { const m = HAND0.clone(); if (s === 'L') { const e = m.elements; for (const i of [4, 8]) e[i] *= -1; e[2] *= -1; } return Q().setFromRotationMatrix(m).invert(); }; // the left hand is the right one mirrored, still a proper frame
 
 /** An arm to a wrist position, in the body's own frame, with the elbow leaning towards pole. */
-function arm(fig, s, wrist, pole, back, fingers) {
+export function arm(fig, s, wrist, pole, back, fingers) {
   const B = fig.bone, sh = J('upper' + s), el = J('fore' + s), wr = J('hand' + s), a = sh.distanceTo(el), b = el.distanceTo(wr), to = wrist.clone().sub(sh), l = Math.min(to.length(), (a + b) * 0.985), d = to.normalize(), x = (a * a - b * b + l * l) / (2 * l), h = Math.sqrt(Math.max(0, a * a - x * x));
   const p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), elbow = sh.clone().addScaledVector(d, x).addScaledVector(p, h), at = sh.clone().addScaledVector(d, l), rest = el.clone().sub(sh).normalize();
   const u = Q().setFromUnitVectors(rest, elbow.clone().sub(sh).normalize()), f = Q().setFromUnitVectors(rest, at.clone().sub(elbow).normalize()), hq = handFrame(back, fingers).multiply(handRest(s));

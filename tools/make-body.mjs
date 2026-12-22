@@ -283,6 +283,44 @@ function meiCol(X, y, z) {
   const m = 1 + 0.035 * N(X * 60, y * 60, z * 60); tint(m, m, m, 1); const h = meiHair(X, y, z); return c.map((v) => mix(v, 0.028, h));
 }
 
+// ---------------------------------------------------------------- Ines: older than Mei, strong jaw, broad nose, full mouth, close-cropped hair. Eyes closed.
+function inesSdf(X, y, z) {
+  const x = abs(X), e = X > 0 ? 1 : -1;
+  let d = egg(x, y, z, [0, 0.036, 0.099], [0.0735, 0.096, 0.095]);
+  d = smin(d, egg(x, y, z, [0, 0.036, 0.044], [0.058, 0.060, 0.048]), 0.03); // forehead, high and round
+  d = smin(d, egg(x, y, z, [0, -0.036, 0.046], [0.055, 0.062, 0.050]), 0.028);
+  d = smin(d, cone(x, y, z, [0.054, -0.050, 0.086], [0.015, -0.088, 0.024], 0.0145, 0.0135), 0.022); // jaw
+  d = smin(d, egg(x, y, z, [0, -0.088, 0.0190], [0.0200, 0.0140, 0.0155]), 0.017); // chin
+  d = smin(d, egg(x, y, z, [0.0430, -0.0165, 0.0220], [0.0200, 0.0140, 0.0165]), 0.015); // cheekbone, high
+  d = smin(d, egg(x, y, z, [0.029, -0.046, 0.0225], [0.019, 0.022, 0.017]), 0.02);
+  d = smin(d, egg(x, y, z, [0.028, 0.0235, 0.0085], [0.027, 0.0080, 0.0110]), 0.014); // brow
+  d = smax(d, -egg(x, y, z, [0.0320, 0.0040, -0.0060], [0.0180, 0.0115, 0.0110]), 0.012); // socket
+  d = smin(d, egg(x, y, z, [0.0322, 0.0000, 0.0168], [0.0152, 0.0112, 0.0130]), 0.005); // the eye under its lid
+  { const lid = 0.0085 + 3.0 * (x - 0.0318) ** 2 * -1, crease = abs(y - lid); d += 0.0011 * gauss(crease, 0.0010) * step(0.017, 0.021, x) * (1 - step(0.043, 0.048, x)) * (1 - step(0.018, 0.026, z)); }
+  { const seam = -0.0058 + 9.5 * (x - 0.0322) ** 2; d += 0.0010 * gauss(y - seam, 0.0007) * step(0.0165, 0.0185, x) * (1 - step(0.0458, 0.0478, x)) * (1 - step(0.02, 0.03, z)); }
+  d = smin(d, cone(x, y, z, [0, 0.013, 0.0065], [0, -0.024, -0.0075], 0.0075, 0.0088), 0.012); // nose: broad, low
+  d = smin(d, egg(x, y, z, [0, -0.0265, -0.0070], [0.0100, 0.0084, 0.0086]), 0.008); d = smin(d, egg(x, y, z, [0.0145, -0.0295, 0.0015], [0.0078, 0.0068, 0.0088]), 0.0055);
+  d = smax(d, -egg(x, y, z, [0.0074, -0.0362, -0.0025], [0.0037, 0.0035, 0.0052]), 0.0022); // nostrils
+  d = smax(d, -cone(x, y, z, [0, -0.0395, -0.0062], [0, -0.0480, -0.0062], 0.0024, 0.0032), 0.005);
+  d = smin(d, egg(x, y, z, [0, -0.0535, -0.0004], [0.0238, 0.0062, 0.0102]), 0.0045); d = smin(d, egg(x, y, z, [0, -0.0655, 0.0002], [0.0205, 0.0078, 0.0106]), 0.0045); // full lips
+  d += 0.0014 * gauss(y + 0.0592 - 5 * x * x, 0.0008) * (1 - step(0.0235, 0.027, x)) * (1 - step(0.012, 0.02, z));
+  d = smax(d, -egg(x, y, z, [0, -0.0775, -0.0060], [0.017, 0.0034, 0.0045]), 0.007);
+  d += 0.0008 * gauss(hypot((x - 0.0270) * 0.8, 0) + abs(y + 0.045) * 0.25, 0.003) * (z < 0.03 ? 1 : 0); // the line from nose to mouth
+  let ear = egg(x, y, z, [0.0750, -0.006, 0.099], [0.0066, 0.0290, 0.0172]); ear = smax(ear, -egg(x, y, z, [0.0810, -0.002, 0.0965], [0.0052, 0.0190, 0.0098]), 0.003); ear = smin(ear, cone(x, y, z, [0.0770, -0.014, 0.0895], [0.0770, 0.004, 0.0875], 0.0022, 0.0018), 0.003); ear = smin(ear, egg(x, y, z, [0.0732, -0.033, 0.0945], [0.0044, 0.0072, 0.0070]), 0.005); d = smin(d, ear, 0.006);
+  d = smin(d, cone(x, y, z, [0, -0.24, 0.105], [0, -0.06, 0.095], 0.052, 0.049), 0.032); d = smin(d, cone(x, y, z, [0.049, -0.030, 0.108], [0.012, -0.220, 0.060], 0.008, 0.0065), 0.022); // neck
+  const h = inesHair(X, y, z); d -= h * (0.0042 + 0.0011 * N(X * 420, y * 420, z * 420) + 0.0006 * N(X * 900, y * 900, z * 900)); // a centimetre of tight curls
+  return d - 0.00016 * N(X * 140, y * 140, z * 140) - 0.0005 * N(X * 22 + e, y * 22, z * 22);
+}
+const inesHair = (X, y, z) => { const x = abs(X), line = max(-0.040 + 0.6 * max(0, 0.125 - z), 0.073 - 5.5 * x * x + 0.0025 * N(X * 120, 7, 2) - max(0, z - 0.030) * (x > 0.045 ? 2.0 : 0.2)), behind = step(0.114, 0.124, z); return max(step(-0.003, 0.005, y - line) * step(0.004, 0.02, z), behind * step(-0.064, -0.050, y + 0.003 * N(X * 120, 1, 9))) * (x > 0.066 && hypot((y + 0.006) / 0.036, (z - 0.098) / 0.022) < 1 ? 0 : 1); };
+function inesCol(X, y, z) {
+  const x = abs(X), c = [1, 1, 1], tint = (r, g, b, a) => { c[0] *= mix(1, r, a); c[1] *= mix(1, g, a); c[2] *= mix(1, b, a); };
+  tint(0.80, 0.74, 0.74, gauss(hypot(x - 0.0320, y - 0.002), 0.014) * 0.55); tint(1.12, 1.06, 1.02, gauss(hypot(x - 0.040, y + 0.024), 0.018) * 0.5 + gauss(hypot(x, y - 0.045), 0.03) * 0.35 * (z < 0.05 ? 1 : 0));
+  const lip = (1 - step(0.75, 1.1, hypot(x / 0.0255, (y + 0.0600) / 0.0130))) * (1 - step(0.010, 0.016, z)); tint(0.86, 0.60, 0.62, lip * 0.75); tint(1.25, 1.05, 1.05, lip * step(-0.062, -0.068, y) * 0.5); tint(0.4, 0.32, 0.34, gauss(y + 0.0592 - 5 * x * x, 0.0010) * (x < 0.0245 && z < 0.014 ? 0.75 : 0));
+  { const t = (x - 0.013) / 0.036, mid = 0.0255 + 0.0065 * t - 0.0085 * t * t, w = 0.0032 * (1 - 0.55 * t), hair = 0.55 + 0.45 * N(X * 700, y * 260, z * 300); tint(0.16, 0.15, 0.15, gauss((y - mid) / w, 1) * step(0, 0.10, t) * (1 - step(0.85, 1.05, t)) * (z < 0.04 ? 0.85 * clamp(hair + 0.25) : 0)); }
+  tint(0.12, 0.1, 0.1, gauss(y + 0.0064 - 9.5 * (x - 0.0322) ** 2, 0.0011) * (abs(x - 0.0322) < 0.015 && z < 0.026 ? 0.95 : 0));
+  const m = 1 + 0.045 * N(X * 60, y * 60, z * 60); tint(m, m, m, 1); const h = inesHair(X, y, z), g = 0.05 * (0.75 + 0.6 * N(X * 420, y * 420, z * 420)), grey = step(0.55, 0.9, N(X * 260, y * 260, z * 260 + 40)) * (x > 0.045 && z < 0.09 ? 0.16 : 0.03); return c.map((v) => mix(v, g + grey, h)); // a little grey at the temples
+}
+
 // ---------------------------------------------------------------- meshing (surface nets on a grid with free spacing)
 function mesh(sdf, xs, ys, zs) {
   const nx = xs.length, ny = ys.length, nzz = zs.length, V = new Float32Array(nx * ny * nzz);
@@ -372,6 +410,8 @@ if (want('head')) part('head', [range(-0.105, 0.105, 0.0026), range(-0.285, 0.11
 
 if (want('mei')) { const zs = range(-0.03, 0.05, 0.0013); for (let z = 0.05, h = 0.0013; z < 0.205;) { h = min(0.0028, h * 1.05); z += h; zs.push(z); }
   part('mei', [range(-0.092, 0.092, 0.0014), [...range(-0.285, -0.10, 0.003), ...range(-0.0986, 0.045, 0.0014).slice(0), ...range(0.0478, 0.142, 0.0028)], zs], (x, y, z) => max(meiSdf(x, y + HEAD_DROP, z), -0.255 - y), (x, y, z) => meiCol(x, y + HEAD_DROP, z), (n) => /^(neck|head|chest)$/.test(n), { eps: 0.0007, extra: (x, y, z) => meiHair(x, y + HEAD_DROP, z) }); }
+if (want('ines')) { const zs = range(-0.03, 0.05, 0.0013); for (let z = 0.05, h = 0.0013; z < 0.21;) { h = min(0.0022, h * 1.05); z += h; zs.push(z); }
+  part('ines', [range(-0.094, 0.094, 0.0014), [...range(-0.285, -0.10, 0.003), ...range(-0.0986, 0.045, 0.0014), ...range(0.0472, 0.148, 0.0022)], zs], (x, y, z) => max(inesSdf(x, y + HEAD_DROP, z), -0.255 - y), (x, y, z) => inesCol(x, y + HEAD_DROP, z), (n) => /^(neck|head|chest)$/.test(n), { eps: 0.0007, extra: (x, y, z) => inesHair(x, y + HEAD_DROP, z) }); }
 
 // ---------------------------------------------------------------- the spacesuit (its own file, same skeleton)
 const wrS = J('handR'), cuffAt = along(el, wrS, 0.62); // the sleeve ends inside the glove's gauntlet
@@ -521,7 +561,7 @@ for (let i = parts.length - 1; i > 0; i--) { // pieces with the same name become
   const a = parts.find((p) => p.name === parts[i].name), b = parts[i]; if (a === b) continue;
   const n = a.pos.length / 3; for (const k of ['pos', 'nor', 'color', 'bi', 'bw', 'aux']) a[k] = a[k].concat(b[k]); a.idx = a.idx.concat(b.idx.map((v) => v + n)); parts.splice(i, 1);
 }
-const packAll = parts.slice(), file = (n) => (['suit', 'gloves', 'helmet'].includes(n) ? 'suit' : n === 'mei' ? 'crew' : 'body');
+const packAll = parts.slice(), file = (n) => (['suit', 'gloves', 'helmet'].includes(n) ? 'suit' : n === 'mei' || n === 'ines' ? 'crew' : 'body');
 for (const out of ['body', 'suit', 'crew']) { const list = packAll.filter((p) => file(p.name) === out); if (list.length) writePack(list, out); }
 function writePack(parts, name) {
 const head = { parts: [] }, bufs = []; let off = 0;
