@@ -50,7 +50,7 @@ export class Interaction {
       if (this.reachOut) hand.lerp(this.reachOut.p, this.reachOut.k); // working with the thing in hand
       f.holdAt(hand, cam.quaternion, v);
       const use = this.focus = this.useHeld?.(o, dir) ?? null; if (use) { this.prompt.textContent = `${use.label} — E to ${use.verb}`; return; }
-      this.prompt.textContent = (this.heldFor += dt) > 4 ? '' : `Holding ${f.items[f.held].name} — click to release, hold Space-push to throw`;
+      this.prompt.textContent = (this.heldFor += dt) > 4 ? '' : `Holding ${f.items[f.held].name} — click to let go, hold and release Space to throw`;
       return;
     }
     if (this.mode === 'arm') { this.updateArm(dt); return; }
@@ -74,7 +74,7 @@ export class Interaction {
       this.focus = null;
     } else if (best) {
       this.prompt.textContent = `${best.label} — E to ${best.verb ?? verb(best.kind)}`;
-    } else this.prompt.textContent = '';
+    } else this.prompt.textContent = !this.story && this.seesEarth() ? 'Earth — G to name this place' : '';
     // Earth feature identification: look out of a window with the camera (or just look) and hold E
     this.earthCtx = earthCtx;
   }
@@ -106,34 +106,41 @@ export class Interaction {
   }
 
   key(e) {
+    if (e.repeat) return; // one press, one action
     if (e.code === 'Escape') { this.hide(); this.mode = null; this.player.lookEnabled = true; return; }
-    if (e.code === 'KeyG' && !this.story) { this.identifyEarth(); return; }
+    if (e.code === 'KeyG') { if (this.mode !== 'arm') this.onEarth?.(); return; }
     if (e.code !== 'KeyE') return;
-    if (this.mode === 'arm') { this.mode = null; this.player.enabled = true; this.hide(); this.notify('Robotics workstation released.'); return; }
+    if (this.mode === 'arm') { this.mode = null; this.player.keys.clear(); this.player.enabled = true; this.hide(); this.notify('You let go of the robotic arm.'); return; }
     if (this.isBusy?.()) return; // holding E works on a spacewalk task
     const it = this.focus;
-    if (!it) { if (!this.story) this.identifyEarth(); return; }
+    if (!it) return;
     if (it.act) { it.act(); return; }
     this.audio?.play('click'); this.onUse?.(it.v);
     const s = this.sys, o = this.clock.out;
     switch (it.kind) {
       case 'terminal': this.show(it.label, `${it.text || ''}<br><br>Cabin ${s.pressure.toFixed(1)} kPa · O₂ ${s.ppO2.toFixed(1)} kPa · CO₂ ${s.ppCO2.toFixed(2)} kPa · ${s.cabinTemp.toFixed(1)} °C<br>Power ${s.powerKw.toFixed(0)} kW · battery ${s.soc.toFixed(0)} %<br>Altitude ${o.altitudeKm.toFixed(1)} km · ${(o.speed * 1000).toFixed(0)} m/s · β ${o.beta.toFixed(1)}°`, 9000); break;
       case 'camera': this.mode = null; this.identifyEarth(true); break;
-      case 'robotics': this.mode = 'arm'; this.player.enabled = false; this.show('Robotic arm', 'W/S shoulder pitch · A/D shoulder yaw · R/F elbow · Q/E wrist · Esc or E to release. Watch the arm through the Cupola windows.'); break;
+      case 'robotics': this.mode = 'arm'; this.player.keys.clear(); this.player.enabled = false; this.show('Robotic arm', 'W/S shoulder pitch · A/D shoulder yaw · R/F elbow · Z/X wrist · E to let go. Watch the arm through the Cupola windows.'); break;
       case 'airlock': this.onAirlock?.(); break;
       case 'comms': this.audio?.chatter(); this.show(it.label, `${it.text || ''}<br><br>${o.subLat.toFixed(1)}°, ${o.subLon.toFixed(1)}° — ${this.sys && this.clock ? 'listening on the downlink frequency…' : ''}`, 8000); break;
       default: this.show(it.label, it.text || '', 8000);
     }
   }
 
+  /** Is the view going out through a window (or from outside) onto the Earth? */
+  seesEarth() {
+    const c = this.earthCtx, d = this.dir; if (!c || !d) return false; const b = d.dot(c.earthCenter); if (b < 0 || b * b < c.earthCenter.lengthSq() - 6371 * 6371) return false;
+    return this.player.eva || throughWindow(this.station.windows, this.camera.position, d);
+  }
+
   /** Which named feature is under the view direction? Ray → Earth sphere → lat/lon → nearest feature. */
   identifyEarth(withCamera = false) {
     const c = this.earthCtx; if (!c) return;
-    const dir = this.dir.clone();
+    const dir = withCamera ? c.earthCenter.clone().normalize() : this.dir.clone(); // the camera points straight down
     // ray from the station (origin) in km space: Earth centre at c.earthCenter
     const C = c.earthCenter, R = 6371;
     const b = dir.dot(C), cc = C.lengthSq() - R * R, disc = b * b - cc;
-    if (disc < 0 || b < 0) { this.notify(withCamera ? 'The camera sees only space in that direction.' : 'Look at the Earth (out of a window) and press G to identify what is below.'); return; }
+    if (disc < 0 || b < 0) return;
     const t = b - Math.sqrt(disc);
     const hit = dir.multiplyScalar(t).sub(C); // vector from Earth centre, body frame
     const qInv = c.earthQuat.clone().invert();
@@ -160,13 +167,23 @@ export class Interaction {
     if (k.has('KeyW')) p[0] -= sp; if (k.has('KeyS')) p[0] += sp;
     if (k.has('KeyA')) p[1] += sp; if (k.has('KeyD')) p[1] -= sp;
     if (k.has('KeyR')) p[2] += sp; if (k.has('KeyF')) p[2] -= sp;
-    if (k.has('KeyQ')) p[3] += sp; if (k.has('KeyE')) p[3] -= sp;
+    if (k.has('KeyZ')) p[3] += sp; if (k.has('KeyX')) p[3] -= sp;
     p[2] = THREE.MathUtils.clamp(p[2], -2.8, 2.8);
     this.prompt.textContent = `ARM  SP ${(p[0] * 57.3).toFixed(0)}°  SY ${(p[1] * 57.3).toFixed(0)}°  EP ${(p[2] * 57.3).toFixed(0)}°  WP ${(p[3] * 57.3).toFixed(0)}°`;
     if (this.armPose.some((v, i) => v !== this._lastArm?.[i])) { this.audio?.play('servo'); this._lastArm = p.slice(); }
   }
 }
 
+/** Does a ray from o along d leave through one of the panes, before anything else could be in the way (3 m)? */
+export function throughWindow(windows, o, d) {
+  for (const w of windows) {
+    const V3 = (a) => new THREE.Vector3(...a), n = V3(w.n), a = V3(w.origin), k = d.dot(n); if (Math.abs(k) < 1e-4) continue; const t = a.clone().sub(o).dot(n) / k; if (t < 0 || t > 3) continue;
+    const q = o.clone().addScaledVector(d, t).sub(a), x = q.dot(V3(w.ex)), y = q.dot(V3(w.ey)); let inside = false;
+    for (let i = 0, j = w.poly.length - 1; i < w.poly.length; j = i++) { const [xi, yi] = w.poly[i], [xj, yj] = w.poly[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside; }
+    if (inside) return true;
+  }
+  return false;
+}
 function el(tag, cls, parent) { const e = document.createElement(tag); e.className = cls; parent.appendChild(e); return e; }
 function verb(kind) { return { terminal: 'read', camera: 'identify', robotics: 'take control', airlock: 'operate', comms: 'listen', cq: 'look inside', experiment: 'inspect', exercise: 'inspect', galley: 'look', window: 'look', sign: 'read' }[kind] || 'inspect'; }
 function capital(s) { return s ? s[0].toUpperCase() + s.slice(1) : ''; }

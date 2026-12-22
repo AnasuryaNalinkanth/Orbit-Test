@@ -65,6 +65,7 @@ export function dressCupola(kit, station, P, rng, { laptop, lights }) {
     const pts = []; for (let i = 0; i <= 36; i++) { const a = 0.5 + i / 36 * 5.2; pts.push([cx + Math.cos(a) * (1.13 + c * 0.013 + 0.006 * Math.sin(i * 1.7 + c)), y - 0.012 * (c % 2) - 0.006 * Math.sin(i * 0.9 + c * 2), cz + Math.sin(a) * (1.13 + c * 0.013 + 0.006 * Math.sin(i * 1.7 + c))]); }
     kit.tube(pts, 0.0045 + 0.0012 * (c % 3), P.cable, [CREAM, C(0.05, 0.12, 0.4), BLACK, CREAM, C(0.16, 0.35, 0.18)][c], 7);
   }
+  for (const a of [0.47, 5.73]) { kit.frame([cx + Math.cos(a) * 1.156, y, cz + Math.sin(a) * 1.156], [-Math.sin(a), 0, Math.cos(a)]); kit.soft([0, 0, 0], [0.13, 0.075, 0.11], P.anodised, 0.012, FRAME); kit.pop(); } // junction boxes at both ends
   for (let i = 0; i < 9; i++) { const a = 0.6 + i * 0.62; kit.frame([cx + Math.cos(a) * 1.156, y, cz + Math.sin(a) * 1.156], [-Math.sin(a), 0, Math.cos(a)]); kit.box([0, 0, 0], [0.09, 0.045, 0.016], P.plastic, null, BLACK); kit.pop(); }
   // ribbed air hose that keeps breath off the glass
   kit.sleeve([[cx + 0.38, cu.topY + 0.1, cz + 0.36], [cx + 0.62, cu.topY - 0.12, cz + 0.6], [cx + 0.8, cu.topY - 0.32, cz + 0.42], [cx + 0.78, cu.topY - 0.42, cz + 0.12]], (t) => 0.036 + 0.004 * Math.sin(t * 330), P.plastic, CREAM, 18, 230);

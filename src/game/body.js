@@ -279,8 +279,10 @@ export class Body {
     }
     if (h.mode === 'hold' || h.mode === 'press') this.#go(h, 'idle', null, null, GRIPS.relaxed);
 
-    if (pl.rail) {
-      const r = pl.rail, A = r.a.clone().addScaledVector(r.n, r.out ?? RAIL_OUT), ab = r.b.clone().sub(r.a), len = ab.length(), dir = ab.divideScalar(len), fwd = V(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    // one hand is enough to stay put: the nearer one takes the rail, the other floats
+    const light = !pl.rail && pl.steady, nearer = light && this.#nearHand(light) === h.s;
+    if (pl.rail || nearer) {
+      const r = pl.rail ?? light, A = r.a.clone().addScaledVector(r.n, r.out ?? RAIL_OUT), ab = r.b.clone().sub(r.a), len = ab.length(), dir = ab.divideScalar(len), fwd = V(0, 0, -1).applyQuaternion(this.camera.quaternion);
       // the spot to hold: where the eyes are heading, as far as the arm allows
       const near = S.clone().sub(A).dot(dir), perp = Math.sqrt(Math.max(0, S.distanceToSquared(A) - near * near)), side = fwd.dot(dir);
       const ahead = Math.min(0.6, Math.sqrt(Math.max(0, (FAR - 0.06) ** 2 - perp * perp))) * clamp(side * 1.6, -1, 1);
@@ -304,14 +306,33 @@ export class Body {
     // walls: climb along them, brace before a push, catch yourself when drifting into one
     const moving = pl.events.some((e) => e.type === 'hands'), bump = pl.events.some((e) => e.type === 'bump');
     if (h.mode === 'plant') {
-      const d = h.target.p.distanceTo(S), spent = d > FAR || d < 0.16 || !this.#inFront(h.target.p, 0.04);
+      const d = h.target.p.distanceTo(S), spent = d > FAR + (pl.brace ? 0.6 : 0) || d < 0.16 || !this.#inFront(h.target.p, 0.04);
       if (spent || (!moving && !pl.charging && h.age > 1.1 && pl.vel.length() > 0.05) || (!moving && !pl.charging && h.age > 4)) this.#go(h, 'idle', null, null, GRIPS.relaxed);
+      return;
+    }
+    if (pl.brace && !moving) { // stopping himself: the hand on that side, or both when he comes in fast
+      const X1 = X.clone().applyQuaternion(this.camera.quaternion), side = pl.brace.p.clone().sub(this.camera.position).dot(X1), first = side >= -0.02 ? 'R' : 'L';
+      if (h.s === first || pl.brace.speed > 0.7) { const at = this.#braceSpot(h, S, X1); if (at) this.#plant(h, at); }
       return;
     }
     const drift = pl.vel.length() > 0.25;
     if (!(moving || bump || pl.charging || drift) || h.age < 0.12 || (moving && other.mode === 'plant' && other.age < 0.32)) return;
     const hit = this.#findWall(h, S, drift && !moving && !pl.charging);
-    if (hit) {
+    if (hit) this.#plant(h, hit);
+  }
+  #nearHand(r) {
+    const d = (s) => { const S = this.hands[s].shoulder, ab = r.b.clone().sub(r.a), t = clamp(S.clone().sub(r.a).dot(ab) / ab.lengthSq(), 0, 1); return r.a.clone().addScaledVector(ab, t).distanceTo(S); };
+    if (this.lightRail !== r) { this.lightRail = r; this.lightHand = this.floating?.held >= 0 || d('L') < d('R') ? 'L' : 'R'; } // settled once, so the hands do not swap
+    return this.lightHand;
+  }
+  /** Where on the wall this hand lands: beside the point he is heading for, no further than the arm reaches. */
+  #braceSpot(h, S, right) {
+    const b = this.player.brace, side = right.clone().addScaledVector(b.n, -right.dot(b.n)); if (side.lengthSq() > 1e-4) side.normalize();
+    const d = b.p.clone().addScaledVector(side, 0.14 * h.e).sub(S).normalize(), r = this.player.world.raycast(S.toArray(), d.toArray(), FAR + 0.6);
+    if (!r?.n || r.t < 0.18) return null; const p = S.clone().addScaledVector(d, r.t); return this.#inFront(p, 0.05) ? { p, n: V(...r.n) } : null;
+  }
+  #plant(h, hit) {
+    {
       const up = UP.clone().applyQuaternion(this.camera.quaternion), fwd = V(0, 0, -1).applyQuaternion(this.camera.quaternion);
       const fingers = fwd.addScaledVector(up, 0.6).addScaledVector(X.clone().applyQuaternion(this.camera.quaternion), -0.15 * h.e);
       fingers.addScaledVector(hit.n, -fingers.dot(hit.n)); if (fingers.lengthSq() < 1e-3) return;

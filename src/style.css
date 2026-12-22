@@ -53,3 +53,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .menu button { padding: 12px 16px; text-align: left; font: 500 1.05rem/1.4 "Segoe UI", system-ui, sans-serif; color: #eef2f6; background: rgba(20, 30, 42, 0.8); border: 1px solid rgba(159, 198, 238, 0.35); border-radius: 6px; cursor: pointer; }
 .menu button:hover, .menu button:focus-visible { background: rgba(48, 72, 98, 0.9); border-color: #9fc6ee; outline: none; }
 .menu button span { display: block; font-size: 0.85rem; font-weight: 400; opacity: 0.7; }
+
+.guide { position: fixed; left: 0; top: 0; opacity: 0; transition: opacity .4s; pointer-events: none; color: #dff1ff; font: 500 13px/1 system-ui, sans-serif; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
+.guide.on { opacity: .95; }
+.guide i { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; }
+.guide i::before { content: ''; position: absolute; inset: 0; background: #8fd0ff; clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); filter: drop-shadow(0 0 2px #000); }
+.guide span { position: absolute; top: 14px; transform: translateX(-50%); white-space: nowrap; }
+
+#help:not(.off) ~ .task { top: 74px; }

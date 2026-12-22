@@ -60,7 +60,6 @@ export class SpacewalkHost {
     const w = this.walk, p = this.player, dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
     w.update(dt, { pos: p.pos, vel: p.vel, dir, holding: p.enabled && p.keys.has('KeyE'), outside: p.eva });
     this.near = Math.abs(p.pos.x - HATCH.x) < 1.6 && p.pos.z > 1.7; // in the airlock
-    p.noRoll = !!w.target; // E works on the target instead of rolling
     p.locked = w.locked ? FOOT.eye : null;
     if (this.body) { if (w.hold) this.body.press ??= { p: new THREE.Vector3(...w.target.p), t: 0, keep: true }; if (this.body.press?.keep && !w.hold) this.body.press.keep = false; }
     for (const e of w.events.splice(0)) this.on(e);

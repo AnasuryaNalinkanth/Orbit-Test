@@ -9,6 +9,7 @@ import { Kit } from './kit.js';
 import { dressCupola } from './cupola.js';
 import { RNG } from '../core/rng.js';
 import { MODULES } from '../scene/stationDef.js';
+import { StaticWorld } from '../sim/physics.js';
 
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const CABLE_COLORS = [C(0.85, 0.85, 0.82), C(0.85, 0.85, 0.82), C(0.12, 0.25, 0.62), C(0.18, 0.45, 0.25), C(0.55, 0.56, 0.58), C(0.08, 0.08, 0.09), C(0.85, 0.75, 0.25)];
@@ -54,10 +55,19 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
     kit.cyl([0, -0.01, -0.05], [0, -0.06, -0.05], 0.012, P.metal, 12);
     kit.sphere([0, -0.065, -0.05], 0.018, P.darkMetal, null, 14);
     kit.cyl([0, -0.065, -0.05], [0, -0.07, -0.26], 0.011, P.metal, 12);
-    kit.tube([[-0.17, 0, -0.06], [-0.21, 0, -0.07], [-0.2, -0.06, -0.16], [-0.06, -0.075, -0.25]], 0.0035, P.cable, C(0.05, 0.05, 0.055), 6);
+    lead([[-0.17, 0, -0.06], [-0.21, 0, -0.07], [-0.2, -0.06, -0.16], [-0.06, -0.075, -0.25]], 0.0035, C(0.05, 0.05, 0.055), 6);
     lights.push([kit.M.clone(), [0.15, 0.0125, 0.112], C(0.2, 1.0, 0.3)]);
   };
 
+  /** A cable whose far end runs on to the nearest wall or rack and plugs into a socket there. */
+  const walls = new StaticWorld(station.colliders);
+  const lead = (points, r, color, seg = 10) => {
+    const at = new THREE.Vector3(...points.at(-1)).applyMatrix4(kit.M), hit = walls.nearestSurface(at.toArray(), 1.2), back = kit.M.clone().invert();
+    if (!hit.n || !(hit.dist > 0) || hit.dist > 1.2) { kit.tube(points, r, P.cable, color, seg); return; }
+    const n = new THREE.Vector3(...hit.n), wall = at.addScaledVector(n, -hit.dist), local = (d) => wall.clone().addScaledVector(n, d).applyMatrix4(back).toArray();
+    kit.tube([...points.slice(0, -1), local(Math.min(0.09, hit.dist + 0.05)), local(0.03), local(0.004)], r, P.cable, color, seg);
+    kit.cyl(local(-0.002), local(0.014), r * 2.6, P.metal, 20); kit.cyl(local(0.012), local(0.05), r * 1.7, P.plastic, 16, BLACK);
+  };
   const panelLEDs = (w, h, n, z = 0.002) => {
     for (let i = 0; i < n; i++) {
       const col = rng.chance(0.7) ? C(0.1, 1, 0.25) : rng.chance(0.5) ? C(1, 0.55, 0.05) : C(1, 0.08, 0.05);
@@ -127,7 +137,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
         else { kit.torus([x, -0.093, 0.105], 0.032, 0.0095, P.plastic, [0, 0.1, 1], BLACK, 28); kit.cyl([x - 0.032, -0.093, 0.105], [x + 0.032, -0.093, 0.105], 0.007, P.metal, 12); }
       }
       for (const x of [-0.24, 0.24]) kit.cyl([x * 0.7, 0.13, -0.06], [x * 0.5, 0.2, -0.2], 0.013, P.metal, 14);
-      kit.tube([[0.2, 0.1, -0.06], [0.3, 0.12, -0.1], [0.32, 0.22, -0.16]], 0.007, P.cable, BLACK, 8);
+      lead([[0.2, 0.1, -0.06], [0.3, 0.12, -0.1], [0.32, 0.22, -0.16]], 0.007, BLACK, 8);
       for (let i = 0; i < 6; i++) lights.push([kit.M.clone(), [-0.1 + i * 0.04, -0.142, 0.0062], i === 4 ? C(1, 0.55, 0.05) : C(0.1, 1, 0.25)]);
       kit.pop();
     },
@@ -266,7 +276,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       kit.box([0, 0, 0], [0.19, 0.13, 0.022], P.plastic); screen(0.16, 0.1, 'bike', new THREE.Matrix4().makeTranslation(0, 0, 0.0115));
       kit.pop();
       kit.cyl([0, -0.38, -0.17], [0, -0.42, 0.42], 0.018, P.metal, 14); kit.soft([0, -0.42, 0.42], [0.34, 0.07, 0.26], P.fabric, 0.03, GREY, 4); // back rest
-      kit.tube([[0.1, -0.1, -0.1], [0.3, -0.3, -0.15], [0.42, -0.25, -0.24], [0.6, -0.4, -0.27]], 0.006, P.cable, RUBBER);
+      lead([[0.1, -0.1, -0.1], [0.3, -0.3, -0.15], [0.42, -0.25, -0.24], [0.6, -0.4, -0.27]], 0.006, RUBBER);
       kit.pop();
     },
     workstation(p) {
@@ -305,7 +315,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       kit.cyl([0.1, 0.1, 0.15], [0.1, 0.1, 0.175], 0.034, P.plastic, 24, BLACK, 0.029); kit.box([0.1, 0.122, 0.176], [0.004, 0.02, 0.003], P.white);
       for (const [x, col] of [[0.22, C(0.6, 0.09, 0.06)], [0.3, C(0.08, 0.2, 0.6)]]) kit.cyl([x, 0.1, 0.15], [x, 0.1, 0.165], 0.02, P.plastic, 20, col);
       kit.box([0.21, -0.08, 0.17], [0.13, 0.05, 0.06], P.metal); kit.cyl([0.21, -0.105, 0.18], [0.21, -0.14, 0.18], 0.009, P.metal, 12); kit.cyl([0.21, -0.14, 0.18], [0.21, -0.165, 0.18], 0.0022, P.metal, 8);
-      kit.tube([[0.36, -0.12, 0.14], [0.45, -0.2, 0.2], [0.4, -0.34, 0.16], [0.42, -0.5, 0.0]], 0.009, P.cable, C(0.7, 0.72, 0.74), 10);
+      lead([[0.36, -0.12, 0.14], [0.45, -0.2, 0.2], [0.4, -0.34, 0.16], [0.42, -0.5, 0.0]], 0.009, C(0.7, 0.72, 0.74));
       for (let i = 0; i < 3; i++) lights.push([kit.M.clone(), [0.36, 0.13 - i * 0.03, 0.1535], i ? C(0.1, 1, 0.25) : C(1, 0.55, 0.05)]);
       kit.pop();
     },
@@ -367,7 +377,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
         for (const t of [0.02, 0.5, 0.98]) kit.torus([x, -0.36 + 0.06 * t, -0.3 + 0.5 * t], 0.077, 0.008, P.metal, [0, 0.12, 1]);
         kit.cyl([x, -0.3, 0.2], [x, -0.275, 0.42], 0.022, P.metal, 16); kit.sphere([x, -0.273, 0.43], 0.032, P.metal, null, 16);
         kit.cyl([x, -0.273, 0.43], [x * 1.05, 0.16, 0.36], 0.02, P.metal, 14); kit.sphere([x * 1.05, 0.16, 0.36], 0.028, P.metal, null, 14);
-        kit.tube([[x, -0.42, -0.2], [x * 0.6, -0.5, -0.1], [x * 0.3, -0.48, -0.2], [0, -0.42, -0.24]], 0.01, P.cable, RUBBER, 10);
+        lead([[x, -0.42, -0.2], [x * 0.75, -0.48, -0.14], [x * 0.4, -0.46, -0.22]], 0.01, RUBBER);
       }
       kit.cyl([-0.62, 0.16, 0.36], [0.62, 0.16, 0.36], 0.0155, P.metal, 18); // lifting bar with grips and collars
       for (const s of [-1, 1]) { kit.cyl([s * 0.16, 0.16, 0.36], [s * 0.31, 0.16, 0.36], 0.0185, P.plastic, 16, RUBBER); kit.cyl([s * 0.44, 0.16, 0.36], [s * 0.47, 0.16, 0.36], 0.03, P.plastic, 20, C(0.6, 0.09, 0.06)); kit.soft([s * 0.09, 0.16, 0.375], [0.13, 0.08, 0.07], P.fabric, 0.03, C(0.12, 0.2, 0.42), s); }
@@ -420,7 +430,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       const cloth = (folds, amp) => (t, a) => 1 + amp * Math.sin(t * folds + Math.sin(a * 2 + t * 9) * 0.9) * (0.7 + 0.3 * Math.sin(a + t * 5));
       for (const x of [-0.24, 0.24]) kit.cyl([x, -0.95, -0.22], [x, 0.78, -0.22], 0.018, P.metal, 14); // mount
       for (const y of [-0.3, 0.5]) kit.box([0, y, -0.2], [0.56, 0.05, 0.03], P.metal);
-      kit.tube([[0.14, 0.14, 0.38], [0.27, 0.05, 0.42], [0.3, -0.25, 0.32], [0.5, -0.4, 0.05], [0.48, -0.3, -0.24]], 0.018, P.cable, C(0.62, 0.64, 0.66), 14); // umbilical to the wall
+      lead([[0.09, 0.42, 0.40], [0.16, 0.25, 0.51], [0.3, -0.15, 0.4], [0.5, -0.4, 0.05], [0.48, -0.3, -0.24]], 0.018, C(0.62, 0.64, 0.66)); // umbilical to the wall
       if (P.visor) return kit.pop(); // in the game the sculpted suit hangs here (hangingSuit.js); what follows only blocks light in the bake
       kit.soft([0, 0.19, -0.09], [0.56, 0.76, 0.2], P.cloth, 0.05, W, 1); kit.box([0, 0.19, 0.01], [0.5, 0.7, 0.03], P.plastic, null, SOFT_WHITE);
       kit.sleeve([[0, -0.16, 0.13], [0, 0.0, 0.14], [0, 0.2, 0.14], [0, 0.4, 0.13], [0, 0.47, 0.13]], (t, a) => { const w = 0.185 + 0.075 * Math.sin(Math.min(1, t * 1.15) * 2.4) - 0.1 * Math.pow(t, 8); return w * (1 + 0.24 * Math.abs(Math.cos(a)) ** 1.5) * cloth(14, 0.012)(t, a); }, P.cloth, W, 36, 40);
@@ -483,15 +493,23 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
         const n = Math.ceil((2 * L) / 0.6);
         for (let i = 0; i <= n; i++) {
           const u = -L + (2 * L * i) / n;
-          const sag = i % 2 ? r.range(0.0, 0.06) : 0;
-          pts.push(F.p(u, base[0] + off[0] - sv * sag, base[1] + off[1] - sw * sag));
+          const end = i === 0 || i === n, sag = i % 2 && !end ? r.range(0.0, 0.06) : 0, k = end ? 0.8 : 1;
+          pts.push(F.p(u, base[0] + off[0] * k - sv * sag, base[1] + off[1] * k - sw * sag));
         }
-        kit.tube(pts, r.range(0.005, 0.011), P.cable, r.pick(CABLE_COLORS), 5);
+        const thick = r.range(0.005, 0.011); kit.tube(pts, thick, P.cable, r.pick(CABLE_COLORS), 5);
+        for (const [q, s] of [[pts[0], 1], [pts.at(-1), -1]]) { const d = F.d(s, 0, 0); kit.cyl(q.map((v, k) => v + d[k] * 0.02), q.map((v, k) => v + d[k] * 0.055), thick * 1.7, P.plastic, 10, BLACK); } // a rubber gland where it enters the junction box
       }
       // cable clamps every ~0.6 m
       for (let u = -L + 0.3; u < L; u += 0.6) {
         kit.frame(F.p(u, base[0], base[1]), F.A, F.U);
-        kit.box([0, 0, 0], [0.09, 0.09, 0.03], P.metal);
+        kit.soft([0, 0, 0], [0.1, 0.1, 0.026], P.plastic, 0.008, C(0.1, 0.105, 0.115));
+        kit.pop();
+      }
+      // both ends run into a junction box on the wall
+      for (const e of [-1, 1]) {
+        kit.frame(F.p(e * (L + 0.02), base[0], base[1]), F.A, F.U);
+        kit.soft([0, 0, 0], [0.135, 0.135, 0.09], P.plastic, 0.012, C(0.16, 0.17, 0.185)); kit.soft([0, 0, -e * 0.046], [0.118, 0.118, 0.01], P.plastic, 0.004, BLACK);
+        for (const x of [-0.055, 0.055]) for (const y of [-0.055, 0.055]) kit.cyl([x, y, -e * 0.044], [x, y, -e * 0.054], 0.0045, P.metal, 10);
         kit.pop();
       }
       // cables leaving the bundle and plugging into a rack socket on that wall
@@ -503,6 +521,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
         const at = (z) => s.p.clone().addScaledVector(s.n, z).toArray();
         kit.cyl(at(0.006), at(0.03), s.r * 0.98, P.metal, 16);
         const mid = new THREE.Vector3(...start).lerp(s.p, 0.55).addScaledVector(s.n, r.range(0.05, 0.1)).toArray();
+        kit.frame(start, F.A, F.U); kit.soft([0, 0, 0], [0.105, 0.105, 0.034], P.plastic, 0.008, C(0.1, 0.105, 0.115)); kit.pop(); // it leaves the bundle at a clamp
         kit.tube([start, mid, at(0.075), at(0.025)], rad, P.cable, r.pick(CABLE_COLORS), 7);
       }
     }

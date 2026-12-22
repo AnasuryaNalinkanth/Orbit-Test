@@ -22,10 +22,10 @@ lighting bake are committed, so no extra step is needed.
 | W A S D, R, C | move hand-over-hand (only within reach of a surface) |
 | Space (hold, release) | brace and push off |
 | Right mouse / F | grip a handrail |
-| Q E | roll |
+| Z X | roll |
 | E | use or inspect |
 | Left click | grab or release a floating object |
-| G | identify the Earth feature you are looking at |
+| G | show the way to the Cupola, or name the place on Earth you are looking at |
 | [ ] | time warp |
 | H / F3 | help / profiler |
 

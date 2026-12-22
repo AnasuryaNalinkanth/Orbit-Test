@@ -17,6 +17,9 @@ const HAND_SPEED = 1.0;       // m/s comfortable hand-over-hand pace
 const HAND_ACCEL = 1.8;
 const PUSH_MIN = 0.5, PUSH_MAX = 2.4;
 
+const STEADY_REACH = 0.74; // a rail an idle hand can reach without leaning
+const ARM = 0.72, ARM_BENT = 0.4, ARM_BRAKE = 6; // metres from the eyes to the wall: arm out, arm folded; m/s2 (about 480 N, a firm two-handed catch)
+
 export class Player {
   constructor(world, rails, camera) {
     this.world = world;
@@ -79,6 +82,27 @@ export class Player {
   }
   #take(found) { if (!found) return false; this.rail = found.r; this.railT = found.t; this.events.push({ type: 'grab' }); return true; }
 
+  /** Drifting slowly past a handrail with nothing else to do, he takes hold of it, as crews do, and comes to rest. */
+  #steady(dt, input, wantGrip) {
+    const free = !this.eva && !this.held && !this.locked && !wantGrip && !this.charging && input.lengthSq() === 0 && !this.brace && this.vel.length() < 0.35;
+    this.quiet = free ? (this.quiet ?? 0) + dt : 0;
+    if (!free || this.quiet < 0.3) { this.steady = null; return; }
+    if (this.steady && closestDistance(this.steady, this.pos) > STEADY_REACH) this.steady = null;
+    if (!this.steady && (this.looked = (this.looked ?? 0) + dt) > 0.15) { this.looked = 0; const r = this.#findRail(input)?.r; if (r && closestDistance(r, this.pos) < STEADY_REACH - 0.05) this.steady = r; }
+    if (this.steady) { const k = Math.exp(-dt * 2.2); this.vel.multiplyScalar(k); this.spin.multiplyScalar(k); }
+  }
+  /** A wall is coming: a hand goes out early, meets it at arm's length, and the bending arm takes the speed off. */
+  #brake(dt) {
+    const speed = this.vel.length(), before = this.brace; this.brace = null;
+    if (this.eva || this.held || this.locked || this.rail || speed < (before?.met ? 0.012 : 0.12)) return;
+    const d = this._tmp.copy(this.vel).divideScalar(speed), hit = this.world.raycast(this.pos.toArray(), d.toArray(), ARM + 0.35 * speed);
+    if (!hit?.n) return; const n = new THREE.Vector3(...hit.n), into = -d.dot(n); if (into < 0.35) return; // sliding past, not into it
+    this.brace = { p: this.pos.clone().addScaledVector(d, hit.t), n, speed: speed * into };
+    const far = hit.t * into; if (far > ARM) return; if (!before?.met) this.events.push({ type: 'brace' }); this.brace.met = true;
+    const v = speed * into, need = v * v / (2 * Math.max(far - ARM_BENT, 0.03)); this.vel.addScaledVector(n, Math.min(v, Math.min(Math.max(need, 0.3), ARM_BRAKE) * dt)); // and the last of it goes too
+    const slide = this._tmp.copy(this.vel).addScaledVector(n, -this.vel.dot(n)); this.vel.addScaledVector(slide, -Math.min(1, dt * 1.5)); this.spin.multiplyScalar(Math.exp(-dt * 3)); // the palm grips a little
+  }
+
   forward() { return new THREE.Vector3(0, 0, -1).applyQuaternion(this.quat); }
   up() { return new THREE.Vector3(0, 1, 0).applyQuaternion(this.quat); }
   right() { return new THREE.Vector3(1, 0, 0).applyQuaternion(this.quat); }
@@ -90,8 +114,8 @@ export class Player {
     if (this.lookEnabled) {
       const yaw = -this.mouse.dx * this.sensitivity, pitch = -this.mouse.dy * this.sensitivity;
       let roll = 0;
-      if (k.has('KeyQ')) roll += 1.4 * dt;
-      if (k.has('KeyE') && !this.noRoll) roll -= 1.4 * dt;
+      if (k.has('KeyZ')) roll += 1.4 * dt;
+      if (k.has('KeyX')) roll -= 1.4 * dt; // E only ever uses things
       const q = new THREE.Quaternion();
       q.setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ'));
       this.quat.multiply(q);
@@ -103,7 +127,7 @@ export class Player {
       this.quat.premultiply(new THREE.Quaternion().setFromAxisAngle(this._tmp.copy(this.spin).normalize(), ang));
     }
     // gentle roll assist toward the station's local "overhead" (astronauts keep a local vertical)
-    if (this.assist && !k.has('KeyQ') && !k.has('KeyE')) {
+    if (this.assist && !k.has('KeyZ') && !k.has('KeyX')) {
       const f = this.forward();
       const want = new THREE.Vector3(0, 1, 0).projectOnPlane(f);
       if (want.lengthSq() > 0.05) {
@@ -131,7 +155,7 @@ export class Player {
     if (k.has('KeyD')) input.add(right);
     if (k.has('KeyA')) input.sub(right);
     if (k.has('KeyR')) input.add(upv);
-    if (k.has('ControlLeft') || k.has('KeyC')) input.sub(upv);
+    if (k.has('KeyC')) input.sub(upv);
     if (input.lengthSq() > 0) input.normalize();
     if (!wantGrip) this.leftRail = null;
     else if (!this.rail) this.#take(this.#findRail(input, this.leftRail));
@@ -183,6 +207,7 @@ export class Player {
       }
       this.spin.multiplyScalar(Math.exp(-dt * 1.5)); // fingertips steady you
     }
+    this.#steady(dt, input, wantGrip); this.#brake(dt);
     // push-off: hold Space to brace, release to push along the view direction
     if (this.charging) this.charge = Math.min(1, this.charge + dt / 0.9);
     if (this.locked) { this.release = false; this.charge = 0; }
@@ -238,6 +263,8 @@ export class Player {
     this.camera.updateMatrixWorld();
   }
 }
+
+const closestDistance = (r, p) => r.a.clone().lerp(r.b, closestT(r.a, r.b, p)).distanceTo(p);
 
 function closestT(a, b, p) {
   const ab = b.clone().sub(a);

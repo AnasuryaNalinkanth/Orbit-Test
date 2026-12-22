@@ -281,5 +281,6 @@ export function createStationMaterials(tex, lightmap) {
   E.mli.normalScale.setScalar(0.6);
   for (const m of Object.values(P)) patchMaterial(m, { probes: true });
   for (const m of Object.values(E)) patchMaterial(m, { probes: true, exterior: true });
+  P.cable.userData.cable = true;
   return { surfaces: M, props: P, exterior: E };
 }

@@ -20,11 +20,13 @@ import { buildRackFronts } from './render/rackFronts.js';
 import { buildExterior } from './render/exterior.js';
 import { FloatingObjects } from './game/floating.js';
 import { Interaction } from './game/interaction.js';
+import { Guide } from './game/guide.js';
 import { Body, createBodyMaterials } from './game/body.js';
 import { loadBodyData } from './render/bodyMesh.js';
 import { AudioEngine } from './audio/audio.js';
 import { ExteriorWorld } from './sim/exteriorWorld.js';
 import { Kit } from './render/kit.js';
+
 import { RNG } from './core/rng.js';
 import { TRUSS } from './render/exterior.js';
 import { SpacewalkHost } from './game/spacewalkHost.js';
@@ -153,7 +155,16 @@ async function main() {
   const spacewalk = new SpacewalkHost({ scene: R.scene, camera: R.camera, grade: R.grade, player, sys, clock, audio, hud: document.getElementById('hud'), site: exterior.site, body, interaction, hangSuit: (on) => hanging.hang(0, on), cordMaterial: cordMat,
     places: { suit: suitProp.p, panel: station.interactables.find((i) => i.id === 'depress').p, hatch: station.evaHatch.p }, setTime: (t) => { clock.setTime(t); envDirty = true; } });
   let story = null; interaction.isBusy = () => spacewalk.busy || !!(story?.active && story.waking);
-  interaction.onAirlock = () => { if (spacewalk.walk.step === 'done') spacewalk.walk.again(); };
+  interaction.onAirlock = () => { const w = spacewalk.walk; if (w.step === 'done') w.again(); interaction.notify(w.text, 4500); };
+  // ---- G: name what is below, or show the way to the best view of it
+  const guide = new Guide(document.getElementById('hud'), station, R.camera), touring = () => !story.active || story.ch.freed;
+  interaction.onEarth = () => {
+    if (interaction.seesEarth()) { interaction.identifyEarth(); return; }
+    if (!touring()) { interaction.notify('No window here. Get out of this module first.', 3000); return; }
+    if (eva) { interaction.notify('Turn until the Earth fills your view, then press G to name what is below.', 4000); return; }
+    if (guide.room === 'cupola' || zoneAt(R.camera.position)?.id === 'cupola') { interaction.notify('Look out through the glass at the Earth, then press G.', 3500); return; }
+    guide.set(!guide.on); interaction.notify(guide.on ? 'Follow the marker to the Cupola, the window bay facing the Earth.' : 'Marker off. G brings it back.', 4000);
+  };
   // ---- cursor lock: play only while the game holds the cursor; Esc lets go of it and pauses
   const gate = document.createElement('div');
   gate.id = 'gate';
@@ -171,14 +182,14 @@ async function main() {
   audio.onLine = (who, text) => { subs.classList.toggle('on', !!who); if (who) { subs.textContent = text; subs.prepend(Object.assign(document.createElement('b'), { textContent: who })); } };
   // what to play: the story, from its last checkpoint if there is one, or the station on its own
   const menu = document.createElement('div'); menu.className = 'menu'; gate.firstChild.insertBefore(menu, mixer); let chosen = false;
-  const choose = (label, note, run) => { const b = document.createElement('button'); b.type = 'button'; b.append(label, Object.assign(document.createElement('span'), { textContent: note })); b.addEventListener('click', (e) => { e.stopPropagation(); chosen = true; run(); lockCursor(); }); menu.append(b); };
+  const choose = (label, note, run) => { const b = document.createElement('button'); b.type = 'button'; b.append(label, Object.assign(document.createElement('span'), { textContent: note })); b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); chosen = true; run(); lockCursor(); }); menu.append(b); };
   const fillMenu = () => {
     menu.replaceChildren(); const at = saved(), going = story?.active;
     if (!going && at && at !== '1.1') choose('Continue the story', `Chapter 1, part ${at.slice(2)} of 5`, () => play(at));
     choose(going || (at && at !== '1.1') ? 'Start chapter 1 again' : 'Story: chapter 1', going ? 'From the beginning' : 'Wake up on the station', () => play('1.1'));
-    if (!chosen || going) choose('Explore freely', 'The whole station and a spacewalk', () => { const was = story.active; story.stop(); if (was) player.spawn(station.spawn.p, station.spawn.lookAt); });
+    if (!chosen || going) choose('Explore freely', 'The whole station and a spacewalk', () => { const was = story.active; story.stop(); if (was) player.spawn(station.spawn.p, station.spawn.lookAt); guide.set(true); interaction.notify('The marker leads to the Cupola, the best view of the Earth. G hides it.', 7000); });
   };
-  const play = (at) => { if (eva) setEva(false); spacewalk.reset(); interaction.toast.classList.remove('on'); if (floating.held >= 0) floating.release(new THREE.Vector3(), null); interaction.mode = null; interaction.hide(); story.start(at); };
+  const play = (at) => { if (eva) setEva(false); spacewalk.reset(); interaction.toast.classList.remove('on'); if (floating.held >= 0) floating.release(new THREE.Vector3(), null); interaction.mode = null; interaction.hide(); guide.set(false); story.start(at); };
   const showGate = (title, text) => { fillMenu(); gate.querySelector('h1').textContent = title; gate.querySelector('p').textContent = text; gate.classList.remove('off'); };
   const locked = () => document.pointerLockElement === canvas;
   const lockCursor = async () => {
@@ -228,11 +239,13 @@ async function main() {
   // ---- HUD (minimal for now)
   const hud = document.getElementById('hud');
   if (params.has('nohud')) hud.style.display = 'none';
-  hud.insertAdjacentHTML('afterbegin', '<div id="crosshair"></div><div id="zone"></div><div id="prof"></div><div id="help"><b>Click</b> to look around · <b>W A S D R C</b> move hand-over-hand near surfaces · <b>hold Space</b> brace, release to push off · <b>right mouse</b> grip a handrail · <b>Q E</b> roll<br><b>E</b> use / inspect · <b>click</b> grab or release floating objects · <b>G</b> identify the Earth below · <b>[ ]</b> time warp · <b>H</b> hide help · <b>F3</b> profiler</div>');
+  hud.insertAdjacentHTML('afterbegin', '<div id="crosshair"></div><div id="zone"></div><div id="prof"></div><div id="help"><b>W A S D R C</b> move hand-over-hand near surfaces · <b>hold Space</b> brace, release to push off · <b>right mouse</b> grip a handrail · <b>Z X</b> roll<br><b>E</b> use / inspect · <b>click</b> take or let go of floating objects · <b>G</b> show the way to Earth, or name the place you see · <b>[ ]</b> time warp · <b>H</b> hide help · <b>F3</b> profiler</div>');
   const zoneEl = document.getElementById('zone'), profEl = document.getElementById('prof');
   zoneEl.textContent = '';
   let showProf = params.has('prof');
   addEventListener('keydown', (e) => {
+    if (locked() && ['Tab', 'Space'].includes(e.code)) e.preventDefault(); // the browser must not act on them as well
+    if (e.repeat) return;
     if (e.code === 'F3') { showProf = !showProf; e.preventDefault(); }
     if (e.code === 'KeyH') document.getElementById('help').classList.toggle('off');
     if (story.active) return;
@@ -284,11 +297,12 @@ async function main() {
     if (!eva && open && P.z > hp[2] + 0.35) setEva(true);
     // coming home: float back to the hatch; hop through so the threshold does not re-trigger
     else if (eva && nearAxis && player.vel.z < 0 && P.z < hp[2] + 0.5 && P.z > hp[2] - 1.0) { P.z = hp[2] - 0.25; setEva(false); }
-    if (!api.manual) for (const ev of player.events) { if (ev.type === 'bump') audio.play('bump', P); else if (ev.type === 'push') audio.play('push'); else if (ev.type === 'hands' && Math.random() < dt * 2) audio.play('hands', P); }
+    if (!api.manual) for (const ev of player.events) { if (ev.type === 'bump') audio.play('bump', P); else if (ev.type === 'push') audio.play('push'); else if (ev.type === 'brace') audio.play('hands', P); else if (ev.type === 'hands' && Math.random() < dt * 2) audio.play('hands', P); }
     floating.step(dt);
     floating.sync(time);
     for (const ev of floating.events.splice(0)) audio.impact(ev.p, ev.impulse, floating.items[ev.i]?.name);
     interaction.update(dt, { earthCenter: o.earthCenter, earthQuat: o.earthQuat });
+    if (guide.update(zoneAt(R.camera.position)?.id, eva)) interaction.notify('The Cupola. Look out at the Earth and press G to name what you see.', 7000);
     api.armPose = interaction.armPose;
     if (body) { body.outside = !nearZone(R.camera.position); body.update(dt); }
     if (!!player.rail !== gripping) { gripping = !!player.rail; if (!api.manual) audio.play(gripping ? 'grab' : 'release'); }
@@ -348,7 +362,7 @@ async function main() {
 
   // ---- automation / debugging API (used by capture, benchmark and trailer tools)
   Object.assign(api, {
-    ready: true, R, clock, sys, screens, props, exterior, floating, interaction, body, spacewalk, story, audio, player, station, world, earth, sky, built, bake: bake.baked, quality,
+    ready: true, Kit, R, clock, sys, screens, props, exterior, floating, interaction, body, spacewalk, story, audio, player, station, world, earth, sky, built, bake: bake.baked, quality,
     setPose(p, lookAt, fov) {
       player.pos.set(...p); player.vel.set(0, 0, 0);
       R.camera.position.set(...p);

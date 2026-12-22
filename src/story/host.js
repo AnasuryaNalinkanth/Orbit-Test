@@ -106,7 +106,7 @@ export class StoryHost {
     // eyes and ears waking up; the face comes away from the vent
     const u = this.grade.quad.material.uniforms, waking = c.mission === '1.1'; u.uLids.value = c.lids; u.uSoft.value = waking ? 0.03 * (1 - ease((c.t - 8.5) / 3.5)) : 0; a.dull = c.dull;
     if (!waking && pl.eyeOffset.lengthSq() > 1e-7) pl.eyeOffset.multiplyScalar(Math.exp(-dt * (c.mission === '1.2' && !this.away ? 0 : 2.5)));
-    this.waking = waking; if (this.interaction.focus) pl.noRoll = true; // E uses the thing in front of him instead of rolling
+    this.waking = waking;
 
     if (this.moment) this.redHand(dt); this.lamps(dt); this.sounds(dt); this.door(dt); this.beads(dt); this.keepShears(dt);
     P.fan.rotation.z -= dt * 17; P.keys.forEach((k) => { k.down = Math.max(c.muted.has(k.id) ? 0.35 : 0, k.down - dt * 3); k.group.position.z = 0.0695 - 0.007 * k.down; k.lamp.visible = !c.muted.has(k.id) && (this.time * RATE[k.id]) % 1 < 0.5; });

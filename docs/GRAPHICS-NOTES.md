@@ -101,3 +101,9 @@ From space, 85 to 90% of the light over open sea comes from the **air**, not the
 - Frostbite's sky and cloud notes (the file was too large for my reader).
 - A measured value for haze over open sea.
 - Skin, cloth and hands, before the body stage.
+
+## Moving like a person in weightlessness
+- Space station crews move mainly with toes, feet, shins and stomach; fingers, hands and arms come second ([NASA workshop slides](https://ntrs.nasa.gov/api/citations/20130013008/downloads/20130013008.pdf), read through a search summary). Not built yet: toes hooked under a rail.
+- Forces are small: 95% of crew motions on Mir stayed below 9 N rms ([Newman et al., 2001](https://ntrs.nasa.gov/api/citations/20020000776/downloads/20020000776.pdf), same). Gentle is right.
+- In the game: a hand goes out early, lands beside the point he is heading for, and the bending arm takes the speed off over 0.3 m (up to 6 m/s2). Both hands above 0.7 m/s. Drifting slowly past a rail, the nearer hand takes it.
+- `dev/cable-check.mjs` finds cables that end in the air. `dev/keys-check.mjs` presses every key in the real game. Run both after changing props or controls.

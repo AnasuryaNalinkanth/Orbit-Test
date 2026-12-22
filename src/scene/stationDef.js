@@ -364,7 +364,7 @@ export function buildStation(seed = STATION_SEED) {
     }
     props.push({ type: 'roboticsWorkstation', module: 'cupola', p: [cx - 0.75, cu.topY - 0.25, cz - 0.62], facing: nrm([0.6, -0.4, 0.5]) });
     props.push({ type: 'cupolaBag', module: 'cupola', p: [cx + 0.5, cu.topY - 0.08, cz + 0.85] });
-    interactables.push({ id: 'cupola-camera', kind: 'camera', p: [cx + 0.55, cu.topY - 0.35, cz - 0.55], label: 'Telephoto camera', text: 'Earth-observation camera with 400 mm lens. Hold to identify features below.' });
+    interactables.push({ id: 'cupola-camera', kind: 'camera', p: [cx + 0.55, cu.topY - 0.35, cz - 0.55], label: 'Telephoto camera', text: 'Earth-observation camera with 400 mm lens, pointing straight down.' });
     interactables.push({ id: 'robotics', kind: 'robotics', p: [cx - 0.75, cu.topY - 0.3, cz - 0.62], label: 'Robotics workstation', text: 'Hand controllers for the station robotic arm.' });
   }
 
@@ -378,7 +378,7 @@ export function buildStation(seed = STATION_SEED) {
     const pl = plane([c[0], c[1] - depth, c[2]], X, Y);
     windows.push({ id: 'destiny-window', module: 'destiny', ...pl, poly: ccw(circle(0, 0, 0.25, 36)), offset: 0, panes: 4 });
     S({ id: 'destiny-window:frame', module: 'destiny', ...pl, outer: ccw(rect(-0.28, -0.28, 0.28, 0.28)), holes: [cw(circle(0, 0, 0.25, 36))], mat: 'cupolaFrame', bake: true, collide: 'full', thickness: 0.2, uvScale: 1 });
-    interactables.push({ id: 'destiny-window', kind: 'window', p: [c[0], c[1] - 0.1, c[2]], label: 'Nadir science window', text: 'Optical-quality window for Earth science imaging.' });
+    interactables.push({ id: 'destiny-window', kind: 'window', p: [c[0], c[1] - 0.1, c[2]], label: 'Nadir science window', text: 'A window in the floor, clear enough for Earth science pictures. Look through it and press G to name the place below.' });
   }
 
   // --- Crew quarters recesses in Harmony ------------------------------------
@@ -403,7 +403,7 @@ export function buildStation(seed = STATION_SEED) {
       });
       lights.push({ id: `${op.id}:light`, module: 'harmony', p: add(add(centre, mul(inward, depth - 0.02)), mul(pl.ex, sx / 2 - 0.12)), n, ex: pl.ey, size: [0.25, 0.08], color: [1.0, 0.86, 0.68], radiance: 4.0 });
       props.push({ type: 'crewQuarters', module: 'harmony', id: op.id, p: centre, n, ex: pl.ex, ey: pl.ey, size: [sx, sy], depth, longAxis: 'ex' });
-      interactables.push({ id: op.id, kind: 'cq', p: add(centre, mul(inward, 0.3)), label: 'Crew quarters', text: '' });
+      interactables.push({ id: op.id, kind: 'cq', p: add(centre, mul(inward, 0.3)), label: 'Crew quarters', text: 'A cabin the size of a phone box: a sleeping bag tied to the wall, a laptop, a few things from home.' });
     }
   }
 
@@ -432,16 +432,16 @@ export function buildStation(seed = STATION_SEED) {
   props.push({ type: 'depressPanel', module: 'crewlock', p: F.crewlock.p(0.3, 0.2, 0.74), facing: [1, 0, 0] });
 
   interactables.push(
-    { id: 'glovebox', kind: 'experiment', p: P('destiny', -1.6, 0.0, 0.55), label: 'Microgravity glovebox', text: '' },
-    { id: 'veggie', kind: 'experiment', p: P('destiny', 1.0, 0.05, -0.6), label: 'Plant growth chamber', text: '' },
-    { id: 'fluids', kind: 'experiment', p: P('destiny', -0.2, 0.0, -0.6), label: 'Capillary flow experiment', text: '' },
-    { id: 'ws-destiny-1', kind: 'terminal', p: P('destiny', 0.6, 0.30, 0.6), label: 'Station support computer', text: '' },
-    { id: 'ws-destiny-2', kind: 'terminal', p: P('destiny', 3.2, 0.18, -0.6), label: 'Orbit & navigation display', text: '' },
-    { id: 'comms', kind: 'comms', p: P('unity', 1.4, 0.65, -0.2), label: 'Amateur radio station', text: '' },
-    { id: 'galley', kind: 'galley', p: P('unity', -0.9, -0.3, 0), label: 'Galley table', text: '' },
-    { id: 'bike', kind: 'exercise', p: P('destiny', -3.2, -0.55, 0), label: 'Cycle ergometer', text: '' },
-    { id: 'treadmill', kind: 'exercise', p: F.tranquility.p(1.9, 0.02, 0.7), label: 'Treadmill', text: '' },
-    { id: 'lifesupport', kind: 'terminal', p: F.tranquility.p(-2.0, 0.1, 0.66), label: 'Life-support rack', text: '' },
+    { id: 'glovebox', kind: 'experiment', p: P('destiny', -1.6, 0.0, 0.55), label: 'Microgravity glovebox', text: 'A sealed box with gloves built into the front, for work that must not float loose: flames, fluids, fine powders.' },
+    { id: 'veggie', kind: 'experiment', p: P('destiny', 1.0, 0.05, -0.6), label: 'Plant growth chamber', text: 'Lettuce under pink light. The roots grow in clay, and water creeps up to them through wicks.' },
+    { id: 'fluids', kind: 'experiment', p: P('destiny', -0.2, 0.0, -0.6), label: 'Capillary flow experiment', text: 'Without weight, liquid climbs along sharp corners by itself. These vessels show how far and how fast.' },
+    { id: 'ws-destiny-1', kind: 'terminal', p: P('destiny', 0.6, 0.30, 0.6), label: 'Station support computer', text: 'Station support computer.' },
+    { id: 'ws-destiny-2', kind: 'terminal', p: P('destiny', 3.2, 0.18, -0.6), label: 'Orbit & navigation display', text: 'Where the station is, and how high.' },
+    { id: 'comms', kind: 'comms', p: P('unity', 1.4, 0.65, -0.2), label: 'Amateur radio station', text: 'The crew talk to schools and radio amateurs on this set as the station passes over them.' },
+    { id: 'galley', kind: 'galley', p: P('unity', -0.9, -0.3, 0), label: 'Galley table', text: 'Food pouches and drinks, held down by straps and hook tape. Warm water comes from the wall.' },
+    { id: 'bike', kind: 'exercise', p: P('destiny', -3.2, -0.55, 0), label: 'Cycle ergometer', text: 'No seat: you clip your shoes in and hold on. It floats on soft mounts so the pedalling does not shake the station.' },
+    { id: 'treadmill', kind: 'exercise', p: F.tranquility.p(1.9, 0.02, 0.7), label: 'Treadmill', text: 'It is bolted to the wall. A harness pulls you onto the belt, or your first step would send you away from it.' },
+    { id: 'lifesupport', kind: 'terminal', p: F.tranquility.p(-2.0, 0.1, 0.66), label: 'Life-support rack', text: 'Makes oxygen from water and cleans carbon dioxide out of the air.' },
     { id: 'depress', kind: 'airlock', p: F.crewlock.p(0.3, 0.2, 0.55), label: 'Airlock depress panel', text: '' },
   );
 
