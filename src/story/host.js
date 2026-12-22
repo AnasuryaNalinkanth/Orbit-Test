@@ -114,6 +114,8 @@ export class StoryHost {
   }
 
   /** Before the picture is drawn, after the player and the spacewalk have moved. */
+  /** What cannot be seen from Tranquility or the Cupola is not drawn from there. */
+  hideFar() { const e = this.camera.position, west = e.x < -5.5, deep = west && (e.z < -4.1 || e.y < -1.2); this.labProps.root.visible = !(west && e.z < -1.7); if (west && e.z < -1.7) { this.burst.root.visible = false; if (this.mei) this.mei.group.visible = false; } if (deep) this.unityProps.root.visible = false; this.ines.group.visible = !deep && this.unityProps.root.visible; if (this.nodeProps.root.visible) this.nodeProps.root.visible = e.x < -4.5; }
   update(dt) {
     if (!this.active) return; const c = this.ch, pl = this.player, cam = this.camera, P = this.props, a = this.audio, dir = V(0, 0, -1).applyQuaternion(cam.quaternion);
     if (this.time === 0 && !a.live && a.started && (this.waited = (this.waited ?? 0) + dt) < 6) { this.grade.quad.material.uniforms.uLids.value = 0; return; } // the sounds are still being made
@@ -127,7 +129,7 @@ export class StoryHost {
     if (!waking && pl.eyeOffset.lengthSq() > 1e-7) pl.eyeOffset.multiplyScalar(Math.exp(-dt * (c.mission === '1.2' && !this.away ? 0 : 2.5)));
     this.waking = waking;
 
-    if (this.moment) this.redHand(dt); this.lamps(dt); this.sounds(dt); this.door(dt); this.lab.update(dt, c.freed ? 1 : c.pulled ? 0.6 : 0); this.unity.update(dt); this.node.update(dt); this.beads(dt); this.keepShears(dt);
+    if (this.moment) this.redHand(dt); this.lamps(dt); this.sounds(dt); this.door(dt); this.lab.update(dt, c.freed ? 1 : c.pulled ? 0.6 : 0); this.unity.update(dt); this.node.update(dt); this.hideFar(); this.beads(dt); this.keepShears(dt);
     P.fan.rotation.z -= dt * 17; P.keys.forEach((k) => { k.down = Math.max(c.muted.has(k.id) ? 0.35 : 0, k.down - dt * 3); k.group.position.z = 0.0695 - 0.007 * k.down; k.lamp.visible = !c.muted.has(k.id) && (this.time * RATE[k.id]) % 1 < 0.5; });
     const face = `${[...c.muted]}${c.ringing ? `${Math.floor(this.time * 8)}${this.interaction.focus?.id}` : ALARMS.map((id) => !c.muted.has(id) && blink(id, this.time))}${c.call}`; if (face !== this.drawn) { this.drawn = face; drawPanel(P.screen.ctx, { muted: c.muted, calling: c.calling, call: c.call, aim: this.interaction.focus?.id, time: this.time }); P.screen.tex.needsUpdate = true; }
     if (this.goalLeft > 0 && (this.goalLeft -= dt) <= 0) this.goal.classList.remove('on'); if (this.captionLeft > 0 && (this.captionLeft -= dt) <= 0) this.caption.classList.remove('on');
