@@ -1,6 +1,6 @@
 // Loads the sculpted crew member (public/models/body.bin) as skinned meshes sharing one skeleton.
 import * as THREE from 'three';
-import { BONES, BONE_INDEX } from '../scene/skeleton.js';
+import { BONES, BONE_INDEX, joint } from '../scene/skeleton.js';
 
 export async function loadBodyData(url = 'models/body.bin') {
   const buf = await (await fetch(url)).arrayBuffer(), n = new DataView(buf).getUint32(0, true);
@@ -52,6 +52,22 @@ const SKIN_GLSL = /* glsl */ `
     return smoothstep(0.0, 0.35, sqrt(b) - sqrt(a)); }
   float gNail, gPlates, gBlood;
 `;
+/** Woven or knitted cloth: thread relief that fades with distance, uneven dye, fuzz lit from the side. */
+function clothShader(s, kind) {
+  s.fragmentShader = s.fragmentShader.replace('void main() {', SKIN_GLSL.split('float gNail')[0] + `
+  float weave(vec2 p) { ${{ twill: 'float d = p.x + p.y * 0.8; return (0.5 + 0.5 * sin(d * 5236.0)) * (0.75 + 0.25 * sin(p.y * 9000.0));', knit: 'vec2 q = p * vec2(780.0, 620.0); float v = abs(fract(q.x) - 0.5); return 0.5 + 0.5 * cos(6.2832 * (q.y + v * 0.9)) * smoothstep(0.5, 0.36, v);' }[kind]} }
+  void main() {`)
+    .replace('#include <roughnessmap_fragment>', `{ float n = sNoise(vRest * 26.0) * 0.6 + sNoise(vRest * 190.0) * 0.4; diffuseColor.rgb *= 0.90 + 0.20 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.10 * n); }
+  #include <roughnessmap_fragment>`)
+    .replace('#include <lights_physical_fragment>', `{
+    vec3 rx = dFdx(vRest), ry = dFdy(vRest), a = abs(cross(rx, ry)); vec2 q = a.x > a.y && a.x > a.z ? vRest.zy : a.y > a.z ? vRest.xz : vRest.xy;
+    float fade = 1.0 - smoothstep(0.00028, 0.0009, length(fwidth(vRest))), h = weave(q) * 0.00011 * fade; diffuseColor.rgb *= 1.0 - 0.22 * fade * (1.0 - weave(q));
+    vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition), r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
+    normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+  }
+  #include <lights_physical_fragment>`);
+}
+const fmt = (p) => `vec3(${p.map((v) => v.toFixed(5)).join(', ')})`, WL = joint('handL'), TR = joint('thumb1R');
 /** Makes a compiled body material into skin. */
 function skinShader(s) {
   const swap = (a, b) => { if (!s.fragmentShader.includes(a)) throw new Error('skin shader: missing ' + a.slice(0, 50)); s.fragmentShader = s.fragmentShader.replace(a, b); };
@@ -68,6 +84,9 @@ function skinShader(s) {
     gBlood = sNoise(vRest * 70.0) * 0.5 + sNoise(vRest * 210.0) * 0.3 + sNoise(vRest * 620.0) * 0.2 - 0.5;
     diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0 + gBlood * 0.16, 1.0 - gBlood * 0.30, 1.0 - gBlood * 0.34), 1.0 - gNail * 0.7);
     diffuseColor.rgb *= mix(vec3(0.86, 0.78, 0.76), vec3(1.0), gPlates);
+    { float s = dot(vRest - ${fmt(WL)}, vec3(0.70711, 0.70711, 0.0)); // a paler band where the watch used to be, left wrist only
+      float band = smoothstep(0.022, 0.026, s) * (1.0 - smoothstep(0.046, 0.050, s)) * step(vRest.x, 0.0); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.07, 1.15, 1.19), band);
+      vec3 q = vRest - ${fmt(TR)}; float scar = (1.0 - smoothstep(0.0005, 0.0011, abs(q.y + q.x * 0.6 - 0.003 + 0.0006 * sin(q.z * 900.0)))) * (1.0 - smoothstep(0.007, 0.009, length(q.xz))) * step(0.0, vRest.x); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.47, 0.42), scar * 0.7); } // an old scar on the right thumb
     float mole = smoothstep(0.80, 0.86, sNoise(vRest * 330.0 + 9.0)) * smoothstep(0.55, 0.7, sNoise(vRest * 45.0 + 3.0));
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.78, 0.66, 0.58), mole * 0.6 * (1.0 - gNail));
   }
@@ -103,6 +122,7 @@ export function tinted(material) {
       .replace('vLocalP = transformed;', 'vLocalP = aRest;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint; varying vec3 vRest;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 4.0 * vTint.rgb * vTint.rgb;');
     if (material.userData.kind === 'skin') skinShader(s);
+    if (['twill', 'knit'].includes(material.userData.kind)) clothShader(s, material.userData.kind);
     if (material.userData.kind === 'metalMask') s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n#ifdef EXTERIOR\nuniform float uSuitFill;\n#endif')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef EXTERIOR\ntotalEmissiveRadiance += diffuseColor.rgb * uSuitFill;\n#endif').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nfloat gRub = 1.0 - smoothstep(0.1, 0.3, abs(vTint.a - 0.5)); metalnessFactor = smoothstep(0.78, 0.95, vTint.a); roughnessFactor = mix(mix(roughnessFactor, 0.44, gRub), 0.32, metalnessFactor);'); // 0.5 marks rubber, 1 bare metal
   };

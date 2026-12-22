@@ -46,7 +46,7 @@ export function solveArm(side, s, w, pole, stretch = 1) {
 
 export function createBodyMaterials(patch) {
   const std = (o, opt) => tinted(patch(new THREE.MeshPhysicalMaterial(o), { probes: true, smudge: 0, ...opt }));
-  const cloth = (color, sheen) => std({ color, roughness: 0.88, sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color(sheen) }, { detailStrength: 0.2 });
+  const cloth = (color, sheen, kind) => { const m = patch(new THREE.MeshPhysicalMaterial({ color, roughness: 0.88, sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color(sheen) }), { probes: true, smudge: 0, detailStrength: 0 }); m.userData.kind = kind; return tinted(m); };
   // ior 1.4 gives the 2.8% white reflection measured for skin
   const skin = std({ color: 0xc09c88, roughness: 0.5, ior: 1.4, sheen: 0.12, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.5, 0.4, 0.35) }, { detailStrength: 0.0 }); skin.userData.kind = 'skin';
   // the head only casts a shadow: the camera sits inside it
@@ -59,7 +59,7 @@ export function createBodyMaterials(patch) {
     const p = (o, opt) => { const m = patch(new THREE.MeshPhysicalMaterial(o), { probes: true, exterior, smudge: 0.2, detailStrength: 0.03, ...opt }); return exterior ? filled(m) : m; };
     return { metal: p({ color: 0xb4b7ba, roughness: 0.4, metalness: exterior ? 0.45 : 0.9 }) /* outside there is mostly black to reflect */, dark: p({ color: 0x1b1c1f, roughness: 0.48 }), red: p({ color: 0x9c1b14, roughness: 0.42 }), printed: (map) => p({ map, roughness: 0.55 }), screen: (map) => p({ color: 0x050505, roughness: 0.12, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: exterior ? 14 : 1.6 }) };
   };
-  return { suit: suitIn, gloves: suitIn, helmet: head, suitOut, unitIn: unit(false), unitOut: unit(true), skin, shirt: cloth(0x47566d, 0x4c5a6c), trousers: cloth(0x776d58, 0x6a6457), socks: cloth(0x9a9b9c, 0x777777), head };
+  return { suit: suitIn, gloves: suitIn, helmet: head, suitOut, unitIn: unit(false), unitOut: unit(true), skin, shirt: cloth(0x3c4a62, 0x4c5a6c, 'knit'), trousers: cloth(0x7d7462, 0x6a6457, 'twill'), socks: cloth(0x9a9b9c, 0x777777, 'knit'), head };
 }
 
 const hex = (h) => packColour(...new THREE.Color(h).toArray()), LIMB = { suit: hex(0xc9c9c4), shirt: hex(0x47566d), skin: hex(0xc09c88), trousers: hex(0x776d58), socks: hex(0x9a9b9c) };
@@ -106,6 +106,7 @@ export class Body {
     this.root.visible = this.suit || (!this.player.eva && !this.outside); // no bare skin in space
     if (this.suit) for (const n of ['suit', 'gloves']) if (this.fig.meshes[n]) this.fig.meshes[n].material = this.player.eva ? this.materials.suitOut : this.materials.suit;
     if (this.suit) this.unit?.outside(!!this.player.eva);
+    if (this.suit && dt > 0) { this.worn = (this.worn ?? 0) + dt / 60; this.unit?.set({ oxygen: 1 - this.worn / 420, power: 1 - this.worn / 450, minutes: Math.max(0, 390 - this.worn) }); } // supplies for about seven hours
     if (!this.root.visible || dt <= 0) return;
     this.time += dt;
     this.#torso(dt);

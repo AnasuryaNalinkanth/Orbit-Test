@@ -22,9 +22,11 @@ function split({ pos, tri }) {
  * mesh: { pos: [[x,y,z]], tri }   settle(p): puts a point back on the smooth surface   normal(p): its outward normal
  * grow(p): { all, along, axis }   extra fabric in every direction, and extra along an axis (0.1 = 10%)
  * pin(p): 1 where the cloth is sewn or bonded down   lo(p), hi(p): how far it may sink or lift, in metres
+ * seed(p): -1..1, where the first big folds start; without it they start from noise
+ * broad: smoothing passes while the first folds form; more gives wider, softer folds
  * bend: 0..1 stiffness against folding   steps: passes for each level   levels: how many times the mesh is refined
  */
-export function drape(mesh, { settle, normal, grow, pin, lo, hi, bend = 0.25, steps = [160, 120], levels = 1, rand, push = 0 }) {
+export function drape(mesh, { settle, normal, grow, pin, lo, hi, bend = 0.25, steps = [160, 120], levels = 1, rand, push = 0, broad = 0, seed = null }) {
   let { pos: base, tri } = mesh, off = null;
   for (let level = 0; level <= levels; level++) {
     if (level > 0) {
@@ -35,7 +37,7 @@ export function drape(mesh, { settle, normal, grow, pin, lo, hi, bend = 0.25, st
     const n = base.length, { E, B } = edges(tri, n), X = new Float64Array(n * 3), N = new Float64Array(n * 3), free = new Float64Array(n), LO = new Float64Array(n), HI = new Float64Array(n), G = [];
     for (let i = 0; i < n; i++) {
       const p = base[i], q = normal(p); free[i] = 1 - pin(p); LO[i] = lo(p) * free[i]; HI[i] = hi(p) * free[i]; G.push(grow(p));
-      for (let k = 0; k < 3; k++) { N[i * 3 + k] = q[k]; X[i * 3 + k] = p[k] + (off ? off[i][k] : q[k] * (rand() - 0.35) * 0.5 * HI[i]); }
+      for (let k = 0; k < 3; k++) { N[i * 3 + k] = q[k]; X[i * 3 + k] = p[k] + (off ? off[i][k] : q[k] * (seed ? 0.45 + 0.5 * seed(p) + 0.1 * rand() : (rand() - 0.35) * 0.5) * HI[i]); }
     }
     const make = (P, flat) => { // constraints in shuffled order, so no direction is favoured
       const m = P.length / 2, order = Uint32Array.from({ length: m }, (_, i) => i); for (let i = m - 1; i > 0; i--) { const j = (rand() * (i + 1)) | 0, t = order[i]; order[i] = order[j]; order[j] = t; }
@@ -57,6 +59,10 @@ export function drape(mesh, { settle, normal, grow, pin, lo, hi, bend = 0.25, st
     };
     for (let s = 0; s < steps[level]; s++) {
       relax(S, 0.8); relax(F, bend); if (s % 3 === 0) relax(F, bend);
+      if (level === 0 && broad && s % 8 === 0 && s < steps[0] * 0.6) for (let r = 0; r < broad; r++) { // iron out folds too narrow for the cloth's thickness
+        const D = new Float64Array(n * 3), c = new Uint16Array(n); for (let i = 0; i < E.length; i += 2) { const a = E[i], b = E[i + 1]; c[a]++; c[b]++; for (let k = 0; k < 3; k++) { D[a * 3 + k] += X[b * 3 + k] - base[b][k]; D[b * 3 + k] += X[a * 3 + k] - base[a][k]; } }
+        for (let i = 0; i < n; i++) if (free[i] > 0) for (let k = 0; k < 3; k++) { const j = i * 3 + k, o = X[j] - base[i][k]; X[j] = base[i][k] + (o + D[j] / (c[i] || 1)) / 2 * 1.03; }
+      }
       for (let i = 0; i < n; i++) { // the leash
         const j = i * 3, b = base[i]; if (free[i] === 0) { for (let k = 0; k < 3; k++) X[j + k] = b[k]; continue; }
         let x = X[j] - b[0], y = X[j + 1] - b[1], z = X[j + 2] - b[2]; const d = x * N[j] + y * N[j + 1] + z * N[j + 2] + push * HI[i], e = d < -LO[i] ? -LO[i] : d > HI[i] ? HI[i] : d;

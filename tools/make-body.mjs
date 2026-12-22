@@ -66,6 +66,7 @@ function handSdf(x, y, z, detail = true) {
     let q = 1e9;
     for (let i = 0; i < 3; i++) q = smin(q, cone(x, y, z, s.pts[i], s.pts[i + 1], s.r[i], s.r[i + 1]), 0.0025);
 
+    { const p = s.pts[0], a = (x - p[0]) * s.d[0] + (y - p[1]) * s.d[1] + (z - p[2]) * s.d[2], L = HAND[f].len, up = (x - p[0]) * s.up[0] + (y - p[1]) * s.up[1] + (z - p[2]) * s.up[2]; q -= 0.00038 * (gauss(a - L[0], 0.0065) + 0.8 * gauss(a - L[0] - L[1], 0.005)) - 0.0005 * (gauss(a - L[0] * 0.55, 0.010) + 0.6 * gauss(a - L[0] - L[1] * 0.5, 0.006)) - 0.0010 * step(0, -0.004, up) * (gauss(a - L[0] * 0.55, 0.009) + gauss(a - L[0] - L[1] * 0.5, 0.006) + gauss(a - L[0] - L[1] - L[2] * 0.5, 0.006)); } // knuckles wide, bones between them slim, soft pads underneath
     best = min(best, smin(palm, q, f === 'thumb' ? 0.018 : 0.0095));
   }
   d = min(d, best);
@@ -78,11 +79,11 @@ function relief(x, y, z) {
   const back = step(-0.004, 0.006, y), palmSide = 1 - back;
   for (const f of ['index', 'middle', 'ring', 'pinky']) { // tendons fan out over the back of the hand
     const [t, d] = seg(x, 0, z, [WRISTS[f][0] * 0.5, 0, 0.0], [HAND[f].base[0], 0, HAND[f].base[2]]);
-    h += 0.0008 * gauss(d, 0.0026) * back * sin(Math.PI * clamp(t * 0.9 + 0.08));
+    h += 0.0012 * gauss(d, 0.0024) * back * sin(Math.PI * clamp(t * 0.9 + 0.08));
   }
   if (z > -0.085) { // veins: thin wandering ridges
     const v = N(x * 48 + 1.1 * N(x * 24, 2, z * 18), 3.1, z * 11), ridge = gauss(v, 0.07) * step(0.002, 0.012, y) * step(0.1, 0.45, N(x * 24, 8.2, z * 16) + 0.45);
-    h += 0.00038 * ridge; tint(0.88, 0.95, 1.0, ridge * 0.45);
+    h += 0.00065 * ridge; tint(0.88, 0.95, 1.0, ridge * 0.45);
   }
   let nail = 0;
   for (const f of FINGERS) {
@@ -94,7 +95,7 @@ function relief(x, y, z) {
       if (i > 0) { // skin folds at the two finger joints
         const top = step(-0.001, 0.005, u), wr = gauss(a, 0.0055) * near;
         h -= wr * top * 0.00022 * (0.5 + 0.5 * sin(a * 2300 + 2.5 * N(w * 200, a * 160, i * 7 + x * 40))); tint(0.98, 0.84, 0.82, wr * top * 0.45);
-        const crease = (gauss(a, 0.0009) + 0.7 * gauss(a - 0.0032, 0.0008)) * (1 - top) * near; h -= crease * 0.00045; tint(0.78, 0.64, 0.62, crease * 0.5);
+        const crease = (gauss(a, 0.0009) + 0.7 * gauss(a - 0.0032, 0.0008)) * (1 - top) * near; h -= crease * 0.0003; tint(0.78, 0.64, 0.62, crease * 0.5);
       } else if (f !== 'thumb') { const k = gauss(a, 0.009) * step(0.0, 0.006, u) * near; tint(1.0, 0.86, 0.84, k * 0.5); h -= k * 0.00014 * (0.5 + 0.5 * sin(a * 1900 + 3 * N(w * 160, a * 90, 3))); const cr = gauss(a - 0.021, 0.001) * step(0.001, 0.004, -u) * near; h -= cr * 0.0005; tint(0.78, 0.64, 0.62, cr * 0.5); }
       if (i === 2) {
         const L = HAND[f].len[2], r = s.r[2], fw = r * 0.80, along = (a - L * 0.34) / (L * 0.66), lat = w / fw;
@@ -113,7 +114,7 @@ function relief(x, y, z) {
     const inX = step(-0.034, -0.026, x) * (1 - step(0.034, 0.042, x));
     for (const [l, m] of [[l1, step(-0.022, -0.012, x)], [l2, 1 - step(0.018, 0.03, x)], [l3, 1]]) { const g = gauss(l, 0.0011) * inX * m * palmSide; h -= g * 0.0006; tint(0.8, 0.67, 0.65, g * 0.45); }
   }
-  for (const k of [0.004, 0.009]) { const g = gauss(z - k - 6 * x * x, 0.0009) * palmSide; h -= g * 0.0007; tint(0.8, 0.68, 0.66, g * 0.5); } // wrist creases
+  for (const k of [0.004, 0.009]) { const g = gauss(z - k - 6 * x * x, 0.0009) * palmSide; h -= g * 0.0003; tint(0.8, 0.68, 0.66, g * 0.5); } // wrist creases
   tint(1.10, 0.98, 0.96, palmSide * (1 - step(-0.01, 0.05, z)) * 0.8); // the palm is paler
   const m = 1 + 0.055 * N(x * 90, y * 90, z * 90) + 0.05 * N(x * 26, y * 26, z * 26 + 7); tint(m, m * (1 + 0.03 * N(x * 40, 9, z * 40)), m, 1);
   h += 0.00012 * N(x * 420, y * 420, z * 420);
@@ -126,7 +127,19 @@ const along = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 const sleeveEnd = along(sh, el, 0.66);
 const torsoA = curve([[-0.95, 0.202], [-0.86, 0.196], [-0.78, 0.172], [-0.68, 0.150], [-0.48, 0.170], [-0.36, 0.166], [-0.27, 0.10], [-0.22, 0.062]]);
 const torsoB = curve([[-0.95, 0.142], [-0.86, 0.137], [-0.78, 0.122], [-0.68, 0.108], [-0.48, 0.126], [-0.36, 0.112], [-0.27, 0.078], [-0.22, 0.060]]);
+// a fold is a soft ridge with a tighter valley beside it; a, b, c stretch the pattern so folds run across the slack
+const ridges = (p, a, b, c) => { const w = 0.5 * N(p[0] * 5, p[1] * 5, p[2] * 5 + 9), v = N(p[0] * a + w, p[1] * b + 2 * w, p[2] * c + w); return clamp(1 - 4.2 * abs(v), -1, 1); };
+const slack = (p, f) => clamp(1 + 1.7 * N(p[0] * f + 3, p[1] * f * 0.8, p[2] * f), 0.15, 2.2); // loose here, tight there
 const folds = (x, y, z, amp) => amp * (N(x * 7, y * 13, z * 7) + 0.55 * N(x * 15 + 5, y * 27, z * 15) + 0.25 * N(x * 44, y * 52, z * 44));
+/** The collar is thin, so it is its own part on a finer grid: a standing band and a leaf folded over it. */
+function collarSdf(X, y, z) {
+  const x = abs(X), ry = hypot(x, (z - 0.092) * 0.95), front = max(0, 0.034 - z), gap = 0.007 + 0.42 * front, wave = 0.0012 * N(X * 30, y * 20, z * 30);
+  const stand = max(abs(ry - 0.0615) - 0.0016, y + 0.186, -0.236 - y, z < 0.07 ? 0.004 - x : -1);
+  const leaf = max(abs(ry - 0.0665 - wave - 0.50 * max(0, -0.190 - y)) - 0.0017, y + 0.186 - 0.004 * cos(z * 20), -0.240 - 0.020 * step(0.03, -0.02, z) - y, z < 0.07 ? gap - x : -1);
+  return smin(smin(stand, leaf, 0.002), max(abs(ry - 0.064) - 0.0045, abs(y + 0.1865) - 0.0016, z < 0.07 ? gap - x : -1), 0.003);
+}
+function collarCol(X, y, z) { const k = 1 + 0.05 * N(X * 30, y * 30, z * 30), x = abs(X), e = -0.240 - 0.020 * step(0.03, -0.02, z) - y; return [k, k, k].map((v) => v * (1 - 0.3 * gauss(e + 0.0055, 0.0008))); }
+const shoulderSeam = (x, y, z) => ((x - sh[0]) - (y - sh[1])) * Math.SQRT1_2 - 0.012; // distance from the armhole, along the arm
 function shirtSdf(X, y, z) {
   const x = abs(X);
   const a = torsoA(y), b = torsoB(y), cz = 0.108 - 0.012 * step(-0.6, -0.3, y);
@@ -137,25 +150,29 @@ function shirtSdf(X, y, z) {
   const cut = ((x - sleeveEnd[0]) - (y - sleeveEnd[1])) * Math.SQRT1_2; // flat end of the sleeve
   let sl = max(r - mix(0.062, 0.070, t) - 0.002 * step(0.86, 0.9, t), cut);
   d = smin(d, sl, 0.035);
-  d -= folds(X, y, z, 0.0042) + 0.004 * sin(y * 58 + 5 * N(X * 6, y * 4, z * 6) + 12 * x) * gauss(y + 0.72, 0.11) + 0.003 * sin((x + y) * 95 + 4 * N(X * 9, y * 9, z * 9)) * gauss(hypot(x - 0.16, y + 0.34), 0.07);
+  if (x > 0.15) d -= 0.0012 * step(0.15, 0.165, x) * gauss(shoulderSeam(x, y, z), 0.0035); // the armhole seam stands up slightly
   // openings: sleeve, neck and hem are hollow
   d = max(d, -max(cone(x, y, z, along(sh, el, 0.48), along(sh, el, 0.8), 0.055, 0.062), -cut - 0.045));
   d = max(d, -(hypot(x, (z - 0.092) * 0.95) - 0.060 - max(0, y + 0.235) * 0.3));
   d = max(d, -max((hypot(x / (a - 0.008), (z - cz) / (b - 0.008)) - 1) * b, y + 0.865));
-  // collar: a turned-down band with a gap in front, then the button strip
-  const ry = hypot(x, (z - 0.092) * 0.95), front = max(0, 0.034 - z), gap = 0.010 + 0.38 * front;
-  const stand = abs(ry - 0.064 - 0.55 * max(0, -0.193 - y)) - 0.0036, col = max(stand, y + 0.190 - 0.006 * cos(z * 20), -0.243 - 0.018 * step(0.03, -0.02, z) - y, z < 0.07 ? gap - x : -1);
-  d = min(d, col);
+  // the button strip
   const placket = max(abs(X) - 0.0145, y + 0.235, -0.385 - y, z - 0.09); if (placket < 0.004) d -= 0.0026 * (1 - step(-0.002, 0.001, placket));
   for (const by of [-0.268, -0.312, -0.356]) if (z < 0.05) d -= 0.0026 * (1 - step(0.0048, 0.0066, hypot(X, y - by)));
   return d;
 }
+/** Sewn or stiff places: inside faces, collar, button strip, hems. */
+function shirtPin([X, y, z]) {
+  const x = abs(X), [t, r] = seg(x, y, z, sh, sleeveEnd), a = torsoA(y), b = torsoB(y), cz = 0.108 - 0.012 * step(-0.6, -0.3, y);
+  const inSleeve = x > 0.19 && t > 0.35 && r < mix(0.062, 0.070, t) - 0.004, inBody = x < 0.17 && y < -0.86 && hypot(x / a, (z - cz) / b) < 0.975;
+  return max(inSleeve || inBody ? 1 : 0, step(-0.262, -0.250, y) * (hypot(x, z - 0.092) < 0.09 ? 1 : 0), abs(X) < 0.017 && y > -0.39 && z < 0.06 ? 1 : 0, x > 0.19 && r < 0.09 ? 0.8 * step(0.86, 0.94, t) : 0, 0.7 * step(-0.885, -0.90, y), 0.6 * gauss(shoulderSeam(x, y, z), 0.005) * (x > 0.15 && y > -0.5 ? 1 : 0));
+}
 function shirtCol(X, y, z) {
   const x = abs(X), k = 1 + 0.05 * N(X * 30, y * 30, z * 30), c = [k, k, k];
   if (z < 0.05) for (const by of [-0.268, -0.312, -0.356]) if (hypot(X, y - by) < 0.0056) return [3.6, 3.5, 3.3];
-  const [t] = seg(x, y, z, sh, sleeveEnd);
-  if (t > 0.88 && t < 0.905) return c.map((v) => v * 0.6); // hem stitching
+  const [t, rs] = seg(x, y, z, sh, sleeveEnd);
+  if (x > 0.19 && rs < 0.09 && t > 0.88 && t < 0.905) return c.map((v) => v * 0.6); // hem stitching
   if (y < -0.888 && y > -0.892) return c.map((v) => v * 0.6);
+  const s = shoulderSeam(x, y, z); if (x > 0.15 && y > -0.5 && abs(abs(s) - 0.006) < 0.0011) return c.map((v) => v * 0.72);
   return c;
 }
 const hip = J('thighR'), knee = J('shinR'), ank = J('footR');
@@ -165,19 +182,25 @@ function trouserSdf(X, y, z) {
   let leg = hypot(x - lx, (z - lz) * 0.96) - legR(y); leg = max(leg, -1.662 - y, y + 0.86);
   let p = (hypot(x / 0.158, (z - 0.105) / 0.112) - 1) * 0.112 * 0.92; p = smax(p, -0.955 - y, 0.05); p = max(p, y + 0.80);
   let d = smin(leg, p, 0.035);
-  const kneeFold = 0.0055 * sin(y * 150 + 4 * N(X * 9, y * 6, z * 9)) * gauss(y + 1.285, 0.055) * step(0.05, 0.14, z), crotch = 0.005 * sin((x * 0.8 + y) * 90 + 3 * N(X * 8, y * 8, z * 8)) * gauss(hypot(x, y + 0.93), 0.09), hem = 0.005 * sin(y * 120 + 5 * N(X * 8, y * 3, z * 8)) * gauss(y + 1.6, 0.05);
-  d -= folds(X, y, z, 0.0046) + kneeFold + crotch + hem;
+  d -= 0.0010 * gauss(z - lz, 0.004) * (x > lx ? 1 : 0); // side seam
   d = smin(d, rbox(x, y, z, [lx + legR(-1.1) - 0.004, -1.105, 0.10], [0.016, 0.082, 0.062], 0.008), 0.004); // cargo pocket and flap
   d = smin(d, rbox(x, y, z, [lx + legR(-1.1) - 0.0005, -1.045, 0.10], [0.016, 0.024, 0.065], 0.006), 0.002);
-  for (const vy of [-1.0, -1.17]) if (z < 0.08) d -= 0.0022 * (1 - step(-0.001, 0.0015, max(abs(y - vy) - 0.013, abs(x - lx) - 0.042))); // velcro strips across the thighs
   d = max(d, -max(hypot(x - lx, z - lz) - 0.052, y + 1.61));
   if (y > -0.845) d -= 0.0022; // belt
   return d;
 }
+const legX = (y) => (y > -1.285 ? mix(knee[0], hip[0], step(-1.285, -0.86, y)) : mix(ank[0], knee[0], step(-1.69, -1.285, y)));
+function trouserPin([X, y, z]) {
+  const x = abs(X), lx = legX(y), pocket = x > lx + legR(-1.1) - 0.010 && y > -1.192 && y < -1.018 && abs(z - 0.10) < 0.068;
+  return max(y > -0.85 ? 1 : 0, y < -1.605 && hypot(x - lx, z - 0.112) < 0.0535 ? 1 : 0, 0.75 * step(-1.648, -1.655, y), pocket ? 0.75 : 0, 0.5 * gauss(z - 0.1, 0.005) * (x > lx + 0.03 ? 1 : 0), z < 0.08 && min(abs(y + 1.0), abs(y + 1.17)) < 0.015 && abs(x - lx) < 0.044 ? 0.8 : 0);
+}
+/** Velcro strips sewn across the thighs: thin, crisp pieces on their own fine grid. */
+const strip = (x, y, vy) => { const a = max(abs(x - legX(y)) - 0.036, 0), b = max(abs(y - vy) - 0.0085, 0); return hypot(a, b) - 0.005; };
+const stripSdf = (vy) => (X, y, z) => { const x = abs(X), e = strip(x, y, vy); return smax(abs(trouserSdf(X, y, z) - 0.0012) - 0.0015 - 0.0002 * N(X * 700, y * 700, z * 700), max(e, z - 0.08), 0.0012); };
+const stripCol = (vy) => (X, y, z) => { const e = strip(abs(X), y, vy), fuzz = 1 + 0.12 * N(X * 500, y * 500, z * 500), st = gauss(e + 0.0026, 0.0005) * step(0.35, 0.6, 0.5 + 0.5 * sin((abs(X) + y) * 2100)); return [1.18, 1.18, 1.16].map((v) => v * fuzz * (1 - 0.45 * st)); };
 function trouserCol(X, y, z) {
   const x = abs(X), k = 1 + 0.06 * N(X * 26, y * 26, z * 26), lx = y > -1.285 ? mix(knee[0], hip[0], step(-1.285, -0.86, y)) : 0.1;
   if (y > -0.845) return [0.35, 0.33, 0.32];
-  if (z < 0.08) for (const vy of [-1.0, -1.17]) if (max(abs(y - vy) - 0.0135, abs(x - lx) - 0.0425) < 0) return [1.75, 1.8, 1.9];
   const s = max(gauss(y + 1.647, 0.0012), x > lx + 0.05 && y > -1.2 && y < -1.01 ? gauss(abs(z - 0.10) - 0.056, 0.0012) : 0);
   return [k, k, k].map((v) => v * (1 - 0.4 * s));
 }
@@ -190,7 +213,7 @@ function footSdf(X, y, z) {
   d = smin(d, egg(x, y, z, [0.099, -1.752, -0.078], [0.022, 0.0215, 0.026]), 0.014);
   d = smax(d, -1.772 - y, 0.01);
   d = max(d, y + 1.52);
-  return d - 0.0012 * sin(X * 700) * step(-1.68, -1.62, y) - folds(X, y, z, 0.0016) - 0.002 * sin(y * 190 + z * 90) * gauss(hypot(y + 1.70, z - 0.075), 0.03);
+  return d - 0.0010 * abs(sin(Math.atan2(z - 0.112, x - 0.1) * 22)) * step(-1.68, -1.60, y);
 }
 const footCol = (X, y, z) => { const k = 1 + 0.06 * N(X * 60, y * 60, z * 60), toe = z < -0.062 || (z > 0.142 && y < -1.71) ? 0.6 : 1; return [k * toe, k * toe, k * toe]; };
 const HEAD_DROP = 0.045; // eyes sit this far below the model origin
@@ -298,9 +321,15 @@ if (want('skin')) {
     toModel: (p, dir) => (dir ? [0, 1, 2].map((i) => HAND_REST.x[i] * p[0] + HAND_REST.y[i] * p[1] + HAND_REST.z[i] * p[2]) : handToModel(p, W0)),
   });
 }
-if (want('shirt')) part('shirt', [range(-0.385, 0.385, 0.0052), range(-0.94, -0.17, 0.0052), range(-0.045, 0.255, 0.0052)], shirtSdf, shirtCol, (n) => /^(pelvis|spine|chest|clav|upper)/.test(n));
-if (want('trousers')) part('trousers', [range(-0.235, 0.235, 0.0056), range(-1.69, -0.78, 0.0056), range(-0.03, 0.235, 0.0056)], trouserSdf, trouserCol, (n) => /^(pelvis|thigh|shin)/.test(n));
-if (want('socks')) part('socks', [range(-0.17, 0.17, 0.004), range(-1.79, -1.50, 0.004), range(-0.12, 0.19, 0.004)], footSdf, footCol, (n) => /^(shin|foot|toe)/.test(n));
+if (want('shirt')) part('shirt', [range(-0.385, 0.385, 0.0052), range(-0.94, -0.17, 0.0052), range(-0.045, 0.255, 0.0052)], shirtSdf, shirtCol, (n) => /^(pelvis|spine|chest|clav|upper)/.test(n), { cloth: {
+  pin: shirtPin, lo: () => 0.0015, hi: (p) => 0.0115 - 0.005 * gauss(p[1] + 0.34, 0.09), bend: 0.85, broad: 6, steps: [200, 50], levels: 1, seed: (p) => (abs(p[0]) > 0.2 ? ridges([p[0] + p[1], p[0] - p[1], p[2]], 6, 13, 7) : ridges(p, 7, 17, 7)),
+  grow: (p) => { const m = slack(p, 6); return { all: 0.022 * m, along: (abs(p[0]) > 0.2 ? 0.05 : 0.02 + 0.07 * gauss(p[1] + 0.74, 0.10)) * m, axis: abs(p[0]) > 0.2 ? [Math.sign(p[0]) * Math.SQRT1_2, -Math.SQRT1_2, 0] : norm3([0.5 * Math.sign(p[0]), 1, 0]) }; } } });
+if (want('shirt')) part('shirt', [range(-0.108, 0.108, 0.0021), range(-0.266, -0.178, 0.0021), range(-0.012, 0.178, 0.0021)], collarSdf, collarCol, (n) => /^(chest|neck|clav)/.test(n), { eps: 0.0008 });
+if (want('trousers')) part('trousers', [range(-0.235, 0.235, 0.0056), range(-1.69, -0.78, 0.0056), range(-0.03, 0.235, 0.0056)], trouserSdf, trouserCol, (n) => /^(pelvis|thigh|shin)/.test(n), { cloth: {
+  pin: trouserPin, lo: () => 0.002, hi: (p) => mix(0.013 + 0.004 * gauss(p[1] + 1.29, 0.1), 0.002, step(-0.99, -0.93, p[1])), bend: 0.85, broad: 6, steps: [200, 50], levels: 1, seed: (p) => ridges(p, 8, 16, 8),
+  grow: (p) => { const m = slack(p, 5); return { all: 0.024 * m, along: (0.030 + 0.10 * gauss(p[1] + 1.285, 0.07) * (p[2] > 0.09 ? 1.3 : 0.5) + 0.035 * gauss(p[1] + 0.95, 0.05) + 0.06 * gauss(p[1] + 1.62, 0.045)) * m, axis: norm3([0.35 * sin(p[1] * 9), 1, 0.35 * cos(p[1] * 7)]) }; } } });
+if (want('trousers')) for (const vy of [-1.0, -1.17]) part('trousers', [range(0.04, 0.156, 0.0012), range(vy - 0.018, vy + 0.018, 0.0012), range(-0.012, 0.085, 0.0012)], stripSdf(vy), stripCol(vy), (n) => /^(pelvis|thigh|shin)/.test(n), { eps: 0.0006, mirror: true });
+if (want('socks')) part('socks', [range(-0.17, 0.17, 0.004), range(-1.79, -1.50, 0.004), range(-0.12, 0.19, 0.004)], footSdf, footCol, (n) => /^(shin|foot|toe)/.test(n), { cloth: { pin: (p) => (p[1] > -1.53 ? 1 : 0), lo: () => 0.0008, hi: () => 0.0042, bend: 0.6, broad: 1, steps: [180, 40], levels: 1, grow: (p) => ({ all: 0.006, along: 0.015 + 0.09 * gauss(hypot(p[1] + 1.70, p[2] - 0.075), 0.035) + 0.05 * step(-1.68, -1.6, p[1]), axis: [0, 1, 0] }) } });
 if (want('head')) part('head', [range(-0.105, 0.105, 0.0026), range(-0.285, 0.11, 0.0026), range(-0.045, 0.21, 0.0026)], (x, y, z) => max(headSdf(x, y + HEAD_DROP, z), -0.27 - y), (x, y, z) => headCol(x, y + HEAD_DROP, z), (n) => /^(neck|head|chest)$/.test(n), { eps: 0.0012, extra: (x, y, z) => hairMask(x, y + HEAD_DROP, z) });
 
 // ---------------------------------------------------------------- the spacesuit (its own file, same skeleton)
