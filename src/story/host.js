@@ -7,6 +7,7 @@ import { handFrame } from '../game/body.js';
 import { ALARMS, Chapter1 } from './chapter1.js';
 import { DOOR_BOX, PLACE } from './harmonyProps.js';
 import { blink, drawPanel, RATE } from './panel.js';
+import { LabHost, START as LAB_START } from './labHost.js';
 
 const V = (...a) => new THREE.Vector3(...a), X = V(1, 0, 0), UP = V(0, 1, 0), clamp = THREE.MathUtils.clamp, damp = (k, dt) => 1 - Math.exp(-k * dt), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const el = (cls, parent) => { const d = document.createElement('div'); d.className = cls; parent.append(d); return d; };
@@ -33,6 +34,7 @@ export class StoryHost {
       item({ id: 'hatch', v: V(4.5, 0, -0.42), label: 'Hatch to the Lab', verb: 'pull', act: act('hatch'), on: () => !this.ch.freed && this.ch.mission > '1.2' && this.ch.cuts < 3 }),
       item({ id: 'pod', v: V(11.7, 0, 0), label: 'Escape pod', verb: 'look', act: () => this.interaction.show('Escape pod', 'Docked. Hatch closed.', 5000) }),
     ];
+    this.lab = new LabHost(this, this.labProps); this.items.push(...this.lab.items);
     this.hatchItem = this.items.find((i) => i.id === 'hatch');
     addEventListener('keydown', (e) => { if (this.active && e.code === 'Tab') { e.preventDefault(); this.showGoal(); } });
   }
@@ -42,23 +44,29 @@ export class StoryHost {
   stow() { this.kit.forEach((i, k) => { this.floating.items[i].object.visible = false; this.floating.put(i, [k * 2, -60, 0]); }); }
 
   start(at = '1.1') {
-    this.stop(); this.active = true; this.ch = new Chapter1(at, savedCall()); const m = this.ch.mission, pl = this.player, P = this.props; this.time = 0; this.pulse = 0; this.glow = 0; this.swing = this.drawn = this.nudged = this.waited = 0; this.moment = this.cutting = this.lookedAt = this.part = this.tone = null; this.dropped = this.toldAlarms = false; this.angle = this.want = this.ch.freed ? Math.PI / 2 : this.ch.pulled ? AJAR : 0; this.shake = 0; this.sinceCall = 0;
+    this.stop(); this.active = true; const later = at > '2'; this.ch = new Chapter1(later ? 'end' : at, savedCall()); if (later) this.ch.events.length = 0; const m = this.ch.mission, pl = this.player, P = this.props; this.time = 0; this.pulse = 0; this.glow = 0; this.swing = this.drawn = this.nudged = this.waited = 0; this.moment = this.cutting = this.lookedAt = this.part = this.tone = null; this.dropped = this.toldAlarms = false; this.angle = this.want = this.ch.freed ? Math.PI / 2 : this.ch.pulled ? AJAR : 0; this.shake = 0; this.sinceCall = 0;
     P.root.visible = true; lighting.uPowerOn.value = 1; this.floating.dropMat.envMapIntensity = 0.05; this.keep = this.interaction.items; this.interaction.items = this.items; this.interaction.story = true; document.getElementById('help')?.classList.add('off'); this.interaction.useHeld = (o, dir) => this.useHeld(o, dir); this.interaction.hide();
-    this.closed = new StaticWorld([...this.colliders, DOOR_BOX]); this.open = new StaticWorld(this.colliders); this.world = this.ch.freed ? this.open : this.closed; this.floating.setBoxes(this.ch.freed ? this.colliders : [...this.colliders, DOOR_BOX]);
+    this.closed = new StaticWorld([...this.colliders, DOOR_BOX]); this.open = new StaticWorld([...this.colliders, ...this.lab.o.boxes]); this.world = this.ch.freed ? this.open : this.closed; this.floating.setBoxes([...this.colliders, ...this.lab.o.boxes, ...(this.ch.freed ? [] : [DOOR_BOX])]);
     for (const i of this.kit) { const it = this.floating.items[i]; it.object.visible = true; this.floating.put(i, it.p, it.q, [-0.012 + 0.006 * (i % 4), 0.008 - 0.005 * (i % 3), -0.01], [0.3 - 0.1 * (i % 5), 0.25, 0.1 * (i % 3)]); }
     P.turns.forEach((t, i) => { t.visible = i >= this.ch.cuts; }); P.knot.visible = false; WET.value = m > '1.2' ? 1 : 0; P.bead.forEach((b, i) => { if (i >= 12) b.waiting = true; });
-    this.toNight(); const [p, look] = START[m]; pl.spawn(p, look); pl.eyeOffset.set(0, 0, 0); pl.held = m === '1.1'; pl.propellant = 1; this.home = pl.pos.clone(); this.away = m > '1.2';
+    this.toNight(); const [p, look] = later ? LAB_START[at] : START[m]; pl.spawn(p, look); pl.eyeOffset.set(0, 0, 0); pl.held = m === '1.1'; pl.propellant = 1; this.home = pl.pos.clone(); this.away = m > '1.2';
     if (m === '1.1') { pl.eyeOffset.set(0, 0, 0.122); pl.assist = false; pl.quat.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), 0.26)); }
+    this.labProps.root.visible = this.labProps.watch.visible = true; if (later) this.lab.begin(at);
     this.lamps(1e3); this.body?.settle(1); this.resetExposure();
   }
   stop() {
-    if (!this.active) return; this.active = false; this.timers?.forEach(clearTimeout); this.timers = []; this.audio.hush(); this.floating.held = this.kit.includes(this.floating.held) ? -1 : this.floating.held; const pl = this.player, u = this.grade.quad.material.uniforms;
+    if (!this.active) return; this.active = false; this.lab.end(); this.labProps.root.visible = this.labProps.watch.visible = false; this.timers?.forEach(clearTimeout); this.timers = []; this.audio.hush(); this.floating.held = this.kit.includes(this.floating.held) ? -1 : this.floating.held; const pl = this.player, u = this.grade.quad.material.uniforms;
     this.props.root.visible = false; lighting.uPowerOn.value = 0; this.floating.dropMat.envMapIntensity = 2.5; this.interaction.items = this.keep; this.interaction.story = false; this.interaction.useHeld = this.interaction.reachOut = null; this.world = null; this.floating.setBoxes(this.colliders); this.stow();
     pl.held = false; pl.assist = true; pl.eyeOffset.set(0, 0, 0); if (this.body) this.body.act = null; u.uLids.value = 1; u.uSoft.value = 0; this.audio.dull = 0; WET.value = 0; this.lamp.color.set(0xf2f6ff); this.lamp.angle = 0.62; this.lamp.distance = 14; this.lamp.intensity = 0; this.moment = this.cutting = null;
     for (const s of Object.values(this.loops ?? {})) s?.stop(); this.loops = null; for (const e of [this.goal, this.caption, this.ended]) e.classList.remove('on');
   }
   toNight() { const c = this.clock; c.timeScale = 1; const n = c.nextTransition(); if (Number.isFinite(n.seconds)) { if (n.event === 'sunset') this.setTime(c.t + n.seconds + 700); else if (n.seconds < 1500) { c.setTime(c.t + n.seconds + 20); const s = c.nextTransition(); this.setTime(c.t + s.seconds + 700); } } }
 
+  /** A mission starts: its goal is shown and it becomes the checkpoint. over: the name of the chapter that has just ended, if nothing follows it yet. */
+  mission(id, goal, over = null) {
+    this.interaction.toast.classList.remove('on'); this.ch.goalText = goal; this.goal.classList.remove('on'); if (goal) this.showGoal(); if (id && id !== '1.1') save(id);
+    if (over) { this.ended.innerHTML = `<b>End of ${over}</b><span>The next chapter is not built yet. Look around, or press Esc.</span>`; this.ended.classList.add('on'); }
+  }
   use(id) {
     const f = { holding: this.floating.held === this.shears }; if (!this.ch.act(id, f)) return;
     const it = this.items.find((i) => i.id === id); if (!f.holding) this.body?.use(it.v);
@@ -79,10 +87,8 @@ export class StoryHost {
   on(e) {
     const a = this.audio, P = this.props;
     if (e.type === 'mission') {
-      this.interaction.toast.classList.remove('on');
-      this.ch.goalText = e.goal; this.goal.classList.remove('on'); if (e.goal) this.showGoal(); if (e.mission !== '1.1') save(e.mission === 'end' ? '1.1' : e.mission);
+      if (e.mission === 'end') this.lab.begin(); else this.mission(e.mission, e.goal);
       if (e.mission === '1.2') { this.player.held = false; this.home.copy(this.player.pos); }
-      if (e.mission === 'end') { this.ended.innerHTML = '<b>End of chapter 1</b><span>Chapter 2 is not built yet. Look around, or press Esc.</span>'; this.ended.classList.add('on'); }
     }
     if (e.type === 'say') this.later(() => a.speak(e.text), e.after ?? 0);
     if (e.type === 'hint') this.interaction.notify(e.text, 6000);
@@ -108,11 +114,11 @@ export class StoryHost {
     for (const e of c.events.splice(0)) this.on(e);
 
     // eyes and ears waking up; the face comes away from the vent
-    const u = this.grade.quad.material.uniforms, waking = c.mission === '1.1'; u.uLids.value = c.lids; u.uSoft.value = waking ? 0.03 * (1 - ease((c.t - 8.5) / 3.5)) : 0; a.dull = c.dull;
+    const u = this.grade.quad.material.uniforms, waking = c.mission === '1.1'; u.uLids.value = Math.min(c.lids, 1 - this.lab.dark); u.uSoft.value = waking ? 0.03 * (1 - ease((c.t - 8.5) / 3.5)) : 0.02 * (this.lab.hurt ?? 0); a.dull = c.dull;
     if (!waking && pl.eyeOffset.lengthSq() > 1e-7) pl.eyeOffset.multiplyScalar(Math.exp(-dt * (c.mission === '1.2' && !this.away ? 0 : 2.5)));
     this.waking = waking;
 
-    if (this.moment) this.redHand(dt); this.lamps(dt); this.sounds(dt); this.door(dt); this.beads(dt); this.keepShears(dt);
+    if (this.moment) this.redHand(dt); this.lamps(dt); this.sounds(dt); this.door(dt); this.lab.update(dt, c.freed ? 1 : c.pulled ? 0.6 : 0); this.beads(dt); this.keepShears(dt);
     P.fan.rotation.z -= dt * 17; P.keys.forEach((k) => { k.down = Math.max(c.muted.has(k.id) ? 0.35 : 0, k.down - dt * 3); k.group.position.z = 0.0695 - 0.007 * k.down; k.lamp.visible = !c.muted.has(k.id) && (this.time * RATE[k.id]) % 1 < 0.5; });
     const face = `${[...c.muted]}${c.ringing ? `${Math.floor(this.time * 8)}${this.interaction.focus?.id}` : ALARMS.map((id) => !c.muted.has(id) && blink(id, this.time))}${c.call}`; if (face !== this.drawn) { this.drawn = face; drawPanel(P.screen.ctx, { muted: c.muted, calling: c.calling, call: c.call, aim: this.interaction.focus?.id, time: this.time }); P.screen.tex.needsUpdate = true; }
     if (this.goalLeft > 0 && (this.goalLeft -= dt) <= 0) this.goal.classList.remove('on'); if (this.captionLeft > 0 && (this.captionLeft -= dt) <= 0) this.caption.classList.remove('on');
@@ -142,9 +148,9 @@ export class StoryHost {
     // the panel's white work lamp is the only white light in the room
     // (one lamp in the scene plays each of these parts in turn, going dark in between)
     if (c.mission === 'end' && this.lampLent?.()) return;
-    const hand = this.moment?.hand && V(0, 0, -0.095).applyQuaternion(this.moment.turn).add(this.moment.hand), bench = PANEL.clone().add(V(0, 0.186, 0.11)), exit = V(...PLACE.exit), part = c.mission === '1.1' ? 'vent' : hand && this.moment.t > 1 ? 'hand' : c.mission >= '1.4' && this.want < 1 && this.camera.position.x < 5.75 ? 'hatch' : this.want > 1 && this.swing > 0.6 && this.camera.position.x < 5.75 || this.camera.position.x < 4.3 ? 'lab' : 'panel';
+    const hand = this.moment?.hand && V(0, 0, -0.095).applyQuaternion(this.moment.turn).add(this.moment.hand), bench = PANEL.clone().add(V(0, 0.186, 0.11)), exit = V(...PLACE.exit), part = this.lab.on && this.camera.position.x < -1.5 ? 'mei' : c.mission === '1.1' ? 'vent' : hand && this.moment.t > 1 ? 'hand' : c.mission >= '1.4' && this.want < 1 && this.camera.position.x < 5.75 ? 'hatch' : this.want > 1 && this.swing > 0.6 && this.camera.position.x < 5.75 || this.camera.position.x < 4.3 ? 'lab' : 'panel';
     const near = hand && this.camera.position.clone().sub(hand).setLength(0.42).addScaledVector(bench.clone().sub(hand).normalize(), 0.62).add(hand);
-    const [from, aim, power, colour, angle] = { vent: [V(9.5, 0.3, 0.72), VENT, 0.17 * (0.5 + 0.7 * this.pulse), 0xff2a14, 0.62], hand: [near, hand, 0.14 * ease(((this.moment?.t ?? 0) - 2.2) / 1.6), 0xf2f6ff, 0.36], hatch: [V(4.84, 0.4, -0.16), V(4.37, -0.03, -0.49), 0.14, 0xffe2c0, 0.5], lab: [exit, V(2.4, -0.3, 0.3), 1.6, 0xff9a55, 0.75], panel: [bench, V(7.3, 0.1, 0.4), 0.5, 0xf2f6ff, 0.62] }[part];
+    const [from, aim, power, colour, angle] = { vent: [V(9.5, 0.3, 0.72), VENT, 0.17 * (0.5 + 0.7 * this.pulse), 0xff2a14, 0.62], hand: [near, hand, 0.14 * ease(((this.moment?.t ?? 0) - 2.2) / 1.6), 0xf2f6ff, 0.36], hatch: [V(4.84, 0.4, -0.16), V(4.37, -0.03, -0.49), 0.14, 0xffe2c0, 0.5], mei: [V(-2.35, 0.86, 0.35), V(-3.32, -0.02, -0.72), 1.1, 0xffc896, 0.5], lab: [exit, V(2.4, -0.3, 0.3), 1.6, 0xff9a55, 0.75], panel: [bench, V(7.3, 0.1, 0.4), 0.5, 0xf2f6ff, 0.62] }[part];
     const l = this.lamp, k2 = damp(9, Math.min(dt, 1)); this.part ??= part; if (part !== this.part) { this.glow *= 1 - k2; if (this.glow < 0.004) { this.part = part; this.glow = 0; } } else { l.position.copy(from); l.target.position.copy(aim); l.color.set(colour); l.angle = angle; l.distance = part === 'hand' ? 1.2 : 14; this.glow += (power * 0.45 * L - this.glow) * k2; }
     l.intensity = this.glow;
     l.updateMatrixWorld(); l.target.updateMatrixWorld(); this.maxExposure = 7;
@@ -160,7 +166,7 @@ export class StoryHost {
 
   door(dt) {
     const P = this.props, speed = this.want > 1 ? 0.75 : 5; this.angle += (this.want - this.angle) * damp(speed * ease((this.swing = this.want > 1 ? (this.swing ?? 0) + dt : 0) / 1.4 + (this.want > 1 ? 0 : 1)), dt); this.shake = Math.max(0, this.shake - dt * 2.2);
-    P.door.rotation.y = this.angle + 0.006 * this.shake * Math.sin(this.time * 46); if (this.angle > 1.1 && this.world !== this.open) { this.world = this.open; this.floating.setBoxes(this.colliders); }
+    P.door.rotation.y = this.angle + 0.006 * this.shake * Math.sin(this.time * 46); if (this.angle > 1.1 && this.world !== this.open) { this.world = this.open; this.floating.setBoxes([...this.colliders, ...this.lab.o.boxes]); }
     for (const t of P.turns) t.scale.setScalar(1); // taut until cut
     const cut = this.cutting, I = this.interaction;
     if (cut) {

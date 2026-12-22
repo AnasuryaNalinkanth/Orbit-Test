@@ -147,6 +147,28 @@ export function openLine(sr, seconds = 6) {
   const n = Math.floor(sr * seconds), x = Math.floor(sr * 0.5), s = filter(noise(new RNG(83), n + x), sr, 'band', 1500, 0.5), d = make(sr, seconds);
   for (let i = 0; i < n; i++) { const k = Math.min(1, i / x); d[i] = s[i] * Math.sqrt(k) + (i < x ? s[n + i] * Math.sqrt(1 - k) : 0); } return peak(d, 0.6);
 }
+/** Hot metal: a faint, steady sizzle with small spits in it. Loops: its end is folded over its start. */
+export function sizzle(sr, seconds = 5) {
+  const rng = new RNG(91), n = Math.floor(sr * seconds), x = Math.floor(sr * 0.4), hiss = filter(noise(rng, n + x), sr, 'band', 6200, 0.8), s = make(sr, seconds + 0.4), d = make(sr, seconds);
+  for (let i = 0; i < s.length && i < hiss.length; i++) s[i] = hiss[i] * 0.10;
+  for (let t = 0; t < seconds; t += rng.range(0.008, 0.07)) { const i0 = Math.floor(t * sr), g = rng.next() ** 3, f = rng.range(2500, 9000), len = rng.range(0.001, 0.006); for (let i = 0; i < len * 6 * sr && i0 + i < s.length; i++) s[i0 + i] += g * Math.exp(-i / sr / len) * Math.sin(TAU * f * i / sr) * 0.5; }
+  for (let i = 0; i < n; i++) { const k = Math.min(1, i / x); d[i] = s[i] * Math.sqrt(k) + (i < x ? (s[n + i] ?? 0) * Math.sqrt(1 - k) : 0); } return peak(d, 0.7);
+}
+/** Cloth and skin against glowing metal: a sharp hiss that dies away. */
+export function sear(sr) {
+  const d = make(sr, 0.9), a = filter(noise(new RNG(93), d.length), sr, 'band', 4300, 0.7), b = filter(noise(new RNG(94), d.length), sr, 'band', 1300, 0.9);
+  for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = Math.min(1, t / 0.006) * (a[i] * Math.exp(-t / 0.2) + 0.6 * b[i] * Math.exp(-t / 0.07)); } return fade(peak(d, 0.9), sr, 0.1);
+}
+/** An explosion heard in slow time: a crackle that spreads out and sinks into one deep knock. */
+export function slowBlast(sr) {
+  const rng = new RNG(97), d = make(sr, 4.6), low = filter(noise(rng, d.length), sr, 'low', 160, 0.7);
+  for (let t = 0.05, gap = 0.015; t < 1.9; t += gap, gap *= 1.09) { const i0 = Math.floor(t * sr), g = 0.10 + 0.28 * (t / 1.9) ** 2, f = 1900 * Math.exp(-t * 1.5) + 110; for (let i = 0; i < 0.09 * sr; i++) d[i0 + i] += g * rng.range(0.96, 1) * Math.exp(-i / sr / 0.014) * Math.sin(TAU * f * i / sr); }
+  const i0 = Math.floor(2.15 * sr); for (let i = 0; i0 + i < d.length; i++) { const t = i / sr, f = 34 + 30 * Math.exp(-t / 0.09); d[i0 + i] += Math.min(1, t / 0.008) * (Math.exp(-t / 0.55) * Math.sin(TAU * f * t) + 0.5 * low[i] * Math.exp(-t / 0.3)); } return fade(peak(d, 0.95), sr, 0.4);
+}
+/** One tick of a clock: f is how small it is. */
+export function clockTick(sr, f, len) {
+  const d = make(sr, 0.12), n = noise(new RNG(Math.round(f)), d.length); for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = Math.exp(-t / len) * (0.6 * Math.sin(TAU * f * t) + 0.4 * Math.sin(TAU * f * 1.83 * t)) + 0.5 * n[i] * Math.exp(-t / 0.0012); } return peak(d, 0.8);
+}
 /** The Meridian ring: a very low note, felt more than heard. Loops. */
 export function ringNote(sr, seconds = 8) {
   const d = make(sr, seconds); for (const [f, g, b] of [[36, 1, 0.125], [54, 0.45, 0.25], [72.25, 0.3, 0.375], [108, 0.1, 0.5]]) { const ph = f * 1.3; for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] += g * Math.sin(TAU * f * t + ph) * (0.75 + 0.25 * Math.sin(TAU * b * t + ph)); } } return peak(d);

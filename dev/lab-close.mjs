@@ -1,0 +1,10 @@
+// Close-ups of the Lab's story things: node dev/lab-close.mjs outDir [names]
+import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+const out = process.argv[2] ?? 'captures/labc', only = process.argv[3]?.split(','); fs.mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500))); await p.goto('http://localhost:5173/?capture&nohud'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 45000 }).catch(() => {});
+if (!(await p.evaluate(() => window.__iss?.ready))) { console.log(await p.evaluate(() => String(window.__iss?.error?.stack ?? 'not ready'))); process.exit(1); }
+await p.evaluate(() => { const a = __iss; a.manual = true; a.story.start('2.1'); window.shot = (pos, look, fov, watch) => { const L = a.story.lab; a.player.pos.set(...pos); a.setPose(pos, look, fov); a.player.quat.copy(a.R.camera.quaternion); if (watch) { L.wrist = { t: 0 }; a.story.body.act = null; } else { L.wrist = null; if (!watch) a.story.body.act = null; } a.renderFrames(110, 1 / 60); }; });
+const files = [], S = { hatch: [[4.35, 0.05, 0], [0.5, 0, 0.1], 72, true], watch: [[4.35, 0.05, 0], [3.2, -0.45, -0.55], 32, true], clock: [[3.45, 0.24, 0.3], [2.86, 0.27, 0.8], 40], pipe: [[0.3, -0.35, 0.15], [-0.3, -0.5, -0.33], 45], lock: [[-3.3, 0.2, -0.45], [-3.45, 0.12, -0.95], 50], panel: [[-2.4, 0.15, 0.35], [-2.45, 0.1, -1], 75], mei: [[-2.5, 0.05, 0.1], [-3.2, 0.0, -0.6], 60], face: [[-2.75, 0.2, -0.1], [-3.1, 0.25, -0.5], 40] };
+for (const [n, a] of Object.entries(S)) { if (only && !only.includes(n)) continue; await p.evaluate((a) => window.shot(...a), a); files.push(`${n}.png`); await p.screenshot({ path: `${out}/${n}.png` }); }
+await b.close(); process.chdir(out); execFileSync('node', ['../../tools/sheet.mjs', `../${out.split('/').pop()}.png`, '2', ...files]);

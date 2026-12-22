@@ -53,11 +53,17 @@ const SKIN_GLSL = /* glsl */ `
   float gNail, gPlates, gBlood; uniform float uWet; float gWet;
 `;
 /** Woven or knitted cloth: thread relief that fades with distance, uneven dye, fuzz lit from the side. */
+/** How many times he has been burned: scorch marks on the shirt. */
+export const SCORCH = { value: 0 };
 function clothShader(s, kind) {
+  if (kind === 'knit') s.uniforms.uScorch = SCORCH;
   s.fragmentShader = s.fragmentShader.replace('void main() {', SKIN_GLSL.split('float gNail')[0] + `
+  uniform float uScorch;
   float weave(vec2 p) { ${{ twill: 'float d = p.x + p.y * 0.8; return (0.5 + 0.5 * sin(d * 5236.0)) * (0.75 + 0.25 * sin(p.y * 9000.0));', knit: 'vec2 q = p * vec2(780.0, 620.0); float v = abs(fract(q.x) - 0.5); return 0.5 + 0.5 * cos(6.2832 * (q.y + v * 0.9)) * smoothstep(0.5, 0.36, v);' }[kind]} }
   void main() {`)
-    .replace('#include <roughnessmap_fragment>', `{ float n = sNoise(vRest * 26.0) * 0.6 + sNoise(vRest * 190.0) * 0.4; diffuseColor.rgb *= 0.90 + 0.20 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.10 * n); }
+    .replace('#include <roughnessmap_fragment>', `{ float n = sNoise(vRest * 26.0) * 0.6 + sNoise(vRest * 190.0) * 0.4; diffuseColor.rgb *= 0.90 + 0.20 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.10 * n);${kind === 'knit' ? ` // brown at the edge, black and stiff inside
+    if (uScorch > 0.5) { float b = 1.0, w = 0.030 * sNoise(vRest * 90.0) + 0.012 * sNoise(vRest * 320.0); b = min(b, length((vRest - vec3(0.300, -0.345, 0.075)) * vec3(1.0, 1.0, 0.8)) + w); if (uScorch > 1.5) b = min(b, length(vRest - vec3(-0.318, -0.372, 0.055)) + w); if (uScorch > 2.5) b = min(b, length(vRest - vec3(0.13, -0.56, 0.0)) + w);
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.30, 0.22), 1.0 - smoothstep(0.050, 0.072, b)); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.10, 0.09, 0.09), 1.0 - smoothstep(0.034, 0.050, b)); }` : ''} }
   #include <roughnessmap_fragment>`)
     .replace('#include <lights_physical_fragment>', `{
     vec3 rx = dFdx(vRest), ry = dFdy(vRest), a = abs(cross(rx, ry)); vec2 q = a.x > a.y && a.x > a.z ? vRest.zy : a.y > a.z ? vRest.xz : vRest.xy;

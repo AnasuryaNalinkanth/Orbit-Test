@@ -68,7 +68,7 @@ const FIRE = {
 export function buildBurst(mats) {
   const P = mats.props, root = new THREE.Group(), rng = new RNG(4031); root.name = 'burst'; const materials = [], movers = [];
   const mk = (o, opt) => { const m = new THREE.MeshStandardMaterial(o); patchMaterial(m, { probes: true, detailStrength: 0.12, ...opt }); materials.push(m); return m; };
-  const copper = mk({ color: C(0.72, 0.3, 0.13), metalness: 0.95, roughness: 0.32 }), shell = mk({ color: C(0.055, 0.058, 0.066), metalness: 0.1, roughness: 0.38 }), steel = hotMetal(C(0.13, 0.135, 0.15)); materials.push(steel);
+  const copper = mk({ color: C(0.72, 0.3, 0.13), metalness: 0.95, roughness: 0.32 }), shell = mk({ color: C(0.055, 0.058, 0.066), metalness: 0.1, roughness: 0.38 }), wrap = mk({ color: C(0.5, 0.48, 0.42), roughness: 0.62, metalness: 0.0 }, { detailStrength: 0.5, smudge: 1 }), steel = hotMetal(C(0.13, 0.135, 0.15)); materials.push(steel);
 
   // ---- the ring: a dark housing in sixteen sectors, copper windings between them, coolant and power feeds
   { const k = new Kit(), S = 16, prof = [[0.8, -0.13], [0.785, -0.115], [0.785, 0.115], [0.8, 0.13], [0.94, 0.15], [1.0, 0.13], [1.0, -0.13], [0.94, -0.15], [0.8, -0.13]].map(([r, x]) => new THREE.Vector2(r, x));
@@ -115,7 +115,7 @@ export function buildBurst(mats) {
   { const A = HOLDS.pipe[0], B = HOLDS.pipe[1], mid = A.clone().lerp(B, 0.5), at = (t, y = 0, z = 0) => A.clone().lerp(B, t).add(V(0, y, z)).sub(mid).toArray();
     big('pipe', (k) => { k.tube([at(-0.12, 0.09, 0.05), at(-0.05, 0.03, 0.015), at(0), at(0.2, 0.004), at(0.5, -0.006), at(0.8, 0.004), at(1), at(1.05, -0.05, 0.02), at(1.1, -0.13, 0.05)], 0.021, P.metal, null, 24);
       const d = B.clone().sub(A).normalize().toArray(), ring = (t, r, w, m, c = null) => k.cyl(at(t).map((v, i) => v - d[i] * w), at(t).map((v, i) => v + d[i] * w), r, m, 28, c); ring(0.04, 0.034, 0.016, P.metal); ring(0.97, 0.034, 0.016, P.metal); ring(0.52, 0.03, 0.03, P.metal);
-      k.sleeve([at(0.12), at(0.25), at(0.38)], (t, a) => 0.032 + 0.004 * Math.sin(a * 3 + t * 9) + 0.012 * Math.max(0, t - 0.8) * 5 * Math.abs(Math.sin(a)), P.cloth, C(0.62, 0.6, 0.53), 26, 40); k.sleeve([at(0.6), at(0.72), at(0.86)], (t, a) => 0.031 + 0.004 * Math.sin(a * 4 + t * 7) + 0.014 * Math.max(0, 0.2 - t) * 5 * Math.abs(Math.cos(a)), P.cloth, C(0.62, 0.6, 0.53), 26, 40);
+      k.sleeve([at(0.12), at(0.25), at(0.38)], (t, a) => 0.032 + 0.003 * Math.sin(a * 3 + t * 9) + 0.0022 * Math.sin(t * 61 + 2 * Math.sin(a * 2)) * Math.sin(a * 5 + t * 23) + 0.012 * Math.max(0, t - 0.8) * 5 * Math.abs(Math.sin(a)), wrap, null, 40, 60); k.sleeve([at(0.6), at(0.72), at(0.86)], (t, a) => 0.031 + 0.003 * Math.sin(a * 4 + t * 7) + 0.0022 * Math.sin(t * 57 + 2 * Math.sin(a * 3)) * Math.sin(a * 5 + t * 19) + 0.014 * Math.max(0, 0.2 - t) * 5 * Math.abs(Math.cos(a)), wrap, null, 40, 60);
     }, mid, new THREE.Quaternion(), V(-1.0, -0.5, -0.75), V(0.4, 1.1, 0.5)); }
   // the tank's round lid: a dome with a bolted rim
   big('lid', (k) => { const g = new THREE.LatheGeometry([[0, 0.115], [0.08, 0.108], [0.16, 0.086], [0.22, 0.05], [0.245, 0.012], [0.29, 0.01], [0.3, 0.0], [0.29, -0.012], [0.245, -0.012], [0.215, 0.03], [0.15, 0.068], [0.07, 0.088], [0, 0.094]].map(([r, y]) => new THREE.Vector2(r, y)), 72); g.computeVertexNormals(); k.add(g, P.metal);

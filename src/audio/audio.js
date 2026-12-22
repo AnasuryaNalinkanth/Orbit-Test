@@ -35,7 +35,7 @@ export class AudioEngine {
     for (const v of voices) add(`voice-${v}`, 'voice', SR, v);
     this.station.zones.forEach((z, i) => { const a = z.acoustic ?? { size: 0.4, damp: 0.5 }; for (const c of 'LR') add(`room${i}${c}`, 'room', SR, 0.25 + a.size * 1.2, a.damp, i * 2 + (c === 'L' ? 1 : 2)); });
     BREATHS.forEach((s, i) => { add(`in${i}`, 'breath', SR, false, s, 11 + i); add(`out${i}`, 'breath', SR, true, s, 21 + i); });
-    for (const a of ['power', 'air', 'orbit']) add(`alarm-${a}`, 'alarm', SR, a); add('call', 'call', SR); add('line', 'openLine', SR); add('ring', 'ringNote', SR); for (const n of [1, 2, 3]) add(`strap-${n}`, 'strap', SR, n);
+    for (const a of ['power', 'air', 'orbit']) add(`alarm-${a}`, 'alarm', SR, a); add('call', 'call', SR); add('line', 'openLine', SR); add('sizzle', 'sizzle', SR); add('sear', 'sear', SR); add('slow-blast', 'slowBlast', SR); add('tick-wall', 'clockTick', SR, 2100, 0.03); add('tick-watch', 'clockTick', SR, 5200, 0.012); add('ring', 'ringNote', SR); for (const n of [1, 2, 3]) add(`strap-${n}`, 'strap', SR, n);
     add('rush-out', 'rush', SR, 7, 3); add('rush-in', 'rush', SR, 5, 4);
     add('music-earth', 'pad', SR, [73.4, 110, 164.8, 246.9, 370], 28, 9); add('music-hatch', 'pad', SR, [55, 82.4, 123.5, 185, 277.2], 28, 12);
     return (this.ready = Promise.all(want));
@@ -118,8 +118,8 @@ export class AudioEngine {
   }
   /** A sound that loops at a place until stopped: { level(x), stop() }. Quieter and duller through hatches, like everything else. */
   loopAt(key, p, gain, bus = 'effects', ref = 0.7) {
-    if (!this.live || !this.lib.has(key)) return null; const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = this.#buf(key); s.loop = true; g.gain.value = 0; s.connect(g).connect(panner(ctx, p, ref)).connect(this.bus[bus][0]); s.start();
-    return { level: (x) => g.gain.setTargetAtTime(gain * x, ctx.currentTime, 0.12), stop: () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.04); s.stop(ctx.currentTime + 0.4); } };
+    if (!this.live || !this.lib.has(key)) return null; const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(); const pan = panner(ctx, p, ref); s.buffer = this.#buf(key); s.loop = true; g.gain.value = 0; s.connect(g).connect(pan).connect(this.bus[bus][0]); s.start();
+    return { at: (q) => place(pan, q), rate: (x) => s.playbackRate.setTargetAtTime(x, ctx.currentTime, 0.3), level: (x) => g.gain.setTargetAtTime(gain * x, ctx.currentTime, 0.12), stop: () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.04); s.stop(ctx.currentTime + 0.4); } };
   }
   /** A single prepared sound at a place. */
   once(key, p, gain, bus = 'effects') { return this.live ? this.#one(this.#buf(key), gain, p ? panner(this.ctx, p, 0.7, this.bus[bus][0]) : this.bus[bus][0]) : null; }
