@@ -33,6 +33,7 @@ import { SpacewalkHost } from './game/spacewalkHost.js';
 import { ROUTE_BOXES } from './scene/evaRoute.js';
 import { StoryHost, saved } from './story/host.js';
 import { buildHarmonyStory, medicalItems } from './story/harmonyProps.js';
+import { buildBurst } from './story/burst.js';
 import { ReflectionProbes, LightState } from './render/reflections.js';
 import { createDust } from './render/dust.js';
 import { Screens } from './game/screens.js';
@@ -83,7 +84,7 @@ async function main() {
   const hatchDoor = (() => { const k = new Kit(); k.frame(station.evaHatch.p, [0, 0, -1]); k.cyl([0, 0, -0.02], [0, 0, 0.06], 0.5, mats.props.white, 40); k.cyl([0, 0, 0.06], [0, 0, 0.09], 0.3, mats.props.metal, 32); k.cyl([-0.18, 0, 0.11], [0.18, 0, 0.11], 0.02, mats.props.metal); k.pop(); return k.build('eva-hatch'); })();
   R.scene.add(hatchDoor);
   const dropMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0.0, transparent: true, opacity: 0.45, envMapIntensity: 2.5 });
-  props.floating.push(...medicalItems(mats.props)); const storyProps = buildHarmonyStory(mats); R.scene.add(storyProps.root);
+  props.floating.push(...medicalItems(mats.props)); const storyProps = buildHarmonyStory(mats), burst = buildBurst(mats); storyProps.root.add(burst.root); storyProps.materials.push(...burst.materials); R.scene.add(storyProps.root);
   const floating = new FloatingObjects(R.scene, [...station.colliders, hatchBox], props.floating, { dropletMaterial: dropMat, seedRng: new RNG(77), useWorker: !params.has('noworker') });
   for (const f of props.floating) { f.object.position.set(...f.p); f.object.quaternion.fromArray(f.q); R.scene.add(f.object); }
   const sys = createSystems();
@@ -233,7 +234,9 @@ async function main() {
   const light = new LightState();
   const captureEnv = (passes = 1) => { R.gl.shadowMap.needsUpdate = true; probes.captureAll(light, passes); };
 
-  story = new StoryHost({ hud: document.getElementById('hud'), props: storyProps, floating, interaction, station, colliders: [...station.colliders, hatchBox], player, body, audio, clock, camera: R.camera, grade: R.grade, lamp: spacewalk.lamp, lampLent: () => spacewalk.walk.suited,
+  // two lights the story borrows, always in the scene so nothing has to be compiled again: the fire's glow and the Sun through a porthole
+  const fire = new THREE.PointLight(0xff6a1c, 0, 6, 2), beam = new THREE.SpotLight(0xfff1dd, 0, 9, 0.12, 0.12, 0); fire.name = 'fire'; beam.name = 'beam'; R.scene.add(fire, beam, beam.target);
+  story = new StoryHost({ burst, fire, beam, hud: document.getElementById('hud'), props: storyProps, floating, interaction, station, colliders: [...station.colliders, hatchBox], player, body, audio, clock, camera: R.camera, grade: R.grade, lamp: spacewalk.lamp, lampLent: () => spacewalk.walk.suited,
     setTime: (t) => { clock.setTime(t); envDirty = true; }, resetExposure: () => { if (R.taa) R.taa.reset = true; R.exposure.reset = true; } });
 
   // ---- HUD (minimal for now)
