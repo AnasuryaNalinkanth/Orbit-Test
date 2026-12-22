@@ -22,7 +22,7 @@ export class ReflectionProbes {
     this.exterior = this.pmrem.fromCubemap(this.cube.texture);
     this.filtered = this.pmrem.fromCubemap(this.cube.texture);
     const { width, height } = this.filtered;
-    this.layers = new THREE.WebGLArrayRenderTarget(width, height, zones.length, { ...opts, depthBuffer: false });
+    this.layers = new THREE.WebGLArrayRenderTarget(width, height, zones.length, { ...opts, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     lighting.uEnvArray.value = this.layers.texture;
     lighting.uZoneN.value = zones.length;
     zones.forEach((z, i) => {

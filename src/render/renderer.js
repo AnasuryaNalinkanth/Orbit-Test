@@ -1,7 +1,7 @@
 // The rendering pipeline:
 //   GTAO (station only, read by the materials for ambient light)
 //   -> space scene (km) -> depth clear -> station scene (m)     [HDR, MSAA]
-//   -> adaptive exposure -> temporal anti-aliasing -> bloom -> filmic grade -> screen
+//   -> adaptive exposure, then at screen resolution: temporal anti-aliasing and upscaling -> bloom -> filmic grade -> screen
 // with an adaptive render scale and GPU timer queries for profiling.
 
 import * as THREE from 'three';
@@ -245,25 +245,31 @@ export class Renderer {
     this.composer.addPass(this.dual);
     this.exposure = new ExposurePass();
     this.composer.addPass(this.exposure);
-    if (quality.taa && this.gtao) { this.taa = new TemporalPass(this.gtao.depthTexture); this.composer.addPass(this.taa); }
-    if (quality.bloom !== false) {
-      this.bloom = new BloomPass();
-      this.composer.addPass(this.bloom);
-    }
+    this.composer.renderToScreen = false; // everything after this runs at screen resolution
+    if (quality.taa && this.gtao) this.taa = new TemporalPass(this.gtao.depthTexture);
+    this.post = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+    if (quality.bloom !== false) this.bloom = new BloomPass();
     this.grade = new GradePass();
-    this.composer.addPass(this.grade);
+    this.grade.renderToScreen = true;
     this.timer = new GpuTimer(r);
     this.resize();
   }
   setRenderScale(s) { this.renderScale = s; this.resize(); }
   resize(w = innerWidth, h = innerHeight) {
     this.width = w; this.height = h;
-    const pr = Math.min(devicePixelRatio || 1, this.maxPixelRatio) * this.renderScale;
+    const pr = Math.min(devicePixelRatio || 1, this.maxPixelRatio);
     this.pixelRatio = pr;
     this.gl.setPixelRatio(pr);
     this.gl.setSize(w, h, !this.quality.capture);
-    this.composer.setPixelRatio(pr);
-    this.composer.setSize(w, h);
+    // high resolutions are rebuilt from fewer drawn pixels, up to maxDrawn of them per frame
+    const W = Math.floor(w * pr), H = Math.floor(h * pr);
+    const scale = this.renderScale * (this.taa ? Math.min(1, Math.sqrt((this.quality.maxDrawn ?? Infinity) / (W * H))) : 1);
+    this.drawScale = scale;
+    this.composer.setPixelRatio(1);
+    this.composer.setSize(Math.round(W * scale), Math.round(H * scale));
+    const c = this.composer.renderTarget1;
+    this.taa?.setSize(W, H, c.width, c.height);
+    this.post.setSize(W, H); this.bloom?.setSize(W, H);
     this.camera.aspect = this.spaceCam.aspect = w / h;
     this.camera.updateProjectionMatrix(); this.spaceCam.updateProjectionMatrix();
     this.grade.quad.material.uniforms.uRes.value.set(w * pr, h * pr);
@@ -279,7 +285,10 @@ export class Renderer {
     this.timer.begin();
     this.taa?.begin(this.camera, this.spaceCam);
     this.composer.render(dt);
-    this.taa?.end(this.camera, this.spaceCam);
+    let image = this.composer.readBuffer;
+    if (this.taa) { image = this.taa.render(this.gl, image); this.taa.end(this.camera, this.spaceCam); }
+    if (this.bloom) { this.bloom.render(this.gl, this.post, image); image = this.post; }
+    this.grade.render(this.gl, null, image);
     this.timer.end();
   }
   get info() { return this.gl.info; }

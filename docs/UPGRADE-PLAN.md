@@ -313,4 +313,4 @@ One agent changes one area at a time, with a separate check of each stage's test
 |---|---|
 | 0 Baseline | done: 16 viewpoints, docs/LOOK.md, docs/perf/stage0.json |
 | 1 Correct light | done: per-module reflections, exterior lit by Earth and sun, lamps uncovered, light leaks closed, 40 texels/m bake with equipment (768 spp, 5 bounces) |
-| 2 Clean image | in progress: bloom, near shadow map, ambient-only AO, specular AA and TAA in |
+| 2 Clean image | done: 1080p high worst view 8.9 ms or better, 4K high 12.0 ms (was 31.7), lab shimmer 7.2 to 2.2 (docs/perf, tools/shimmer.mjs). Fast objects (3 m/s) keep a few-pixel smear on the trailing edge. Not done: reflections in screen space, focus blur (optional) |
