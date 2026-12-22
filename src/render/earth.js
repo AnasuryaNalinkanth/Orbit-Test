@@ -294,7 +294,7 @@ export function createEarth({ textures, noise, quality, gl }) {
         // airglow: a thin shell, brightest edge-on just above the horizon
         float shell = inside(rd, R_PLANET + 100.0, ground) - inside(rd, R_PLANET + 90.0, ground);
         vec3 mid = normalize(uCamObj + rd * (t0 + t1) * 0.5);
-        col += vec3(0.20, 0.80, 0.30) * 9.0e-6 * shell * smoothstep(-0.05, -0.3, dot(mid, uSunObj));
+        col += vec3(0.20, 0.80, 0.30) * 3.0e-5 * shell * smoothstep(-0.05, -0.3, dot(mid, uSunObj));
         // aurora: curtains hanging along an oval round the magnetic pole, wider on the midnight side
         float stepKm = (t1 - t0) / float(uNightSteps);
         float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFrame * 0.618034);
@@ -310,7 +310,7 @@ export function createEarth({ textures, noise, quality, gl }) {
           float bend = vnoise(flat3 / 64.0 * 1.7 + uTime * 2e-5) * 3.2 + vnoise(flat3 / 64.0 * 9.0 + uTime * 9e-5) * 0.7;
           float c = away - 23.0 - bend; // two sheets a few degrees apart
           float sheet = exp(-c * c * 9.0) + 0.55 * exp(-(c - 2.1) * (c - 2.1) * 14.0) + 0.05 * exp(-c * c * 0.12);
-          float rays = 0.45 + 0.9 * clamp(vnoise(n * 6.0 + uTime * 2.2e-4) + 0.35, 0.0, 1.0);
+          float rays = 0.3 + 0.8 * clamp(vnoise(n * 6.0 + uTime * 2.2e-4) + 0.35, 0.0, 1.0) + 0.7 * clamp(vnoise(n * 23.0 - uTime * 4e-4), 0.0, 1.0);
           float patchy = smoothstep(-0.7, 0.2, vnoise(n * 0.16 + uTime * 3e-5));
           float rise = smoothstep(92.0, 108.0, h);
           float green = rise * exp(-max(h - 108.0, 0.0) / 28.0), red = smoothstep(130.0, 200.0, h) * exp(-max(h - 200.0, 0.0) / 45.0);

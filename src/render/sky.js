@@ -65,7 +65,7 @@ export function createSky({ noise, quality }) {
   sg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   sg.setAttribute('mag', new THREE.Float32BufferAttribute(mag, 1));
   const starMat = new THREE.ShaderMaterial({
-    uniforms: { uScale: { value: 5.0 }, uPixelRatio: { value: 1 } },
+    uniforms: { uScale: { value: 9.0 }, uPixelRatio: { value: 1 } },
     vertexShader: /* glsl */ `
       attribute float mag; attribute vec3 color;
       uniform float uScale, uPixelRatio;
@@ -123,8 +123,8 @@ export function createSky({ noise, quality }) {
         // stellar disc + bulge
         float disc = exp(-pow(b / 0.16, 2.0)) * (0.45 + 0.55 * pow(0.5 + 0.5 * cos(l), 1.5));
         float bulge = exp(-(l * l / 0.09 + b * b / 0.035)) * 1.4;
-        float clump = 0.55 + 0.9 * clamp(fbmAA(d * 3.0, 6, fp) + 0.45, 0.0, 1.0);
-        float lanes = smoothstep(-0.05, 0.35, fbmAA(d * 5.0 + 7.0, 6, fp * 1.6)) * exp(-pow(b / 0.05, 2.0));
+        float clump = 0.55 + 0.9 * clamp(fbmAA(d * 0.11, 6, 0.0) + 0.45, 0.0, 1.0);
+        float lanes = smoothstep(-0.05, 0.35, fbmAA(d * 0.16 + 0.7, 6, 0.0)) * exp(-pow(b / 0.05, 2.0));
         float mw = (disc + bulge) * clump * (1.0 - 0.85 * lanes);
         vec3 col = mw * mix(vec3(0.78, 0.82, 1.0), vec3(1.0, 0.86, 0.68), clamp(bulge * 1.5 + 0.2, 0.0, 1.0));
         // nebulae, galaxies, clusters
@@ -132,7 +132,7 @@ export function createSky({ noise, quality }) {
           float c = dot(d, uDso[i].xyz);
           if (c < uDso[i].w) continue;
           float r = acos(clamp(c, -1.0, 1.0)) / acos(uDso[i].w);
-          float n = fbmAA(d * 40.0 + float(i), 5, fp * 13.0) * 0.5 + 0.5;
+          float n = fbmAA(d * 1.1 + float(i) * 0.37, 5, 0.0) * 0.5 + 0.5;
           int k = uDsoKind[i];
           if (k == 0) col += vec3(0.85, 0.85, 0.95) * exp(-r * r * 5.0) * (0.4 + n) * 1.3;
           else if (k == 1) { vec3 ax = normalize(cross(uDso[i].xyz, vec3(0.3, 0.2, 0.93))); float e = dot(d - uDso[i].xyz * c, ax) / (1.0 - uDso[i].w); col += vec3(1.0, 0.92, 0.8) * exp(-(r * r * 3.0 + e * e * 30.0)) * 0.9; }
@@ -159,19 +159,23 @@ export function createSky({ noise, quality }) {
     vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       uniform float uRadiance; uniform vec3 uColor; varying vec2 vUv;
+      const float GLARE = 48.0; // the quad is this many times wider than the disc, to hold the glare
       void main() {
-        float r = length(vUv);
+        vec2 q = vUv * GLARE; float r = length(q);
         // disc with limb darkening, plus a faint inner corona that the bloom spreads further
         float mu = sqrt(max(1.0 - r * r * 1.5625, 0.0));
         float disc = r < 0.8 ? (1.0 - 0.6 * (1.0 - mu)) : 0.0;
-        float corona = exp(-max(r - 0.8, 0.0) * 18.0) * 0.004;
+        // light scattered in the eye or lens: a steep glow, plus six soft spikes
+        float ang = atan(q.y, q.x), edge = smoothstep(1.0, 0.55, length(vUv));
+        float spike = pow(abs(cos(ang * 3.0 + 0.4)), 90.0) * exp(-r * 0.10) * 0.9;
+        float corona = (0.012 / (1.0 + pow(r, 2.4)) + spike * 0.0022 / (1.0 + r * 0.35)) * edge;
         vec3 limb = mix(vec3(1.0, 0.75, 0.55), vec3(1.0), mu);
         gl_FragColor = vec4(uColor * limb * (disc * uRadiance + corona * uRadiance), 1.0);
       }
     `,
   });
   const sunSize = 2 * Math.tan(0.2666 * DEG) * SKY_R * 0.9 / 0.8;
-  const sun = new THREE.Mesh(new THREE.PlaneGeometry(sunSize, sunSize), sunMat);
+  const sun = new THREE.Mesh(new THREE.PlaneGeometry(sunSize * 48, sunSize * 48), sunMat);
   sun.frustumCulled = false; sun.renderOrder = -9;
 
   // ---------------- Moon
