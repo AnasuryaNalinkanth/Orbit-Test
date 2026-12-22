@@ -41,6 +41,7 @@ export class Player {
     this.eva = false; this.propellant = 1;
     this.events = [];
     this.enabled = true;
+    this.thrown = false;                 // the station is lurching: only a rail will hold him
     this.lookEnabled = true;
     this.eyeOffset = new THREE.Vector3(); // pushes the view out from the body, for a face against a wall
     this._tmp = new THREE.Vector3();
@@ -84,7 +85,7 @@ export class Player {
 
   /** Drifting slowly past a handrail with nothing else to do, he takes hold of it, as crews do, and comes to rest. */
   #steady(dt, input, wantGrip) {
-    const free = !this.eva && !this.held && !this.locked && !wantGrip && !this.charging && input.lengthSq() === 0 && !this.brace && this.vel.length() < 0.35;
+    const free = !this.eva && !this.thrown && !this.held && !this.locked && !wantGrip && !this.charging && input.lengthSq() === 0 && !this.brace && this.vel.length() < 0.35;
     this.quiet = free ? (this.quiet ?? 0) + dt : 0;
     if (!free || this.quiet < 0.3) { this.steady = null; return; }
     if (this.steady && closestDistance(this.steady, this.pos) > STEADY_REACH) this.steady = null;
@@ -94,7 +95,7 @@ export class Player {
   /** A wall is coming: a hand goes out early, meets it at arm's length, and the bending arm takes the speed off. */
   #brake(dt) {
     const speed = this.vel.length(), before = this.brace; this.brace = null;
-    if (this.eva || this.held || this.locked || this.rail || speed < (before?.met ? 0.012 : 0.12)) return;
+    if (this.eva || this.thrown || this.held || this.locked || this.rail || speed < (before?.met ? 0.012 : 0.12)) return;
     const d = this._tmp.copy(this.vel).divideScalar(speed), hit = this.world.raycast(this.pos.toArray(), d.toArray(), ARM + 0.35 * speed);
     if (!hit?.n) return; const n = new THREE.Vector3(...hit.n), into = -d.dot(n); if (into < 0.35) return; // sliding past, not into it
     this.brace = { p: this.pos.clone().addScaledVector(d, hit.t), n, speed: speed * into };

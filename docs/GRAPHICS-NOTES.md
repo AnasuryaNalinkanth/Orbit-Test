@@ -115,3 +115,9 @@ From space, 85 to 90% of the light over open sea comes from the **air**, not the
 - **Do not draw what is behind two walls.** Figures, hair and the burst cost the same whether or not a wall hides them. `StoryHost.hideFar` switches rooms off by where the camera is: 17 million triangles became 8 million in the Cupola, and 1080p went from 85% sharpness back to 100%.
 - **Dark rooms still need landmarks.** A small lit strip that changes colour (amber empty, green done) did more for finding the wall frames than doubling the lamps.
 - **Frame times at 1080p, high quality, played live** (`dev/node-bench.mjs`): Cupola 12.1 ms typical, 20.2 ms at 95%; looking straight down 12.2 / 15.6; Tranquility 11.0 / 15.2; Unity 11.7 / 16.5. Target 16.7.
+
+## The first pass (chapter 5)
+- Glowing air: four sheets of stretched noise sampled at increasing distance along the view ray, scrolled from nose to tail, added over whatever is behind. Streaks only read as speed when there are dark gaps between them: square the noise, keep the base under 4%.
+- The orange light is one unshadowed point light 5 to 6 m below the Cupola. Close to the opening it burned out the hands and left the room black; further away the ratio between near and far surfaces is small enough for both.
+- Burning wreckage: dark panels with fire in front read as "on fire"; an even glow over the panel reads as orange card.
+- Everything loose is moved by one number (`weight(t)` in `chapter5.js`), used by the worker physics, the heavy units, the player and the camera tilt, so they always agree.

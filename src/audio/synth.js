@@ -203,3 +203,32 @@ export function pad(sr, notes, seconds = 26, seed = 9) {
   });
   return peak(d);
 }
+
+// ---- the first pass
+/** The structure humming in thin air: low, slightly rough, beating against itself. Loops. */
+export function passHum(sr, seconds = 6) {
+  const d = make(sr, seconds); for (const [n, g] of [[270, 1], [273, 0.7], [540, 0.4], [813, 0.22], [1353, 0.1]]) { const f = n / seconds; for (let i = 0; i < d.length; i++) d[i] += g * Math.sin(TAU * f * i / sr + n); } // whole cycles, so the loop has no seam
+  for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * 0.9); return peak(d, 0.8);
+}
+/** Air tearing past outside, heard through the wall. Loops. */
+export function passAir(sr, seconds = 7) {
+  const x = 0.6, n = Math.floor(sr * (seconds + x)), a = filter(noise(new RNG(131), n), sr, 'low', 210, 0.8), b = filter(noise(new RNG(132), n), sr, 'band', 520, 0.6), d = make(sr, seconds), m = Math.floor(sr * x);
+  for (let i = 0; i < n; i++) { const t = i / sr, slow = 0.7 + 0.3 * Math.sin(TAU * 0.71 * t) * Math.sin(TAU * 0.29 * t + 1); a[i] = (a[i] + 0.16 * b[i]) * slow; }
+  for (let i = 0; i < d.length; i++) d[i] = i < m ? a[i] * Math.sqrt(i / m) + a[i + d.length] * Math.sqrt(1 - i / m) : a[i]; return peak(d, 0.85);
+}
+/** Clips, lids and panels chattering against what holds them. Loops. */
+export function buzz(sr, seconds = 4) {
+  const rng = new RNG(137), d = make(sr, seconds); for (const [f, tone, g] of [[43, 2900, 0.6], [57, 4300, 0.35], [31, 1500, 0.8]]) for (let t = 0; t < seconds - 0.03; t += 1 / f * rng.range(0.9, 1.1)) { const i0 = Math.floor(t * sr), a = g * rng.range(0.3, 1) * (0.55 + 0.45 * Math.sin(TAU * t * 2 / seconds * Math.round(f / 12))); for (let i = 0; i < 0.02 * sr; i++) d[i0 + i] += a * Math.sin(TAU * tone * i / sr) * Math.exp(-i / sr / 0.0028); } return peak(d, 0.7);
+}
+/** Metal under load, running down the length of the station: stick and slip through a long, dull structure. */
+export function groan(sr, n) {
+  const rng = new RNG(140 + n), len = [3.4, 4.0, 4.6][n - 1], d = make(sr, len), f0 = [68, 57, 49][n - 1]; let ph = 0, wob = 0;
+  for (let i = 0; i < d.length; i++) { const t = i / sr, u = t / len; if (i % 900 === 0) wob = rng.range(-1, 1); const f = f0 * (1 + 0.55 * Math.sin(Math.PI * u) ** 2 + 0.05 * Math.sin(TAU * 3.1 * t)) + wob * 1.3; ph += f / sr; const saw = 2 * (ph % 1) - 1, slip = Math.max(0, Math.sin(TAU * 7.3 * t + 3 * Math.sin(TAU * 0.6 * t))) ** 3; d[i] = saw * (0.35 + 0.65 * slip) * Math.sin(Math.PI * Math.min(1, u * 1.02)) ** 0.8; }
+  const out = make(sr, len); for (const [f, q, g] of [[96, 5, 1], [171, 9, 0.75], [287, 12, 0.5], [463, 14, 0.28], [790, 16, 0.12]]) mix(out, filter(d.slice(), sr, 'band', f * (1 - 0.06 * n), q), g); return fade(peak(out, 0.95), sr, 0.3);
+}
+/** The solar wing going: one blow through every wall at once, then metal tearing and a long shudder. */
+export function wingOff(sr) {
+  const d = make(sr, 5.5), rng = new RNG(151), low = filter(noise(rng, d.length), sr, 'low', 120, 0.8), mid = filter(noise(rng, d.length), sr, 'band', 700, 0.7); let ph = 0;
+  for (let i = 0; i < d.length; i++) { const t = i / sr, f = 29 + 62 * Math.exp(-t / 0.07); ph += f / sr; d[i] = Math.min(1, t / 0.002) * (1.5 * Math.sin(TAU * ph) * Math.exp(-t / 0.75) + 1.1 * low[i] * Math.exp(-t / 0.9) + 0.8 * mid[i] * Math.exp(-t / 0.10) + 0.22 * mid[i] * Math.exp(-(((t - 0.55) / 0.3) ** 2)) * (0.5 + 0.5 * Math.sin(TAU * 23 * t))); d[i] = Math.tanh(1.5 * d[i]); }
+  mix(d, strike(sr, 'hull', { size: 2.4, seed: 12 }), 0.7, Math.floor(0.03 * sr)); return fade(peak(d, 1), sr, 1);
+}

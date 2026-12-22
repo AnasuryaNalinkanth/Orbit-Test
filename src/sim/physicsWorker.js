@@ -17,7 +17,7 @@ self.onmessage = (e) => {
     if (!bodies || bodies.count * STRIDE !== m.data.length) bodies = new Bodies(m.data.length / STRIDE);
     bodies.data = m.data;
     const t0 = performance.now();
-    const events = world ? stepBodies(bodies, world, m.dt, params, cabinAirflow) : [];
+    const events = world ? stepBodies(bodies, world, m.dt, params, cabinAirflow, m.pull) : [];
     self.postMessage({ type: 'state', data: bodies.data, events, ms: performance.now() - t0 }, [bodies.data.buffer]);
   }
 };

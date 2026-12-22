@@ -58,11 +58,11 @@ export class FloatingObjects {
     this.applyPatches();
     if (this.worker) {
       this.pending = true;
-      this.worker.postMessage({ type: 'step', dt: Math.min(dt, 1 / 20), data: this.buf }, [this.buf.buffer]);
+      this.worker.postMessage({ type: 'step', dt: Math.min(dt, 1 / 20), data: this.buf, pull: this.pull ?? null }, [this.buf.buffer]);
     } else {
       this.bodies.data = this.buf;
       const t0 = performance.now();
-      this.events.push(...stepBodies(this.bodies, this.world, Math.min(dt, 1 / 20), DEFAULT_PARAMS, cabinAirflow));
+      this.events.push(...stepBodies(this.bodies, this.world, Math.min(dt, 1 / 20), DEFAULT_PARAMS, cabinAirflow, this.pull ?? null));
       this.workerMs = performance.now() - t0;
       this.state.set(this.buf);
     }

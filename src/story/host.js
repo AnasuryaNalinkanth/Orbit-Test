@@ -11,6 +11,7 @@ import { LabHost, START as LAB_START } from './labHost.js';
 import { UnityHost, START as UNITY_START } from './unityHost.js';
 import { CONSOLE } from './nodeProps.js';
 import { NodeHost, START as NODE_START } from './nodeHost.js';
+import { PassHost, START as PASS_START } from './passHost.js';
 
 const V = (...a) => new THREE.Vector3(...a), X = V(1, 0, 0), UP = V(0, 1, 0), clamp = THREE.MathUtils.clamp, damp = (k, dt) => 1 - Math.exp(-k * dt), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const el = (cls, parent) => { const d = document.createElement('div'); d.className = cls; parent.append(d); return d; };
@@ -21,7 +22,7 @@ const START = { '1.1': [[9.78, 0.0, 0.8], [9.78, 0.0, 1.1]], '1.2': [[9.78, 0.0,
 
 // Mei and Ines are there: nobody drifts through them (centre, half size)
 const BODIES = [{ c: [-2.95, -0.25, -0.56], h: [0.45, 0.16, 0.13] }, { c: [-9.15, 0.12, -0.28], h: [0.17, 0.46, 0.13] }, { c: [-9.15, -0.62, -0.42], h: [0.16, 0.32, 0.12] }, { c: [-9.15, 0.02, -1.0], h: [0.33, 0.75, 0.035] }, { c: [-8.22, 0.30, -0.985], h: [0.18, 0.12, 0.03] }].map((b) => ({ ...b, q: [0, 0, 0, 1] }));
-const at0 = (m) => LAB_START[m] ?? UNITY_START[m] ?? NODE_START[m];
+const at0 = (m) => LAB_START[m] ?? UNITY_START[m] ?? NODE_START[m] ?? PASS_START[m];
 const LOW = 190, DARK_CITIES = 0; // kilometres up: far too close; and nobody down there with a light on
 export const saved = () => { try { return localStorage.getItem('story'); } catch { return null; } };
 /** What he did about his sister's call in chapter 1, for the pod in chapter 7: 'joined', 'snoozed' or null. */
@@ -41,7 +42,7 @@ export class StoryHost {
       item({ id: 'hatch', v: V(4.5, 0, -0.42), label: 'Hatch to the Lab', verb: 'pull', act: act('hatch'), on: () => !this.ch.freed && this.ch.mission > '1.2' && this.ch.cuts < 3 }),
       item({ id: 'pod', v: V(11.7, 0, 0), label: 'Escape pod', verb: 'look', act: () => this.interaction.show('Escape pod', 'Docked. Hatch closed.', 5000) }),
     ];
-    this.lab = new LabHost(this, this.labProps); this.unity = new UnityHost(this, this.unityProps, this.ines); this.node = new NodeHost(this, this.nodeProps); this.items.push(...this.lab.items, ...this.unity.items, ...this.node.items);
+    this.lab = new LabHost(this, this.labProps); this.unity = new UnityHost(this, this.unityProps, this.ines); this.node = new NodeHost(this, this.nodeProps); this.pass = new PassHost(this, this.passProps); this.items.push(...this.lab.items, ...this.unity.items, ...this.node.items);
     this.hatchItem = this.items.find((i) => i.id === 'hatch');
     addEventListener('keydown', (e) => { if (this.active && e.code === 'Tab') { e.preventDefault(); this.showGoal(); } });
   }
@@ -58,11 +59,11 @@ export class StoryHost {
     P.turns.forEach((t, i) => { t.visible = i >= this.ch.cuts; }); P.knot.visible = false; WET.value = m > '1.2' ? 1 : 0; P.bead.forEach((b, i) => { if (i >= 12) b.waiting = true; });
     this.kept ??= { altitude: this.clock.el.altitudeKm, cities: this.cities.value }; this.clock.el.altitudeKm = LOW; this.cities.value = DARK_CITIES; this.nodeProps.setShutters(0); this.toNight(); const [p, look] = later ? at0(at) : START[m]; pl.spawn(p, look); pl.eyeOffset.set(0, 0, 0); pl.held = m === '1.1'; pl.propellant = 1; this.home = pl.pos.clone(); this.away = m > '1.2';
     if (m === '1.1') { pl.eyeOffset.set(0, 0, 0.122); pl.assist = false; pl.quat.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), 0.26)); }
-    this.labProps.root.visible = this.labProps.watch.visible = true; this.unityProps.root.visible = false; if (at > '3') { this.lab.begin('end'); this.unity.begin(at > '4' ? 'end' : at); if (at > '4') this.node.begin(at); } else if (later) this.lab.begin(at);
+    this.labProps.root.visible = this.labProps.watch.visible = true; this.unityProps.root.visible = false; if (at > '3') { this.lab.begin('end'); this.unity.begin(at > '4' ? 'end' : at); if (at > '4') this.node.begin(at > '5' ? 'end' : at); if (at > '5') this.pass.begin(at); } else if (later) this.lab.begin(at);
     this.lamps(1e3); this.body?.settle(1); this.resetExposure();
   }
   stop() {
-    if (!this.active) return; this.active = false; this.lab.end(); this.unity.end(); this.node.end(); this.nodeProps.root.visible = false; if (this.kept) { this.clock.el.altitudeKm = this.kept.altitude; this.cities.value = this.kept.cities; this.kept = null; this.setTime(this.clock.t); } this.unityProps.root.visible = false; this.labProps.root.visible = this.labProps.watch.visible = false; this.timers?.forEach(clearTimeout); this.timers = []; this.audio.hush(); this.floating.held = this.kit.includes(this.floating.held) ? -1 : this.floating.held; const pl = this.player, u = this.grade.quad.material.uniforms;
+    if (!this.active) return; this.active = false; this.lab.end(); this.unity.end(); this.node.end(); this.pass.end(); this.nodeProps.root.visible = false; if (this.kept) { this.clock.el.altitudeKm = this.kept.altitude; this.cities.value = this.kept.cities; this.kept = null; this.setTime(this.clock.t); } this.unityProps.root.visible = false; this.labProps.root.visible = this.labProps.watch.visible = false; this.timers?.forEach(clearTimeout); this.timers = []; this.audio.hush(); this.floating.held = this.kit.includes(this.floating.held) ? -1 : this.floating.held; const pl = this.player, u = this.grade.quad.material.uniforms;
     this.props.root.visible = false; lighting.uPowerOn.value = 0; this.floating.dropMat.envMapIntensity = 2.5; this.interaction.items = this.keep; this.interaction.story = false; this.interaction.useHeld = this.interaction.reachOut = null; this.world = null; this.floating.setBoxes(this.colliders); this.stow();
     pl.held = false; pl.assist = true; pl.eyeOffset.set(0, 0, 0); if (this.body) this.body.act = null; u.uLids.value = 1; u.uSoft.value = 0; this.audio.dull = 0; WET.value = 0; this.lamp.color.set(0xf2f6ff); this.lamp.angle = 0.62; this.lamp.distance = 14; this.lamp.intensity = 0; this.moment = this.cutting = null;
     for (const s of Object.values(this.loops ?? {})) s?.stop(); this.loops = null; for (const e of [this.goal, this.caption, this.ended]) e.classList.remove('on');
@@ -75,7 +76,7 @@ export class StoryHost {
     if (over) { this.ended.innerHTML = `<b>End of ${over}</b><span>The next chapter is not built yet. Look around, or press Esc.</span>`; this.ended.classList.add('on'); }
   }
   /** A chapter has been played to its end: the next one begins. */
-  chapterDone(n) { if (n === 2) this.unity.begin(); else if (n === 3) this.node.begin(); else this.mission(null, null, `chapter ${n}`); }
+  chapterDone(n) { if (n === 2) this.unity.begin(); else if (n === 3) this.node.begin(); else if (n === 4) this.pass.begin(); else this.mission(null, null, `chapter ${n}`); }
   use(id) {
     const f = { holding: this.floating.held === this.shears }; if (!this.ch.act(id, f)) return;
     const it = this.items.find((i) => i.id === id); if (!f.holding) this.body?.use(it.v);
@@ -125,11 +126,11 @@ export class StoryHost {
     for (const e of c.events.splice(0)) this.on(e);
 
     // eyes and ears waking up; the face comes away from the vent
-    const u = this.grade.quad.material.uniforms, waking = c.mission === '1.1'; u.uLids.value = Math.min(c.lids, 1 - this.lab.dark); u.uSoft.value = waking ? 0.03 * (1 - ease((c.t - 8.5) / 3.5)) : 0.02 * (this.lab.hurt ?? 0); a.dull = c.dull;
+    const u = this.grade.quad.material.uniforms, waking = c.mission === '1.1'; u.uLids.value = Math.min(c.lids, 1 - this.lab.dark, 1 - this.pass.dark); u.uSoft.value = waking ? 0.03 * (1 - ease((c.t - 8.5) / 3.5)) : 0.02 * Math.max(this.lab.hurt ?? 0, this.pass.hurt); a.dull = Math.max(c.dull ?? 0, this.pass.dull);
     if (!waking && pl.eyeOffset.lengthSq() > 1e-7) pl.eyeOffset.multiplyScalar(Math.exp(-dt * (c.mission === '1.2' && !this.away ? 0 : 2.5)));
     this.waking = waking;
 
-    if (this.moment) this.redHand(dt); this.lamps(dt); this.sounds(dt); this.door(dt); this.lab.update(dt, c.freed ? 1 : c.pulled ? 0.6 : 0); this.unity.update(dt); this.node.update(dt); this.hideFar(); this.beads(dt); this.keepShears(dt);
+    if (this.moment) this.redHand(dt); this.lamps(dt); this.sounds(dt); this.door(dt); this.lab.update(dt, c.freed ? 1 : c.pulled ? 0.6 : 0); this.unity.update(dt); this.node.update(dt); this.pass.update(dt); this.hideFar(); this.beads(dt); this.keepShears(dt);
     P.fan.rotation.z -= dt * 17; P.keys.forEach((k) => { k.down = Math.max(c.muted.has(k.id) ? 0.35 : 0, k.down - dt * 3); k.group.position.z = 0.0695 - 0.007 * k.down; k.lamp.visible = !c.muted.has(k.id) && (this.time * RATE[k.id]) % 1 < 0.5; });
     const face = `${[...c.muted]}${c.ringing ? `${Math.floor(this.time * 8)}${this.interaction.focus?.id}` : ALARMS.map((id) => !c.muted.has(id) && blink(id, this.time))}${c.call}`; if (face !== this.drawn) { this.drawn = face; drawPanel(P.screen.ctx, { muted: c.muted, calling: c.calling, call: c.call, aim: this.interaction.focus?.id, time: this.time }); P.screen.tex.needsUpdate = true; }
     if (this.goalLeft > 0 && (this.goalLeft -= dt) <= 0) this.goal.classList.remove('on'); if (this.captionLeft > 0 && (this.captionLeft -= dt) <= 0) this.caption.classList.remove('on');

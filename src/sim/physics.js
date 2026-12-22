@@ -180,7 +180,7 @@ export const DEFAULT_PARAMS = Object.freeze({
  * airflow velocity [m/s]; objects relax toward it through drag.
  * Returns contact events [{i, j, impulse, p}] (j = -1 for static).
  */
-export function stepBodies(bodies, world, dt, params = DEFAULT_PARAMS, air = null) {
+export function stepBodies(bodies, world, dt, params = DEFAULT_PARAMS, air = null, pull = null) {
   const d = bodies.data, n = bodies.count;
   const events = [];
   const sub = params.substeps;
@@ -198,6 +198,7 @@ export function stepBodies(bodies, world, dt, params = DEFAULT_PARAMS, air = nul
       d[o + 3] += (ax - d[o + 3]) * k; d[o + 4] += (ay - d[o + 4]) * k; d[o + 5] += (az - d[o + 5]) * k;
       const ka = 1 - Math.min(1, params.angularDrag * h);
       d[o + 10] *= ka; d[o + 11] *= ka; d[o + 12] *= ka;
+      if (pull) { d[o + 3] += pull[0] * h; d[o + 4] += pull[1] * h; d[o + 5] += pull[2] * h; } // the station is being slowed down
       // integrate
       d[o] += d[o + 3] * h; d[o + 1] += d[o + 4] * h; d[o + 2] += d[o + 5] * h;
       integrateQuat(d, o + 6, d[o + 10], d[o + 11], d[o + 12], h);

@@ -39,6 +39,7 @@ import { createMei } from './story/mei.js';
 import { buildUnityStory } from './story/unityProps.js';
 import { createInes } from './story/ines.js';
 import { buildNodeStory } from './story/nodeProps.js';
+import { buildPass } from './story/passProps.js';
 import { ReflectionProbes, LightState } from './render/reflections.js';
 import { createDust } from './render/dust.js';
 import { treeOf } from './render/raytrace.js';
@@ -193,7 +194,7 @@ async function main() {
   const choose = (label, note, run) => { const b = document.createElement('button'); b.type = 'button'; b.append(label, Object.assign(document.createElement('span'), { textContent: note })); b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); chosen = true; run(); lockCursor(); }); menu.append(b); };
   const fillMenu = () => {
     menu.replaceChildren(); const at = saved(), going = story?.active;
-    if (!going && at && at !== '1.1') choose('Continue the story', `Chapter ${at[0]}, part ${at.slice(2)} of ${{ 1: 5, 2: 3, 3: 2, 4: 3 }[at[0]]}`, () => play(at));
+    if (!going && at && at !== '1.1') choose('Continue the story', `Chapter ${at[0]}, part ${at.slice(2)} of ${{ 1: 5, 2: 3, 3: 2, 4: 3, 5: 1 }[at[0]]}`, () => play(at));
     choose(going || (at && at !== '1.1') ? 'Start chapter 1 again' : 'Story: chapter 1', going ? 'From the beginning' : 'Wake up on the station', () => play('1.1'));
     if (!chosen || going) choose('Explore freely', 'The whole station and a spacewalk', () => { const was = story.active; story.stop(); if (was) player.spawn(station.spawn.p, station.spawn.lookAt); guide.set(true); interaction.notify('The marker leads to the Cupola, the best view of the Earth. G hides it.', 7000); });
   };
@@ -249,7 +250,7 @@ async function main() {
   // two lights the story borrows, always in the scene so nothing has to be compiled again: the fire's glow and the Sun through a porthole
   const fire = new THREE.PointLight(0xff6a1c, 0, 6, 2), beam = new THREE.SpotLight(0xfff1dd, 0, 9, 0.12, 0.12, 0); fire.name = 'fire'; beam.name = 'beam'; R.scene.add(fire, beam, beam.target);
   if (body) { const solid = api.solid; body.fig.bone.twistR.add(labProps.watch); labProps.watch.position.copy(body.fig.bone.handR.position); /* on the forearm, so that bending the wrist leaves it in place */ solid.addMeshes(labProps.root, { on: () => story?.active }); solid.addMeshes(nodeProps.root, { on: () => story?.active, skip: (o) => /shutter|unit-|straps|tag|crank-handle/.test(o.name + (o.parent?.name ?? '')) }); solid.addMeshes(unityProps.root, { on: () => story?.active && unityProps.root.visible, skip: (o) => /frost/.test(o.name) }); solid.addMeshes(burst.root, { on: () => story?.active && burst.root.visible, skip: (o) => /fire|sparks|drops|crumbs|lights/.test(o.name) }); }
-  story = new StoryHost({ labProps, mei, unityProps, ines, nodeProps, cities: earth.uniforms.uCityLight, burst, fire, beam, hud: document.getElementById('hud'), props: storyProps, floating, interaction, station, colliders: [...station.colliders, hatchBox], player, body, audio, clock, camera: R.camera, grade: R.grade, lamp: spacewalk.lamp, lampLent: () => spacewalk.walk.suited,
+  const passProps = buildPass(burst, exterior, station.cupolaCenter, mats); R.scene.add(passProps.root); story = new StoryHost({ labProps, mei, unityProps, ines, nodeProps, passProps, cities: earth.uniforms.uCityLight, burst, fire, beam, hud: document.getElementById('hud'), props: storyProps, floating, interaction, station, colliders: [...station.colliders, hatchBox], player, body, audio, clock, camera: R.camera, grade: R.grade, lamp: spacewalk.lamp, lampLent: () => spacewalk.walk.suited,
     setTime: (t) => { clock.setTime(t); envDirty = true; }, resetExposure: () => { if (R.taa) R.taa.reset = true; R.exposure.reset = true; } });
 
   // ---- HUD (minimal for now)
