@@ -124,7 +124,7 @@ async function main() {
   const player = new Player(world, station.rails, R.camera);
   player.spawn(station.spawn.p, station.spawn.lookAt);
   player.bindInput(canvas);
-  const audio = new AudioEngine(station);
+  const audio = new AudioEngine(station, { preload: !params.has('capture') });
   const interaction = new Interaction({ camera: R.camera, player, station, floating, hud: document.getElementById('hud'), clock, sys, audio });
   player.onRelease = (charge) => interaction.throwHeld(charge);
   const body = params.has('nobody') ? null : new Body(Object.assign({}, ...(await Promise.all([loadBodyData(), loadBodyData('models/suit.bin')]))), bodyMats, { player, camera: R.camera, floating });
@@ -139,7 +139,7 @@ async function main() {
     interaction.notify(on ? 'Outside. Hold the right mouse button to grip the yellow rails and climb with W A S D.' : 'Back inside the crew lock.', 6000);
     audio.play('suitbeep');
   };
-  api.setEva = setEva;
+  api.setEva = setEva; api.audio = audio; let gripping = false;
   const suitProp = station.props.find((p) => p.id === 'suit-a'), cordMat = new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.6 });
   patchMaterial(cordMat, { probes: true, exterior: true });
   const spacewalk = new SpacewalkHost({ scene: R.scene, camera: R.camera, grade: R.grade, player, sys, clock, audio, hud: document.getElementById('hud'), site: exterior.site, body, interaction, hangSuit: props.hangSuit, cordMaterial: cordMat,
@@ -151,6 +151,16 @@ async function main() {
   gate.id = 'gate';
   gate.innerHTML = '<div><h1></h1><p></p></div><small>Earth and Moon imagery: NASA. Heights: GEBCO. Stars: Yale Bright Star Catalogue.</small>';
   let paused = false;
+  // volume sliders on the pause screen
+  const mixer = document.createElement('form'); mixer.className = 'mixer';
+  for (const [k, name] of Object.entries({ ambience: 'Station', effects: 'Effects', radio: 'Radio', music: 'Music' })) {
+    const l = document.createElement('label'), r = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1, step: 0.05 });
+    r.value = audio.volume[k]; r.addEventListener('input', () => audio.setVolume(k, +r.value)); l.append(name, r); mixer.append(l);
+  }
+  mixer.addEventListener('click', (e) => e.stopPropagation()); gate.firstChild.append(mixer);
+  // radio subtitles
+  const subs = document.createElement('div'); subs.className = 'subs'; document.getElementById('hud').append(subs);
+  audio.onLine = (who, text) => { subs.classList.toggle('on', !!who); if (who) { subs.textContent = text; subs.prepend(Object.assign(document.createElement('b'), { textContent: who })); } };
   const showGate = (title, text) => { gate.querySelector('h1').textContent = title; gate.querySelector('p').textContent = text; gate.classList.remove('off'); };
   const locked = () => document.pointerLockElement === canvas;
   const lockCursor = async () => {
@@ -250,11 +260,13 @@ async function main() {
     if (!api.manual) for (const ev of player.events) { if (ev.type === 'bump') audio.play('bump', P); else if (ev.type === 'push') audio.play('push'); else if (ev.type === 'hands' && Math.random() < dt * 2) audio.play('hands', P); }
     floating.step(dt);
     floating.sync(time);
-    for (const ev of floating.events.splice(0)) audio.impact(ev.p, ev.impulse);
+    for (const ev of floating.events.splice(0)) audio.impact(ev.p, ev.impulse, floating.items[ev.i]?.name);
     interaction.update(dt, { earthCenter: o.earthCenter, earthQuat: o.earthQuat });
     api.armPose = interaction.armPose;
     if (body) { body.outside = !nearZone(R.camera.position); body.update(dt); }
-    audio.update(dt, R.camera, { eva });
+    if (!!player.rail !== gripping) { gripping = !!player.rail; if (!api.manual) audio.play(gripping ? 'grab' : 'release'); }
+    audio.update(dt, R.camera, { eva, suited: spacewalk.walk.suited, breath: spacewalk.breath, effort: spacewalk.effort, sunVisible: clock.out.sunVisible });
+    if (zoneAt(R.camera.position)?.id === 'cupola') audio.music('earth');
     if (!eva) audio.setAmbientPressure(zoneAt(R.camera.position)?.id === 'crewlock' ? sys.airlock / 101.3 : 1);
     // shadows: re-render when the sun has moved or every few frames for floating objects
     const outside = eva || !zoneAt(R.camera.position);

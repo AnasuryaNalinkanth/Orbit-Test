@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { Spacewalk } from './eva.js';
 import { ANCHORS, FOOT, HATCH } from '../scene/evaRoute.js';
 import { Rope } from '../sim/tether.js';
+import { SPACEWALK } from '../audio/radioScript.js';
+
+const START = { hatch: 'hatch', suit: 'drawer', unit: 'drawer', slot: 'drawer' }, DONE = { ring: 'hook', plug: 'latch', feet: 'latch', slot: 'latch', bracket: 'latch' };
 
 const el = (cls, parent, html = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; parent.appendChild(d); return d; };
 const SIDES = 7;
@@ -61,6 +64,7 @@ export class SpacewalkHost {
     p.locked = w.locked ? FOOT.eye : null;
     if (this.body) { if (w.hold) this.body.press ??= { p: new THREE.Vector3(...w.target.p), t: 0, keep: true }; if (this.body.press?.keep && !w.hold) this.body.press.keep = false; }
     for (const e of w.events.splice(0)) this.on(e);
+    if (!w.hold && this.work) { this.work.stop(); this.work = null; } // let go halfway: the ratchet stops too
 
     // ropes: a short hook line to the last ring, and the long reel back to the hatch
     const out = w.outside && w.reel, waist = out && new THREE.Vector3(0.14, -0.62, -0.12).applyQuaternion(this.body?.frame ?? p.quat).add(this.camera.position).toArray();
@@ -97,9 +101,11 @@ export class SpacewalkHost {
   }
   on(e) {
     const say = (t, ms = 5000) => this.interaction.notify(t, ms), a = this.audio;
-    if (e.type === 'start') a.play(e.id.startsWith('bolt') ? 'servo' : 'grab');
-    if (e.type === 'did') { a.play('click'); if (e.id === 'panel') a.play('depress'); if (e.id === 'suit') this.wear(true); }
+    if (e.type === 'start') this.work = a.play(e.id.startsWith('bolt') ? 'bolt' : START[e.id] ?? 'grab');
+    if (e.type === 'did') { this.work = null; a.play(DONE[e.id] ?? 'click'); if (e.id === 'panel') a.play('depress'); if (e.id === 'suit') this.wear(true); }
     if (e.type === 'step') {
+      if (SPACEWALK[e.step] && !(this.heard ??= new Set()).has(e.step)) { this.heard.add(e.step); a.say(SPACEWALK[e.step]); }
+      if (e.step === 'clip') a.music('hatch');
       if (e.step === 'hatch' && !this.walk.repaired) this.timeSunset();
       if (e.step === 'clip' || e.step === 'free') this.clock.timeScale = 5;
       if (e.step === 'close') this.clock.timeScale = 1;
@@ -107,7 +113,7 @@ export class SpacewalkHost {
       if (e.step === 'done') { this.wear(false); this.player.propellant = 1; say(this.walk.repaired ? 'You are back inside and the station has its power again. Use the panel to go out whenever you like.' : 'You are back inside. The power unit still needs replacing: use the panel to go out again.', 8000); }
       if (e.step === 'travel') say('Hooked on. The tether holds you even if you let go.', 5000);
     }
-    if (e.type === 'hook') { a.play('click'); say('Hook moved.', 1500); }
+    if (e.type === 'hook') { a.play('hook'); say('Hook moved.', 1500); }
     if (e.type === 'tug') a.play('bump');
     if (e.type === 'power') { this.sys.fault = false; a.play('chime'); say('The unit is alive. Power is climbing.', 5000); }
   }

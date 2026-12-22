@@ -1,0 +1,141 @@
+// Sound recipes: pure functions that return samples (Float32Array, peak 1), so tests and tools can run
+// them without a browser. Nothing is recorded; every sound is computed here from a seed.
+import { RNG } from '../core/rng.js';
+
+const TAU = Math.PI * 2;
+const make = (sr, s) => new Float32Array(Math.max(1, Math.floor(sr * s)));
+const peak = (d, to = 1) => { let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); if (m > 0) for (let i = 0; i < d.length; i++) d[i] *= to / m; return d; };
+const mix = (d, s, g = 1, at = 0) => { const n = Math.min(s.length, d.length - at); for (let i = 0; i < n; i++) d[at + i] += s[i] * g; return d; };
+const noise = (rng, n) => { const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = rng.next() * 2 - 1; return d; };
+
+/** Second-order filter, in place. type: low | high | band. */
+function filter(d, sr, type, f, q = 0.7) {
+  const w = TAU * Math.min(f, sr * 0.45) / sr, a = Math.sin(w) / (2 * q), c = Math.cos(w), n = 1 + a;
+  const [b0, b1, b2] = type === 'low' ? [(1 - c) / 2, 1 - c, (1 - c) / 2] : type === 'high' ? [(1 + c) / 2, -1 - c, (1 + c) / 2] : [a, 0, -a];
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < d.length; i++) { const x = d[i], y = (b0 * x + b1 * x1 + b2 * x2 + 2 * c * y1 - (1 - a) * y2) / n; x2 = x1; x1 = x; y2 = y1; y1 = y; d[i] = y; }
+  return d;
+}
+
+// How things ring when struck: mode ratios, ring time, how much of the hit is a dry tick, base pitch at size 1
+const MATERIALS = {
+  metal: { ratios: [1, 1.51, 2.76, 3.9, 5.4, 8.93], ring: 0.32, tick: 0.35, f: 620, tickF: 4200 },
+  plastic: { ratios: [1, 1.83, 2.9, 4.4], ring: 0.035, tick: 0.7, f: 780, tickF: 2600 },
+  fabric: { ratios: [1, 1.6], ring: 0.03, tick: 1.6, f: 130, tickF: 420 },
+  glass: { ratios: [1, 2.32, 4.25, 6.63], ring: 0.24, tick: 0.25, f: 2100, tickF: 7000 },
+  hull: { ratios: [1, 1.42, 2.1, 3.3, 4.7], ring: 0.7, tick: 0.12, f: 74, tickF: 500 }, // the big, dull structure behind everything
+};
+export const materials = Object.keys(MATERIALS);
+
+/** Something hits something. size: 1 is hand-sized; larger is deeper and rings longer. */
+export function strike(sr, material, { size = 1, seed = 1 } = {}) {
+  const m = MATERIALS[material], rng = new RNG(seed), ring = m.ring * Math.sqrt(size), d = make(sr, Math.min(1.8, ring * 5 + 0.06));
+  m.ratios.forEach((r, k) => {
+    const f = (m.f / size) * r * rng.range(0.96, 1.04), a = rng.range(0.5, 1) / (1 + k * 0.7), t = ring / (1 + k * 0.6), ph = rng.range(0, TAU);
+    if (f < sr * 0.45) for (let i = 0; i < d.length; i++) d[i] += a * Math.sin(TAU * f * i / sr + ph) * Math.exp(-i / sr / t) * Math.min(1, i / (sr * 0.0006));
+  });
+  const tick = filter(noise(rng, Math.floor(sr * 0.05)), sr, 'low', m.tickF * rng.range(0.85, 1.15)), tl = material === 'fabric' ? 0.018 : 0.004;
+  for (let i = 0; i < tick.length; i++) tick[i] *= Math.exp(-i / sr / tl); mix(d, peak(tick), m.tick * 1.5);
+  return fade(peak(d), sr);
+}
+const fade = (d, sr, s = 0.01) => { const n = Math.min(d.length, Math.floor(sr * s)); for (let i = 0; i < n; i++) d[d.length - 1 - i] *= i / n; return d; };
+/** Several hits in a row: [[time, material, size, gain], ...]. */
+function sequence(sr, seed, hits) {
+  const parts = hits.map(([t, m, size, g], i) => ({ at: Math.floor(t * sr), g, s: strike(sr, m, { size, seed: seed * 31 + i }) })), d = new Float32Array(Math.max(...parts.map((p) => p.at + p.s.length)));
+  for (const p of parts) mix(d, p.s, p.g, p.at); return peak(d);
+}
+
+/** Named hand and machine sounds. Every seed gives a slightly different take. */
+export const TAKES = {
+  grab: (sr, s) => sequence(sr, s, [[0, 'fabric', 0.8, 1], [0.012, 'metal', 1.7, 0.35]]),
+  release: (sr, s) => sequence(sr, s, [[0, 'fabric', 0.6, 1], [0.02, 'metal', 1.4, 0.08]]),
+  hands: (sr, s) => sequence(sr, s, [[0, 'fabric', 0.7, 1], [0.03, 'fabric', 0.5, 0.5]]),
+  bump: (sr, s) => sequence(sr, s, [[0, 'fabric', 1.5, 1], [0.004, 'hull', 1, 0.7]]),
+  click: (sr, s) => sequence(sr, s, [[0, 'plastic', 0.55, 0.7], [0.045 + (s % 5) * 0.004, 'plastic', 0.4, 1]]),
+  latch: (sr, s) => sequence(sr, s, [[0, 'metal', 0.9, 0.5], [0.09, 'metal', 1.6, 1], [0.1, 'hull', 0.8, 0.4]]),
+  hook: (sr, s) => sequence(sr, s, [[0, 'metal', 0.5, 0.7], [0.07, 'metal', 0.65, 1]]),
+  bolt: (sr, s) => sequence(sr, s, Array.from({ length: 13 }, (_, i) => [i * 0.15 + (i % 3) * 0.006, 'metal', 0.5, i % 4 ? 0.7 : 1])),
+  hatch: (sr, s) => sequence(sr, s, [...Array.from({ length: 9 }, (_, i) => [i * 0.13, 'metal', 1.3, 0.35]), [1.35, 'metal', 2.6, 0.8], [1.37, 'hull', 1.2, 1]]),
+  drawer: (sr, s) => slide(sr, s),
+  servo: (sr, s) => { const d = make(sr, 0.3); for (let i = 0; i < d.length; i++) { const t = i / sr, e = Math.sin(Math.PI * Math.min(1, t / 0.3)); d[i] = e * (Math.sin(TAU * (205 + 9 * s % 14) * t + 2.2 * Math.sin(TAU * 41 * t)) + 0.3 * Math.sin(TAU * 1640 * t)); } return peak(d); },
+  creak: (sr, s) => { // stick and slip: a burst of tiny hits whose rate slides, ringing in the hull
+    const rng = new RNG(s), len = rng.range(0.5, 1.4), d = make(sr, len + 0.6); let t = 0; const r0 = rng.range(30, 90), r1 = r0 * rng.range(0.4, 1.8);
+    while (t < len) { mix(d, strike(sr, 'hull', { size: rng.range(0.3, 0.36), seed: s * 7 + (t * 50 | 0) }), rng.range(0.3, 1) * Math.sin(Math.PI * t / len), Math.floor(t * sr)); t += rng.range(0.8, 1.25) / (r0 + (r1 - r0) * (t / len)); }
+    return fade(peak(filter(d, sr, 'band', rng.range(260, 420), 0.8)), sr, 0.2);
+  },
+  tick: (sr, s) => sequence(sr, s, [[0, 'hull', 0.24, 1], [0, 'metal', 2.2, 0.25]]),
+};
+function slide(sr, seed) { const rng = new RNG(seed), d = filter(noise(rng, Math.floor(sr * 0.5)), sr, 'band', 700, 0.7); for (let i = 0; i < d.length; i++) d[i] *= Math.sin(Math.PI * i / d.length) ** 0.6; peak(d, 0.6); const e = strike(sr, 'metal', { size: 1.6, seed }), out = new Float32Array(d.length + e.length); mix(out, d); mix(out, e, 0.8, d.length - 400); return peak(out); }
+
+/** Air rushing through a valve. */
+export function rush(sr, seconds, seed = 1) {
+  const rng = new RNG(seed), d = filter(noise(rng, Math.floor(sr * seconds)), sr, 'band', 900, 0.5), e = filter(noise(rng, d.length), sr, 'high', 3500);
+  for (let i = 0; i < d.length; i++) { const t = i / d.length; d[i] = (d[i] * 1.4 + e[i] * 0.25) * Math.min(1, i / (sr * 0.15)) * (1 - t) ** 1.2; } return peak(d);
+}
+
+/** One breath inside a helmet. Breathing out is lower and shorter than breathing in. */
+export function breath(sr, out, seconds, seed = 1) {
+  const rng = new RNG(seed), n = noise(rng, Math.floor(sr * seconds)), d = filter(n.slice(), sr, 'band', out ? 620 : 1150, 1.1), e = filter(n, sr, 'band', out ? 1700 : 2900, 2);
+  for (let i = 0; i < d.length; i++) { const t = i / d.length; d[i] = (d[i] + e[i] * 0.45) * (out ? Math.min(1, t * 9) * (1 - t) ** 1.6 : Math.sin(Math.PI * t ** 0.75) ** 1.4); } return peak(d);
+}
+
+/** A voice without words, over a radio: syllables follow the text, so a longer line sounds longer. */
+export function murmur(sr, text, { pitch = 115, seed = 1 } = {}) {
+  const rng = new RNG(seed), words = text.toLowerCase().match(/[a-z0-9']+|[.,?!]/g) ?? ['a'], syl = [];
+  for (const w of words) { if (/[.,?!]/.test(w)) { syl.push(null); continue; } const k = Math.max(1, (w.match(/[aeiouy]+/g) ?? []).length); for (let i = 0; i < k; i++) syl.push({ last: i === k - 1 }); }
+  const F = [[320, 1900], [500, 1500], [700, 1200], [450, 900], [380, 1300]], parts = []; let total = 0;
+  for (const s of syl) { const len = s ? rng.range(0.11, 0.2) : 0.28; parts.push({ s, len, at: total, f: rng.pick(F), p: pitch * rng.range(0.9, 1.15) }); total += len + (s?.last ? 0.035 : 0); }
+  const d = make(sr, total + 0.1);
+  for (const { s, len, at, f, p } of parts) {
+    if (!s) continue; const v = make(sr, len); let ph = 0;
+    for (let i = 0; i < v.length; i++) { const t = i / v.length; ph += (p * (1 - 0.12 * (at / total) - 0.06 * t)) / sr; v[i] = (1 - 2 * (ph % 1)) + (rng.next() * 2 - 1) * 0.25; }
+    const a = filter(v.slice(), sr, 'band', f[0], 5), b = filter(v, sr, 'band', f[1], 7);
+    for (let i = 0; i < a.length; i++) a[i] = (a[i] + b[i] * 0.7) * Math.sin(Math.PI * i / a.length) ** 0.7; mix(d, a, 1, Math.floor(at * sr));
+  }
+  filter(filter(d, sr, 'high', 420), sr, 'low', 2900); peak(d); const hiss = filter(noise(rng, d.length), sr, 'band', 1800, 0.6);
+  for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * 2.6) + hiss[i] * 0.07; return fade(peak(d), sr, 0.05);
+}
+
+// What each module sounds like: air (level, darkness), fan tones, and its own machine
+const VOICES = {
+  destiny: { air: 0.5, low: 900, fans: [[92, 0.1], [184, 0.05], [1240, 0.012]], pumps: [[4.3, 95, 0.4], [2.9, 140, 0.25]], level: 1 },
+  unity: { air: 0.6, low: 620, fans: [[78, 0.11], [157, 0.04]], ticks: [1.7, 'plastic', 0.5, 0.05], level: 0.75 },
+  harmony: { air: 0.7, low: 260, fans: [[70, 0.06]], swell: 0.35, level: 0.42 },
+  tranquility: { air: 0.5, low: 1500, fans: [[110, 0.16], [221, 0.09], [331, 0.05], [2180, 0.01]], pumps: [[1.1, 60, 0.5]], ticks: [0.31, 'metal', 0.8, 0.07], gurgle: 0.12, level: 1.25 },
+  quest: { air: 0.45, low: 1150, fans: [[95, 0.05], [243, 0.06], [488, 0.035]], ticks: [2.6, 'metal', 1.6, 0.06], level: 0.7 },
+  crewlock: { air: 0.35, low: 420, fans: [[60, 0.05], [163, 0.06], [489, 0.015]], level: 0.45 },
+  cupola: { air: 0.5, low: 330, fans: [[40, 0.05]], ticks: [3.9, 'glass', 1.5, 0.012], level: 0.2 },
+  suit: { air: 0.5, low: 2400, fans: [[410, 0.06], [822, 0.02], [55, 0.04]], pumps: [[1.6, 190, 0.12]], level: 0.5 },
+};
+/** Seamless background loop for a module (or the suit). */
+export function voice(sr, id, seconds = 6, seed = 5) {
+  const V = VOICES[id] ?? VOICES.unity, rng = new RNG(seed), n = Math.floor(sr * seconds), x = Math.floor(sr * 0.5), long = noise(rng, n + x);
+  filter(filter(long, sr, 'low', V.low, 0.6), sr, 'high', 45); peak(long); const d = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const w = i < x ? i / x : 1; d[i] = V.air * (long[i] * Math.sqrt(w) + (i < x ? long[n + i] * Math.sqrt(1 - w) : 0)); } // the end folds into the start
+  const whole = (f) => Math.max(1, Math.round(f * seconds)) / seconds; // whole cycles, so tones close on themselves
+  for (const [f, g] of V.fans) { const w = whole(f), b = whole(0.7), ph = rng.range(0, TAU); for (let i = 0; i < n; i++) { const t = i / sr; d[i] += g * Math.sin(TAU * w * t + ph) * (1 + 0.15 * Math.sin(TAU * b * t)); } }
+  for (const [rate, f, g] of V.pumps ?? []) { const r = whole(rate); for (let i = 0; i < n; i++) { const t = (i / sr * r) % 1; d[i] += g * 0.35 * Math.sin(TAU * f * t / r) * Math.exp(-t / r * 26) * Math.min(1, t / r * 200); } }
+  const wrap = (s, at, g) => { for (let i = 0; i < s.length; i++) d[(at + i) % n] += s[i] * g; };
+  if (V.ticks) { const [every, m, size, g] = V.ticks, k = Math.round(seconds / every); for (let i = 0; i < k; i++) wrap(strike(sr, m, { size, seed: seed + i }), Math.floor(((i + rng.range(0, 0.25)) / k) * n), g * rng.range(0.5, 1)); }
+  if (V.gurgle) for (let i = 0; i < seconds * 5; i++) { const f = rng.range(240, 620), l = Math.floor(sr * rng.range(0.03, 0.08)), s = new Float32Array(l); for (let j = 0; j < l; j++) s[j] = Math.sin(TAU * f * (1 + j / l * 0.7) * j / sr) * Math.sin(Math.PI * j / l); wrap(s, rng.int(0, n - 1), V.gurgle * rng.range(0.2, 1)); }
+  if (V.swell) for (let i = 0; i < n; i++) d[i] *= 1 - V.swell * (0.5 + 0.5 * Math.cos(TAU * i / n));
+  let e = 0; for (const v of d) e += v * v; const g = 0.1 * V.level / Math.sqrt(e / n); for (let i = 0; i < n; i++) d[i] *= g; // loudness set by average power, not peak
+  return d;
+}
+export const voices = Object.keys(VOICES);
+
+/** Room echo. */
+export function room(sr, seconds, damp, seed = 3) {
+  const rng = new RNG(seed), d = make(sr, seconds); let lp = 0;
+  for (let i = 0; i < d.length; i++) { lp += (rng.next() * 2 - 1 - lp) * (1 - damp * 0.8); d[i] = lp * (1 - i / d.length) ** (2.5 + damp * 3) * Math.min(1, i / 40); } return d;
+}
+
+/** Slow, sparse music: soft tones that swell in and out of a wide open chord. */
+export function pad(sr, notes, seconds = 26, seed = 9) {
+  const rng = new RNG(seed), d = make(sr, seconds);
+  notes.forEach((f, k) => {
+    const a = seconds * (0.04 + 0.1 * k), b = seconds * rng.range(0.82, 0.98), i0 = Math.floor(a * sr), i1 = Math.floor(b * sr);
+    for (const [m, g] of [[1, 1], [1.003, 0.8], [2, 0.16], [3.001, 0.05]]) { const w = TAU * f * m / sr, ph = rng.range(0, TAU); for (let i = i0; i < i1; i++) d[i] += g * Math.sin(w * i + ph) * Math.sin(Math.PI * (i - i0) / (i1 - i0)) ** 2 / (1 + k * 0.35); }
+  });
+  return peak(d);
+}

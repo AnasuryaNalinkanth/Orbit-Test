@@ -1,197 +1,142 @@
-// Procedural spatial audio (Web Audio): every sound is synthesised, nothing is sampled.
-//  - each module has its own ventilation source (noise + fan tone) and its own
-//    small-room reverb, so modules sound different as you float between them;
-//  - electrical hum at racks, occasional mechanical clunks and computer tones;
-//  - impacts from floating objects, hand contacts and push-offs;
-//  - radio chatter (formant-shaped noise, no recorded speech);
-//  - EVA: the cabin goes silent, leaving suit fans, breathing and suit tones.
+// Spatial audio (Web Audio). Every sound is computed by synth.js; nothing is sampled.
+//   ambience + effects -> cabin (air pressure, helmet) -> master -> limiter
+//   suit fan, breathing, vibration through the gloves  -> master
+//   radio, music                                       -> master
+import { Rooms, through } from './rooms.js';
+import { materials, voices, TAKES } from './synth.js';
+import { PITCH, COMMS } from './radioScript.js';
+
+const SR = 32000, TAKE_COUNT = 5, BREATHS = [1, 1.5, 2.3];
+const CONTACT = new Set(['grab', 'release', 'hands', 'bump', 'latch', 'hook', 'bolt', 'hatch', 'drawer', 'click']); // felt through the gloves in vacuum
+const LEVEL = { grab: 0.22, release: 0.12, hands: 0.09, bump: 0.5, click: 0.16, latch: 0.4, hook: 0.3, bolt: 0.3, hatch: 0.5, drawer: 0.3, servo: 0.05, creak: 0.16, tick: 0.1 };
+const MADE_OF = { pen: 'plastic', 'tape roll': 'plastic', flashlight: 'metal', 'drink pouch': 'fabric', checklist: 'fabric', wrench: 'metal', camera: 'plastic', headphones: 'plastic', notebook: 'fabric', 'food packet': 'fabric', 'water droplet': null };
+export const DEFAULT_VOLUME = { ambience: 0.8, effects: 0.9, radio: 0.9, music: 0.6 };
 
 export class AudioEngine {
-  constructor(station) {
-    this.station = station;
-    this.ctx = null;
-    this.started = false;
-    this.eva = false;
+  constructor(station, { preload = true } = {}) {
+    this.station = station; this.rooms = new Rooms(station.zones);
+    this.ctx = null; this.started = false; this.eva = false; this.suited = false; this.room = 0; this.pressure = 1; this.dry = 1;
+    this.volume = { ...DEFAULT_VOLUME, ...read() };
+    this.lib = new Map(); this.jobs = new Map(); this.nextId = 0; this.queue = []; this.played = new Set();
+    this.nextCreak = 12; this.stress = 0;
+    if (preload) this.#prepare();
+  }
+
+  // ---- making sounds in the background
+  #job(fn, ...args) {
+    if (!this.worker) { this.worker = new Worker(new URL('./synthWorker.js', import.meta.url), { type: 'module' }); this.worker.onmessage = ({ data }) => { this.jobs.get(data.id)?.(data.d); this.jobs.delete(data.id); }; }
+    return new Promise((ok) => { this.jobs.set(++this.nextId, ok); this.worker.postMessage({ id: this.nextId, fn, args }); });
+  }
+  #prepare() {
+    if (this.ready) return this.ready;
+    const want = [], add = (key, ...job) => want.push(this.#job(...job).then((d) => this.lib.set(key, d)));
+    for (const n of Object.keys(TAKES)) for (let k = 0; k < TAKE_COUNT; k++) add(`${n}${k}`, 'take', SR, n, k + 1);
+    for (const m of materials) for (let k = 0; k < TAKE_COUNT; k++) add(`hit-${m}${k}`, 'strike', SR, m, { size: 0.6, seed: 40 + k });
+    for (const v of voices) add(`voice-${v}`, 'voice', SR, v);
+    this.station.zones.forEach((z, i) => { const a = z.acoustic ?? { size: 0.4, damp: 0.5 }; for (const c of 'LR') add(`room${i}${c}`, 'room', SR, 0.25 + a.size * 1.2, a.damp, i * 2 + (c === 'L' ? 1 : 2)); });
+    BREATHS.forEach((s, i) => { add(`in${i}`, 'breath', SR, false, s, 11 + i); add(`out${i}`, 'breath', SR, true, s, 21 + i); });
+    add('rush-out', 'rush', SR, 7, 3); add('rush-in', 'rush', SR, 5, 4);
+    add('music-earth', 'pad', SR, [73.4, 110, 164.8, 246.9, 370], 28, 9); add('music-hatch', 'pad', SR, [55, 82.4, 123.5, 185, 277.2], 28, 12);
+    return (this.ready = Promise.all(want));
+  }
+  #buf(key) {
+    const v = this.lib.get(key); if (!v) return null; if (v instanceof AudioBuffer) return v;
+    const b = this.ctx.createBuffer(1, v.length, SR); b.copyToChannel(v, 0); this.lib.set(key, b); return b;
   }
 
   start() {
-    if (this.started) return;
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    const ctx = (this.ctx = new AC());
-    this.started = true;
-    this.master = ctx.createGain(); this.master.gain.value = 0.9; this.master.connect(ctx.destination);
-    this.cabin = ctx.createGain(); this.cabin.connect(this.master);
-    this.suit = ctx.createGain(); this.suit.gain.value = 0; this.suit.connect(this.master);
-    this.noise = makeNoise(ctx, 4, 'brown');
-    this.white = makeNoise(ctx, 2, 'white');
-    // per-module ambience with its own reverb
-    this.zones = [];
-    for (const z of this.station.zones) {
-      const c = [(z.min[0] + z.max[0]) / 2, (z.min[1] + z.max[1]) / 2, (z.min[2] + z.max[2]) / 2];
-      const ac = z.acoustic || { size: 0.4, damp: 0.5, fan: 90 };
-      const verb = ctx.createConvolver(); verb.buffer = makeIR(ctx, 0.25 + ac.size * 1.2, ac.damp);
-      const wet = ctx.createGain(); wet.gain.value = 0.35; verb.connect(wet); wet.connect(this.cabin);
-      const pan = panner(ctx, c, 1.2, 6);
-      pan.connect(this.cabin); pan.connect(verb);
-      // broadband airflow
-      const src = ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300 + ac.fan * 4;
-      const g = ctx.createGain(); g.gain.value = 0.22;
-      src.connect(lp).connect(g).connect(pan); src.start(ctx.currentTime + Math.random());
-      // fan tone + harmonic, slightly detuned per module
-      for (const [mult, gain] of [[1, 0.018], [2.01, 0.007], [3.02, 0.003]]) {
-        const o = ctx.createOscillator(); o.frequency.value = ac.fan * mult; o.type = 'sine';
-        const og = ctx.createGain(); og.gain.value = gain;
-        o.connect(og).connect(pan); o.start();
-      }
-      this.zones.push({ z, pan, verb });
-    }
-    // electrical hum near equipment
-    for (const p of this.station.props.filter((q) => ['fluidsRack', 'lifeSupport', 'glovebox', 'commsStation', 'treadmill'].includes(q.type))) {
-      const pan = panner(ctx, p.p, 0.4, 3); pan.connect(this.cabin);
-      for (const [f, g] of [[120, 0.006], [240, 0.003], [360, 0.0015]]) { const o = ctx.createOscillator(); o.frequency.value = f; const og = ctx.createGain(); og.gain.value = g; o.connect(og).connect(pan); o.start(); }
-    }
-    // suit loop (EVA): fan + breathing
-    {
-      const src = ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.6;
-      const g = ctx.createGain(); g.gain.value = 0.25; src.connect(bp).connect(g).connect(this.suit); src.start();
-      const fan = ctx.createOscillator(); fan.frequency.value = 410; const fg = ctx.createGain(); fg.gain.value = 0.01; fan.connect(fg).connect(this.suit); fan.start();
-      // breathing: noise through a formant filter, amplitude-modulated at ~0.25 Hz
-      const b = ctx.createBufferSource(); b.buffer = this.white; b.loop = true;
-      const bf = ctx.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 1400; bf.Q.value = 1.2;
-      const bg = ctx.createGain(); bg.gain.value = 0;
-      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.24; const lg = ctx.createGain(); lg.gain.value = 0.05;
-      lfo.connect(lg).connect(bg.gain); lfo.start();
-      b.connect(bf).connect(bg).connect(this.suit); b.start();
-    }
-    this.nextClunk = 6; this.nextBeep = 9;
+    if (this.started || !AC) return;
+    this.started = true; const ctx = (this.ctx = new AC({ sampleRate: SR })), gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
+    this.limiter = ctx.createDynamicsCompressor(); Object.entries({ threshold: -9, knee: 6, ratio: 20, attack: 0.002, release: 0.18 }).forEach(([k, v]) => { this.limiter[k].value = v; });
+    this.output = gain(0.8, ctx.destination); this.limiter.connect(this.output); this.master = gain(0.9, this.limiter);
+    this.helmet = ctx.createBiquadFilter(); this.helmet.type = 'lowpass'; this.helmet.frequency.value = 20000; this.helmet.connect(this.master);
+    this.cabin = gain(1, this.helmet); this.suit = gain(0, this.master);
+    this.bus = { ambience: [gain(1, this.cabin), gain(1, this.suit)], effects: [gain(1, this.cabin), gain(1, this.suit)], radio: [gain(1, this.master)], music: [gain(1, this.master)] };
+    for (const k in this.bus) this.setVolume(k, this.volume[k]);
+    this.#prepare().then(() => this.#ambience());
+  }
+  setVolume(kind, v) { this.volume[kind] = v; for (const g of this.bus?.[kind] ?? []) g.gain.setTargetAtTime(v * v, this.ctx.currentTime, 0.03); write(this.volume); }
+
+  #ambience() {
+    const ctx = this.ctx, bus = this.bus.ambience;
+    const loop = (key, to) => { // two copies half a loop apart, one per ear, so the room surrounds you
+      const m = ctx.createChannelMerger(2), b = this.#buf(key);
+      for (let c = 0; c < 2; c++) { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(m, 0, c); s.start(0, c * b.duration / 2); } m.connect(to);
+    };
+    this.hums = this.station.zones.map((z) => {
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; const near = ctx.createGain(), far = ctx.createGain(), pan = panner(ctx, [0, 0, 0], 1.5);
+      near.gain.value = far.gain.value = 0; lp.connect(near).connect(bus[0]); lp.connect(far).connect(pan).connect(bus[0]); loop(`voice-${voices.includes(z.id) ? z.id : 'unity'}`, lp); return { lp, near, far, pan };
+    });
+    this.echo = this.station.zones.map((_, i) => { const c = ctx.createConvolver(), g = ctx.createGain(), b = ctx.createBuffer(2, this.lib.get(`room${i}L`).length, SR); ['L', 'R'].forEach((s, k) => b.copyToChannel(this.lib.get(`room${i}${s}`), k)); c.buffer = b; g.gain.value = 0.35; c.connect(g).connect(this.bus.effects[0]); return c; });
+    loop('voice-suit', bus[1]); this.live = true; this.#enter(this.room);
+  }
+  /** The listener is now in this room: re-aim every other room's hum at the hatch it comes through. */
+  #enter(room) {
+    this.room = room; if (!this.live) return; const t = this.ctx.currentTime;
+    this.hums.forEach((h, i) => { const { hops, door } = this.rooms.path(room, i), s = through(hops); if (door) place(h.pan, door); h.near.gain.setTargetAtTime(hops ? 0 : 1, t, 0.35); h.far.gain.setTargetAtTime(hops && hops < 4 ? s.gain : 0, t, 0.35); h.lp.frequency.setTargetAtTime(s.cutoff, t, 0.3); });
   }
 
-  /** Called each frame with the camera; handles listener, EVA mix and random events. */
-  update(dt, camera, { eva, zoneId }) {
+  /** Each frame. breath: phase from the helmet fog, so what you see and hear agree. */
+  update(dt, camera, { eva = false, suited = false, breath = 0, effort = 0, sunVisible = 1 } = {}) {
     if (!this.started) return;
-    const ctx = this.ctx, L = ctx.listener, p = camera.position;
-    const f = { x: 0, y: 0, z: -1 }, u = { x: 0, y: 1, z: 0 };
-    const q = camera.quaternion;
-    const fw = rot(q, f), up = rot(q, u);
-    if (L.positionX) {
-      const t = ctx.currentTime + 0.02;
-      L.positionX.linearRampToValueAtTime(p.x, t); L.positionY.linearRampToValueAtTime(p.y, t); L.positionZ.linearRampToValueAtTime(p.z, t);
-      L.forwardX.linearRampToValueAtTime(fw[0], t); L.forwardY.linearRampToValueAtTime(fw[1], t); L.forwardZ.linearRampToValueAtTime(fw[2], t);
-      L.upX.linearRampToValueAtTime(up[0], t); L.upY.linearRampToValueAtTime(up[1], t); L.upZ.linearRampToValueAtTime(up[2], t);
-    } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(fw[0], fw[1], fw[2], up[0], up[1], up[2]); }
-    if (eva !== this.eva) {
-      this.eva = eva;
-      const t = ctx.currentTime;
-      this.cabin.gain.setTargetAtTime(eva ? 0 : 1, t, eva ? 0.6 : 0.3);
-      this.suit.gain.setTargetAtTime(eva ? 1 : 0, t, 0.4);
-    }
-    this.cabinPressure = this.cabinPressure ?? 1;
-    this.nextClunk -= dt; this.nextBeep -= dt;
-    if (!eva && this.nextClunk < 0) { this.nextClunk = 8 + Math.random() * 20; this.thump(randomProp(this.station), 0.08, 180 + Math.random() * 300); }
-    if (!eva && this.nextBeep < 0) { this.nextBeep = 15 + Math.random() * 40; this.tone(randomProp(this.station), [1320, 990], 0.03); }
+    const ctx = this.ctx, t = ctx.currentTime, L = ctx.listener, p = camera.position, e = camera.matrixWorld.elements;
+    if (L.positionX) { [['positionX', p.x], ['positionY', p.y], ['positionZ', p.z], ['forwardX', -e[8]], ['forwardY', -e[9]], ['forwardZ', -e[10]], ['upX', e[4]], ['upY', e[5]], ['upZ', e[6]]].forEach(([k, v]) => { L[k].value = v; }); } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(-e[8], -e[9], -e[10], e[4], e[5], e[6]); }
+    this.eva = eva; this.suited = suited; const room = this.rooms.at(p); if (room !== this.room) this.#enter(room);
+    const air = eva ? 0 : this.pressure; // no air, no sound; the helmet dulls whatever is left
+    this.cabin.gain.setTargetAtTime(Math.sqrt(air) * (suited ? 0.45 : 1), t, 0.15); this.helmet.frequency.setTargetAtTime(suited ? 900 : 20000, t, 0.15); this.suit.gain.setTargetAtTime(suited ? 1 : 0, t, 0.3);
+    if (!this.live) return;
+    const out = Math.sin(breath) > 0; if (suited && out !== this._out) { const s = Math.PI / (1.3 + 1.8 * effort) * 0.85, i = BREATHS.reduce((b, v, k) => (Math.abs(v - s) < Math.abs(BREATHS[b] - s) ? k : b), 0); this.#one(this.#buf(`${out ? 'out' : 'in'}${i}`), 0.05 + 0.13 * effort, this.bus.effects[1]); } this._out = out;
+    // the hull creaks while it warms or cools, for about two minutes after sunrise and sunset
+    const lit = sunVisible > 0.5; if (this._lit !== undefined && lit !== this._lit) this.stress = 1; this._lit = lit; this.stress = Math.max(0, this.stress - dt / 120);
+    if ((this.nextCreak -= dt * (1 + 7 * this.stress)) < 0) { this.nextCreak = 18 + Math.random() * 30; const z = this.station.zones[Math.floor(Math.random() * this.station.zones.length)]; this.play(Math.random() < 0.4 + 0.3 * this.stress ? 'creak' : 'tick', z.min.map((v, k) => (Math.random() < 0.5 ? v : z.max[k]))); }
+    this.#talk();
   }
+  /** Air pressure around the listener, 0 to 1. */
+  setAmbientPressure(x) { this.pressure = Math.max(0, Math.min(1, x)); }
 
-  /** Air pressure in the listener's space (0..1): sound fades out as the crew lock empties. */
-  setAmbientPressure(x) { if (this.started) this.cabin.gain.setTargetAtTime(this.eva ? 0 : Math.max(0, Math.min(1, x)), this.ctx.currentTime, 0.2); }
-
-  impact(p, impulse) { if (this.started && !this.eva) this.thump(p, Math.min(0.25, impulse * 2.5), 500 + Math.random() * 1500); }
-
-  play(name, p = null) {
-    if (!this.started) return;
-    const at = p || null;
-    switch (name) {
-      case 'grab': return this.thump(at, 0.05, 900);
-      case 'release': return this.thump(at, 0.03, 1400);
-      case 'push': return this.whoosh(0.08);
-      case 'bump': return this.thump(at, 0.12, 260);
-      case 'hands': return this.thump(at, 0.012, 2200);
-      case 'click': return this.tone(at, [2000], 0.02, 0.03);
-      case 'chime': return this.tone(at, [880, 1320], 0.04, 0.25);
-      case 'servo': return this.tone(at, [220], 0.006, 0.08);
-      case 'radio': return this.radio();
-      case 'depress': return this.whoosh(0.2, 6);
-      case 'repress': return this.whoosh(0.2, 4);
-      case 'suitbeep': return this.tone(null, [1760], 0.04, 0.12, this.suit);
-    }
+  #one(buffer, gain, to, rate = 1) { if (!buffer) return null; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = buffer; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g).connect(to); s.start(); return { stop: () => { g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02); s.stop(this.ctx.currentTime + 0.12); }, node: g }; }
+  #hit(key, gain, p, contact) {
+    if (!this.live) return null; const ctx = this.ctx, rate = 0.94 + Math.random() * 0.12, b = this.#buf(key + Math.floor(Math.random() * TAKE_COUNT));
+    if (this.suited && contact) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.connect(this.bus.effects[1]); const h = this.#one(b, gain * 1.5, lp, rate); if (this.eva || this.pressure < 0.02) return h; }
+    if (this.eva) return null;
+    const { hops, door } = p ? this.rooms.path(this.room, this.rooms.at(p)) : { hops: 0, door: null }, s = through(hops); if (hops > 3) return null;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = s.cutoff; if (p) lp.connect(panner(ctx, door ?? p, 0.7)).connect(this.bus.effects[0]); else lp.connect(this.bus.effects[0]); lp.connect(this.echo[this.room]);
+    return this.#one(b, gain * s.gain, lp, rate);
   }
-
-  thump(p, gain, freq) {
-    const ctx = this.ctx, t = ctx.currentTime;
-    const src = ctx.createBufferSource(); src.buffer = this.white;
-    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; f.Q.value = 2;
-    const g = ctx.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-    src.connect(f).connect(g);
-    if (p) g.connect(panner(ctx, p, 0.5, 4)).connect(this.cabin); else g.connect(this.cabin);
-    src.start(t, Math.random()); src.stop(t + 0.2);
+  /** A named sound, at a place or (without one) at the player's own hands. Returns { stop() } or null. */
+  play(name, p = null, strength = 1) {
+    if (!this.live) return null;
+    if (name === 'depress' || name === 'repress') return this.#one(this.#buf(name === 'depress' ? 'rush-out' : 'rush-in'), 0.35, this.bus.effects[0]);
+    if (name === 'push') return this.#hit('hands', 0.14, null, true);
+    if (name === 'chime') return this.#tones([880, 1320], 0.035, 0.28);
+    if (name === 'suitbeep') return this.#tones([1760], 0.035, 0.12, this.bus.effects[1]);
+    if (name === 'warning') return this.#tones([1175, 880, 1175, 880], 0.05, 0.16, this.bus.effects[this.suited ? 1 : 0]);
+    return LEVEL[name] ? this.#hit(name, LEVEL[name] * Math.min(1.4, strength), p, CONTACT.has(name)) : null;
   }
-  tone(p, freqs, gain, dur = 0.12, bus = this.cabin) {
+  /** Something loose knocked against the station: what it is made of sets the sound, how hard sets the loudness. */
+  impact(p, impulse, name) { const m = name in MADE_OF ? MADE_OF[name] : 'plastic'; if (m) this.#hit(`hit-${m}`, Math.min(0.35, 0.02 + impulse * 1.6), p, false); }
+  #tones(freqs, gain, dur, to = this.bus.effects[0]) {
     const ctx = this.ctx; let t = ctx.currentTime;
-    for (const fr of freqs) {
-      const o = ctx.createOscillator(); o.frequency.value = fr; o.type = 'sine';
-      const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g);
-      if (p) g.connect(panner(ctx, p, 0.5, 4)).connect(bus); else g.connect(bus);
-      o.start(t); o.stop(t + dur + 0.02); t += dur * 0.9;
-    }
+    for (const f of freqs) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(to); o.start(t); o.stop(t + dur + 0.02); t += dur * 0.9; } return null;
   }
-  whoosh(gain, dur = 0.5) {
-    const ctx = this.ctx, t = ctx.currentTime;
-    const src = ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;
-    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(1200, t + dur * 0.4); f.frequency.exponentialRampToValueAtTime(300, t + dur);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + dur * 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f).connect(g).connect(this.cabin); src.start(t); src.stop(t + dur + 0.05);
-  }
-  radio() {
-    // band-limited "voice" made of formant-filtered noise bursts, framed by tones
-    const ctx = this.ctx; let t = ctx.currentTime;
-    const out = ctx.createGain(); out.gain.value = 0.25; out.connect(this.cabin);
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 0.7; bp.connect(out);
-    this.tone(null, [2525], 0.03, 0.25);
-    t += 0.3;
-    for (let i = 0; i < 26; i++) {
-      const src = ctx.createBufferSource(); src.buffer = this.white;
-      const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 400 + Math.random() * 600; f1.Q.value = 6;
-      const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1200 + Math.random() * 1400; f2.Q.value = 8;
-      const g = ctx.createGain(); const d = 0.06 + Math.random() * 0.16;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t + 0.02); g.gain.linearRampToValueAtTime(0, t + d);
-      src.connect(f1).connect(g); src.connect(f2).connect(g); g.connect(bp);
-      src.start(t, Math.random()); src.stop(t + d + 0.02);
-      t += d + (Math.random() < 0.15 ? 0.25 : 0.03);
-    }
-    setTimeout(() => this.tone(null, [2475], 0.03, 0.25), (t - ctx.currentTime) * 1000);
+  /** A few quiet moments of music, each only once. */
+  music(name) { if (this.live && !this.played.has(name)) { this.played.add(name); this.#one(this.#buf(`music-${name}`), 0.16, this.bus.music[0]); } }
+
+  // ---- radio: lines wait their turn; onLine(who, text) shows the subtitle and onLine(null) clears it
+  say(lines) { for (const [who, text] of lines) this.queue.push({ who, text, voice: this.#job('murmur', SR, text, { pitch: PITCH[who] ?? 120, seed: text.length }) }); }
+  chatter() { if (!this.queue.length && !this.talking) this.say([COMMS[(this.said = (this.said ?? -1) + 1) % COMMS.length]]); }
+  #talk() {
+    if (this.talking || !this.queue.length || !this.live) return; const l = this.queue.shift(); this.talking = true;
+    l.voice.then((d) => {
+      const b = this.ctx.createBuffer(1, d.length, SR), s = this.ctx.createBufferSource(), g = this.ctx.createGain(); b.copyToChannel(d, 0); s.buffer = b; g.gain.value = 0.13; s.connect(g).connect(this.bus.radio[0]);
+      this.#tones([2525], 0.02, 0.1, this.bus.radio[0]); this.onLine?.(l.who, l.text); s.start(this.ctx.currentTime + 0.15);
+      s.onended = () => { this.#tones([2475], 0.02, 0.1, this.bus.radio[0]); setTimeout(() => { this.talking = false; if (!this.queue.length) this.onLine?.(null); }, 700); }; // the audio clock stops while paused, and so does the line
+    });
   }
 }
 
-function panner(ctx, p, ref, max) {
-  const n = ctx.createPanner();
-  n.panningModel = 'HRTF'; n.distanceModel = 'inverse'; n.refDistance = ref; n.maxDistance = max * 10; n.rolloffFactor = 1.4;
-  if (n.positionX) { n.positionX.value = p[0] ?? p.x; n.positionY.value = p[1] ?? p.y; n.positionZ.value = p[2] ?? p.z; } else n.setPosition(p[0] ?? p.x, p[1] ?? p.y, p[2] ?? p.z);
-  return n;
-}
-function makeNoise(ctx, seconds, kind) {
-  const n = Math.floor(ctx.sampleRate * seconds), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
-  let last = 0;
-  for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; if (kind === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w; }
-  return b;
-}
-function makeIR(ctx, seconds, damp) {
-  const n = Math.floor(ctx.sampleRate * seconds), b = ctx.createBuffer(2, n, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) {
-    const d = b.getChannelData(c); let lp = 0;
-    for (let i = 0; i < n; i++) {
-      const t = i / n; const w = Math.random() * 2 - 1;
-      lp += (w - lp) * (1 - damp * 0.8); // damping darkens the tail
-      d[i] = lp * Math.pow(1 - t, 2.5 + damp * 3) * (i < 40 ? i / 40 : 1);
-    }
-  }
-  return b;
-}
-function rot(q, v) {
-  const x = v.x, y = v.y, z = v.z, qx = q.x, qy = q.y, qz = q.z, qw = q.w;
-  const ix = qw * x + qy * z - qz * y, iy = qw * y + qz * x - qx * z, iz = qw * z + qx * y - qy * x, iw = -qx * x - qy * y - qz * z;
-  return [ix * qw + iw * -qx + iy * -qz - iz * -qy, iy * qw + iw * -qy + iz * -qx - ix * -qz, iz * qw + iw * -qz + ix * -qy - iy * -qx];
-}
-function randomProp(station) { const p = station.props[Math.floor(Math.random() * station.props.length)]; return p.p; }
+const read = () => { try { return JSON.parse(localStorage.getItem('volume')) ?? {}; } catch { return {}; } };
+const write = (v) => { try { localStorage.setItem('volume', JSON.stringify(v)); } catch { /* private window: not remembered */ } };
+function place(n, p) { const [x, y, z] = p.x === undefined ? p : [p.x, p.y, p.z]; if (n.positionX) { n.positionX.value = x; n.positionY.value = y; n.positionZ.value = z; } else n.setPosition(x, y, z); }
+function panner(ctx, p, ref) { const n = ctx.createPanner(); n.panningModel = 'HRTF'; n.distanceModel = 'inverse'; n.refDistance = ref; n.rolloffFactor = 1.2; place(n, p); return n; }

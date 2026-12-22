@@ -117,7 +117,7 @@ export class Interaction {
       case 'camera': this.mode = null; this.identifyEarth(true); break;
       case 'robotics': this.mode = 'arm'; this.player.enabled = false; this.show('Robotic arm', 'W/S shoulder pitch · A/D shoulder yaw · R/F elbow · Q/E wrist · Esc or E to release. Watch the arm through the Cupola windows.'); break;
       case 'airlock': this.onAirlock?.(); break;
-      case 'comms': this.audio?.play('radio'); this.show(it.label, `${it.text || ''}<br><br>${o.subLat.toFixed(1)}°, ${o.subLon.toFixed(1)}° — ${this.sys && this.clock ? 'listening on the downlink frequency…' : ''}`, 8000); break;
+      case 'comms': this.audio?.chatter(); this.show(it.label, `${it.text || ''}<br><br>${o.subLat.toFixed(1)}°, ${o.subLon.toFixed(1)}° — ${this.sys && this.clock ? 'listening on the downlink frequency…' : ''}`, 8000); break;
       default: this.show(it.label, it.text || '', 8000);
     }
   }

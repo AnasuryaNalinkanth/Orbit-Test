@@ -37,3 +37,9 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.5s; z-index: 4; }
 .fade.on { opacity: 1; }
 #gate small { position: absolute; bottom: 18px; left: 0; right: 0; opacity: 0.6; }
+.subs { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); max-width: 620px; padding: 6px 14px; text-align: center; background: rgba(8, 12, 18, 0.6); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; color: #eef2f6; opacity: 0; transition: opacity 0.3s; }
+.subs.on { opacity: 1; }
+.subs b { font-weight: 600; color: #9fc6ee; margin-right: 0.6em; }
+.mixer { display: grid; gap: 8px; width: 280px; margin: 28px auto 0; cursor: default; }
+.mixer label { display: grid; grid-template-columns: 80px 1fr; align-items: center; text-align: left; font-size: 0.95rem; }
+.mixer input { accent-color: #9fc6ee; }
