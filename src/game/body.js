@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { EYE, LENGTH, joint } from '../scene/skeleton.js';
 import { HAND_BASIS, GRIPS, mixGrip, poseFingers } from './pose.js';
+import { Breath, closeFingers, spring } from './alive.js';
 import { createFigure, filled, tinted } from '../render/bodyMesh.js';
 import { createChestUnit } from '../render/chestUnit.js';
 import { packColour } from '../render/raytrace.js';
@@ -75,7 +76,7 @@ export class Body {
     this.root = this.fig.root;
     if (materials.unitIn) this.unit = createChestUnit(this.fig.bone.chest, materials.unitIn, materials.unitOut);
     this.frame = Q(); this.tilt = 0.6; this.legs = [0.6, 0.5, 0.9]; this.want = LEGS[1]; this.pitch = 0; this.legTry = 0;
-    this.sway = V(); this.lean = V(); this.time = 0; this.started = false;
+    this.sway = V(); this.swing = V(); this.lean = V(); this.give = V(); this.giveVel = V(); this.lastVel = V(); this.turn = 0; this.breath = new Breath(); this.air = 0; this.time = 0; this.started = false;
     this.next = 'R'; this.press = null; this.fold = 0;
     this.hands = Object.fromEntries(['R', 'L'].map((s) => [s, {
       s, e: s === 'R' ? 1 : -1, mode: 'idle', t: 1, dur: 0.3, from: { p: V(), q: Q() }, target: { p: V(), q: Q() }, p: V(), q: Q(), lift: V(),
@@ -109,9 +110,21 @@ export class Body {
     if (this.suit && dt > 0) { this.worn = (this.worn ?? 0) + dt / 60; this.unit?.set({ oxygen: 1 - this.worn / 420, power: 1 - this.worn / 450, minutes: Math.max(0, 390 - this.worn) }); } // supplies for about seven hours
     if (!this.root.visible || dt <= 0) return;
     this.time += dt;
+    this.#living(dt);
     this.#torso(dt);
     for (const s of ['R', 'L']) this.#hand(this.hands[s], dt);
     this.root.updateMatrixWorld(true);
+  }
+
+  /** Effort, breath, and the body carrying on a little when the hands or a wall stop it. */
+  #living(dt) {
+    const pl = this.player, ev = pl.events ?? [];
+    for (const e of ev) if (e.type === 'hands') this.breath.work(0.10); else if (e.type === 'push' || e.type === 'bump') this.breath.work(0.18);
+    if (pl.charging) this.breath.work(0.25 * dt);
+    this.air = this.breath.update(dt);
+    const stop = this.lastVel.clone().sub(pl.vel); if (stop.length() > 3) stop.set(0, 0, 0); // a teleport is not a stop
+    this.lastVel.copy(pl.vel); this.giveVel.addScaledVector(stop, 0.32); this.giveVel.clampLength(0, 0.45);
+    spring(this.give, this.giveVel, { x: 0, y: 0, z: 0 }, 60, 9, dt);
   }
 
   // ---------------------------------------------------------------- torso and legs
@@ -124,6 +137,7 @@ export class Body {
     const off = 2 * Math.acos(clamp(Math.abs(goal.dot(this.frame)), 0, 1));
     if (!this.started) { this.frame.copy(goal); this.started = true; }
     else this.frame.slerp(goal, damp(2.2 + 5 * Math.max(0, off - 0.6), dt)); // the neck gives way first, then the body follows
+    { const y = Math.atan2(fwd.x, fwd.z), d = Math.atan2(Math.sin(y - (this.yaw ?? y)), Math.cos(y - (this.yaw ?? y))); this.yaw = y; this.turn += (clamp(d / dt, -3, 3) - this.turn) * damp(8, dt); }
     this.pitch = Math.asin(clamp(-f.y, -1, 1));
     for (let i = 0; i < 4; i++) this.#chooseLegs();
     const k = damp(this.hurry ? 6 : 2.6, dt);
@@ -131,18 +145,18 @@ export class Body {
     const down = Math.max(0, -f.y);
     // legs trail behind the movement a little
     const v = this.player.vel.clone().applyQuaternion(this.frame.clone().invert());
-    this.sway.lerp(v.clampLength(0, 1.2), damp(1.8, dt));
+    v.clampLength(0, 1.2); v.x += this.turn * 0.22; spring(this.sway, this.swing, v, 14, 2.6, dt); // they swing past when he stops or turns
     const q = this.frame.clone().multiply(Q().setFromAxisAngle(X, -this.tilt)).multiply(Q().setFromAxisAngle(V(0, 0, 1), -this.sway.x * 0.09));
     this.root.quaternion.copy(q);
     // a bowed head moves the eyes forward of the neck, so the chest moves back
     const eye = V(...EYE).applyQuaternion(q);
-    this.root.position.copy(cam.position).sub(eye).add(V(0, -0.01, 0.035 * down).applyQuaternion(this.frame)).add(this.lean);
+    this.root.position.copy(cam.position).sub(eye).add(V(0, -0.01, 0.035 * down).applyQuaternion(this.frame)).add(this.lean).add(this.give);
     const B = this.fig.bone, t = this.time, set = (n, x, y = 0, z = 0) => B[n].quaternion.setFromEuler(new THREE.Euler(x, y, z));
-    const breath = Math.sin(t * 1.6);
+    const breath = this.air * 2 - 1;
     set('spine', 0.05); set('chest', 0.06 + 0.012 * breath); set('neck', 0.1); set('head', 0.1);
     for (const [s, e] of [['R', 1], ['L', -1]]) {
-      const drift = Math.sin(t * 0.55 + e) * 0.05, z = this.sway.z * 0.12;
-      set('thigh' + s, this.legs[1] + drift + z, 0, e * (0.07 + 0.02 * Math.sin(t * 0.4 + e * 2)) - this.sway.x * 0.08);
+      const drift = Math.sin(t * 0.55 + e) * 0.05, z = this.sway.z * (0.15 + 0.03 * e);
+      set('thigh' + s, this.legs[1] + drift + z, 0, e * (0.07 + 0.02 * Math.sin(t * 0.4 + e * 2)) - this.sway.x * 0.10 + 0.03 * this.sway.x * e);
       set('shin' + s, -(this.legs[2] + drift * 1.4 - z)); set('foot' + s, -0.55 + 0.06 * Math.sin(t * 0.7 + e)); set('toe' + s, -0.12);
     }
   }
@@ -188,16 +202,17 @@ export class Body {
   #hand(h, dt) {
     const p = this.player, bone = this.fig.bone, root = this.root;
     root.updateMatrixWorld(true);
-    const S = bone.chest.localToWorld(V(...joint('upper' + h.s)).sub(V(...joint('chest')))); h.shoulder.copy(S); h.age += dt;
+    const S = bone.chest.localToWorld(V(...joint('upper' + h.s)).sub(V(...joint('chest')))); S.addScaledVector(UP.clone().applyQuaternion(root.quaternion), 0.005 * this.air); h.shoulder.copy(S); h.age += dt; // shoulders rise with each breath
     this.#decide(h, S, dt);
-    const goal = h.mode === 'idle' ? this.#idle(h, S) : h.target;
+    const goal = h.mode === 'act' ? this.act[h.s](h) : h.mode === 'idle' ? this.#idle(h, S) : h.target;
     h.t = Math.min(1, h.t + dt / h.dur);
     const k = ease(h.t), from = h.from.p.clone().applyMatrix4(root.matrixWorld), fq = root.quaternion.clone().multiply(h.from.q);
     h.p.lerpVectors(from, goal.p, k).addScaledVector(h.lift, Math.sin(Math.PI * k));
     h.q.slerpQuaternions(fq, goal.q, k);
-    // fingers open on the way and close on arrival
-    const close = damp(h.t < 0.6 && h.mode !== 'idle' ? 6 : 14, dt), to = h.t < 0.55 && h.mode === 'rail' ? GRIPS.relaxed : h.gripTo;
-    mixGrip(h.grip, h.grip, to, close);
+    if (h.mode === 'idle') { const w = 0.0009 * this.breath.effort; h.p.add(V(Math.sin(this.time * 57 + h.e), Math.sin(this.time * 63), Math.sin(this.time * 51 - h.e)).multiplyScalar(w)); } // a fine tremor after work
+    // fingers open on the way and close on arrival, one after another; a hand only keeping station loosens
+    const near = h.mode === 'idle' ? 0 : 0.55 * h.dur, held = h.mode === 'rail' && this.player.vel.length() < 0.06 ? h.age - h.dur : 0; h.still = held > 0 ? (h.still ?? 0) + dt : 0;
+    closeFingers(h.grip, GRIPS.relaxed, h.gripTo, h.age - near, h.still, this.time, h.e, dt);
     poseFingers(this.fig, h.s, h.grip.curl);
 
     // ---- arm
@@ -241,6 +256,8 @@ export class Body {
 
   #decide(h, S) {
     const pl = this.player, f = this.floating, right = h.s === 'R', other = this.hands[right ? 'L' : 'R'];
+    if (this.act?.[h.s]) { if (h.mode !== 'act') { this.#go(h, 'act', null, null, this.act.grip ?? GRIPS.relaxed); h.dur = 0.5; } return; } // the story moves this hand
+    if (h.mode === 'act') this.#go(h, 'idle', null, null, GRIPS.relaxed);
     if (right && this.press) { // a tap: out, touch, back
       if (h.mode !== 'press') {
         const d = this.press.p.clone().sub(S), l = d.length(); d.normalize();
@@ -256,8 +273,8 @@ export class Body {
     }
     if (right && f?.held >= 0) {
       const o = f.held * 16, d = f.state, r = clamp(d[o + 13] ?? 0.05, 0.02, 0.09), cam = this.camera.quaternion;
-      const q = handFrame(V(0.86, 0.1, 0.5).applyQuaternion(cam), V(-0.42, 0.35, -0.84).applyQuaternion(cam)), p = V(d[o], d[o + 1], d[o + 2]).add(V(0, 0.014 + r, 0.085).applyQuaternion(q));
-      if (h.mode !== 'hold') this.#go(h, 'hold', p, q, GRIPS.hold, { speed: 2.6 }); else { h.target.p.copy(p); h.target.q.copy(q); }
+      const q = handFrame(V(0.86, 0.1, 0.5).applyQuaternion(cam), V(-0.42, 0.35, -0.84).applyQuaternion(cam)), tool = f.items[f.held].tool, p = V(d[o], d[o + 1], d[o + 2]); if (tool) p.sub(BAR.clone().applyQuaternion(q)); else p.add(V(0, 0.014 + r, 0.085).applyQuaternion(q)); // tools sit inside the closed fingers
+      if (h.mode !== 'hold') this.#go(h, 'hold', p, q, tool ? GRIPS.bar : GRIPS.hold, { speed: 2.6 }); else { h.target.p.copy(p); h.target.q.copy(q); }
       return;
     }
     if (h.mode === 'hold' || h.mode === 'press') this.#go(h, 'idle', null, null, GRIPS.relaxed);

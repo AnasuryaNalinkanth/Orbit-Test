@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Color } from 'three';
+import { Kit } from '../src/render/kit.js';
 import { buildProps } from '../src/render/props.js';
 import { buildRackFronts } from '../src/render/rackFronts.js';
 import { buildStation } from '../src/scene/stationDef.js';
@@ -16,6 +17,7 @@ const OCCLUDERS = { white: occ(0.66), rack: occ(0.55), fabric: occ(0.6, { vertex
   cloth: occ(1, { vertexColors: true }), anodised: occ(1, { vertexColors: true }), plastic: occ(1, { vertexColors: true, userData: { base: new Color(0x1a1b1e) } }), cable: occ(1, { vertexColors: true }), glassDark: occ(0.02), visor: occ(0.5) };
 
 export function exportScene(file = path.join(ROOT, 'baker', 'build', 'scene.bin')) {
+  Kit.plain = true;
   const station = buildStation();
   const built = buildSurfaceMeshes(station);
   const tris = [];

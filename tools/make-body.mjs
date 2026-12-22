@@ -464,13 +464,13 @@ if (want('suit')) {
   const gl = { eps: 0.0008, mirror: true, toModel: (p, dir) => (dir ? [0, 1, 2].map((i) => HAND_REST.x[i] * p[0] + HAND_REST.y[i] * p[1] + HAND_REST.z[i] * p[2]) : handToModel(p, W0)) };
   const rubber = (pad) => (x, y, z) => pad(x, y, z).on * 0.5; // 0.5 marks rubber, 1 bare metal
   part('gloves', [range(-0.062, 0.062, 0.00125), range(-0.056, 0.056, 0.00125), range(-0.120, 0.050, 0.00125)], gloveHand, gloveCol(null), (n) => /^(hand|index0|middle0|ring0|pinky0|thumb0)/.test(n) && !n.endsWith('L'), { ...gl, extra: rubber(palmPad), skin: twistOnly, cloth: {
-    pin: (p) => (p[2] > -0.006 ? 1 : max(step(0, 0.3, palmPad(...p).on), step(0, 0.3, palmPad(...p).seam))), lo: () => 0.0009, hi: () => 0.0015, bend: 0.8, steps: [240], levels: 0, grow: () => ({ all: 0.004, along: 0.028, axis: [0, 0, 1] }) } });
+    pin: (p) => (p[2] > -0.006 ? 1 : max(step(0, 0.3, palmPad(...p).on), step(0, 0.3, palmPad(...p).seam))), lo: () => 0.0006, hi: () => 0.0013, bend: 0.95, steps: [240], levels: 0, seed: (p) => N(p[0] * 45, p[1] * 45, p[2] * 130 + 0.8 * p[0] * 60), grow: () => ({ all: 0.002, along: 0.013, axis: [0, 0, 1] }) } });
   part('gloves', [range(-0.084, 0.084, 0.0042), range(-0.084, 0.084, 0.0042), range(0.030, 0.158, 0.0042)], gauntlet, gauntletCol, () => true, { ...gl, eps: 0.0012, skin: () => [['twistR', 1]], cloth: {
     pin: (p) => max(step(0.044, 0.038, p[2]), step(0.141, 0.144, p[2])), lo: () => 0.0030, hi: () => 0.0075, bend: 0.4, steps: [240, 80], levels: 1, grow: () => ({ all: 0.045, along: 0.05, axis: [0, 0, 1] }) } });
   for (const f of FINGERS) {
     const P = fingerSegs[f].pts, lo = [0, 1, 2].map((k) => min(...P.map((q) => q[k])) - 0.024), hi = [0, 1, 2].map((k) => max(...P.map((q) => q[k])) + 0.024), pad = (x, y, z) => fingerPad(f, x, y, z);
     part('gloves', [0, 1, 2].map((k) => range(lo[k], hi[k], 0.00115)), gloveFinger(f), gloveCol(f), (n) => (n.startsWith(f) || n === 'handR') && !n.endsWith('L'), { ...gl, extra: rubber(pad), cloth: {
-      pin: (p) => { const q = pad(...p); return step(0, 0.3, max(q.on, q.seam)); }, lo: () => 0.0008, hi: () => 0.0014, bend: 0.8, steps: [220], levels: 0, grow: () => ({ all: 0.002, along: 0.05, axis: fingerSegs[f].d }) } });
+      pin: (p) => { const q = pad(...p); return step(0, 0.3, max(q.on, q.seam)); }, lo: () => 0.0005, hi: (p) => { const [a] = onFinger(f, ...p), L = HAND[f].len; return 0.0006 + 0.0007 * max(gauss(a - L[0], 0.007), gauss(a - L[0] - L[1], 0.006)); }, bend: 0.95, steps: [220], levels: 0, seed: (p) => { const [a, u] = onFinger(f, ...p); return sin((a + 0.12 * u) * 2 * Math.PI / 0.0068 + 1.2 * N(p[0] * 70, p[1] * 70, p[2] * 70)); }, grow: (p) => { const [a] = onFinger(f, ...p), L = HAND[f].len; return { all: 0.001, along: 0.010 + 0.035 * max(gauss(a - L[0], 0.007), gauss(a - L[0] - L[1], 0.006)), axis: fingerSegs[f].d }; } } });
   }
   part('helmet', [range(-0.19, 0.19, 0.012), range(-0.24, 0.17, 0.012), range(-0.12, 0.28, 0.012)], (x, y, z) => ball(x, y, z, [0, -0.045, 0.08], 0.165), () => [1, 1, 1], (n) => n === 'chest');
 }

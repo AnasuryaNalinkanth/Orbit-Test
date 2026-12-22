@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { createFigure } from './bodyMesh.js';
 import { createChestUnit } from './chestUnit.js';
-import { GRIPS, poseFingers } from '../game/pose.js';
+import { GRIPS, HAND_BASIS, poseFingers } from '../game/pose.js';
 import { joint } from '../scene/skeleton.js';
 
 const DEPTH = 0.30, HEIGHT = 0.80; // where the figure's origin sits in the mount's frame
@@ -80,6 +80,24 @@ function helmet(P) {
   k.cyl([0, -0.160, 0.0], [0, -0.140, 0.0], 0.140, P.metal, 64); k.torus([0, -0.139, 0], 0.139, 0.0055, P.metal, [0, 1, 0]); // bearing
   for (let i = 0; i < 4; i++) { const a = i * PI / 2 + 0.6; k.box([Math.cos(a) * 0.143, -0.150, Math.sin(a) * 0.143], [0.024, 0.012, 0.012], P.metal, [0, -a + PI / 2, 0]); } // latches
   return k.build('helmet');
+}
+
+/** Rubber gloves drifting from the glovebox ports: the sculpted hands, thickened. p is the glovebox prop. */
+export function createPortGloves(p, skin, material) {
+  const fig = createFigure({}, {}), f = new THREE.Vector3(...p.facing).normalize(), y = new THREE.Vector3(0, 1, 0), room = new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, f), y, f).setPosition(new THREE.Vector3(...p.p)), out = new THREE.Group();
+  for (const s of ['R', 'L']) { poseFingers(fig, s, GRIPS.relaxed.curl); } fig.root.updateMatrixWorld(true);
+  const all = frozen(thin(skin, 0.0032), fig.skeleton), P = all.attributes.position, N = all.attributes.normal, R = all.attributes.aRest;
+  for (const [s, e] of [['R', 1], ['L', -1]]) {
+    const w = joint('hand' + s), idx = [], keep = (i) => (R.getX(i) - w[0]) * e * Math.SQRT1_2 - (R.getY(i) - w[1]) * Math.SQRT1_2 > -0.035 && R.getX(i) * e > 0, ix = all.index.array;
+    for (let i = 0; i < ix.length; i += 3) if (keep(ix[i]) && keep(ix[i + 1]) && keep(ix[i + 2])) idx.push(ix[i], ix[i + 1], ix[i + 2]);
+    const g = new THREE.BufferGeometry(), pos = new Float32Array(P.count * 3);
+    for (let i = 0; i < P.count; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] = P.getComponent(i, k) - w[k] + N.getComponent(i, k) * (0.0032 + 0.0008 * Math.sin(P.getX(i) * 260 + P.getZ(i) * 190));
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', N.clone()); g.setAttribute('uv', all.attributes.uv); g.setIndex(idx);
+    // on the wall the wearer's right hand is on the right as you face it: x is mirrored in this frame. Fingers into the room, knuckles up
+    const z = new THREE.Vector3(-e * 0.10, 0.10, -1).normalize(), up = new THREE.Vector3(e * 0.35, 1, 0.1), x = new THREE.Vector3().crossVectors(up, z).normalize(), to = new THREE.Matrix4().makeBasis(x, new THREE.Vector3().crossVectors(z, x), z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(HAND_BASIS[s].clone().invert()));
+    const m = new THREE.Mesh(g, material); m.applyMatrix4(room.clone().multiply(new THREE.Matrix4().makeTranslation(-e * 0.22, -0.137, 0.392)).multiply(to)); m.castShadow = m.receiveShadow = true; m.name = 'port-glove'; out.add(m);
+  }
+  return out;
 }
 
 export function createHangingSuits(mounts, parts, bodyMats, P) {

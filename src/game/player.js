@@ -39,6 +39,7 @@ export class Player {
     this.events = [];
     this.enabled = true;
     this.lookEnabled = true;
+    this.eyeOffset = new THREE.Vector3(); // pushes the view out from the body, for a face against a wall
     this._tmp = new THREE.Vector3();
   }
 
@@ -139,7 +140,9 @@ export class Player {
       if (along < 0.6) this.#take(this.#findRail(input, this.rail, 0.35));
     }
 
-    if (this.locked) { // boots in a foot plate
+    if (this.held) { // awake, but not moving yet
+      this.vel.set(0, 0, 0); this.spin.set(0, 0, 0); this.rail = null; this.charge = 0; this.charging = this.release = false;
+    } else if (this.locked) { // boots in a foot plate
       this.vel.set(0, 0, 0); this.spin.set(0, 0, 0); this.rail = null; this.pos.lerp(this._tmp.set(...this.locked), 1 - Math.exp(-dt * 4));
     } else if (this.eva && this.jet && !this.rail) {
       // emergency jetpack: gentle nitrogen thrust, 3 m/s of speed change in all, and it stops any tumble
@@ -230,7 +233,7 @@ export class Player {
     this.lag.lerp(acc.multiplyScalar(-0.012).clampLength(0, 0.05), Math.min(1, dt * 6));
     this.bob += dt;
     const breathe = new THREE.Vector3(0, Math.sin(this.bob * 1.6) * 0.004, 0).applyQuaternion(this.quat);
-    this.camera.position.copy(this.pos).add(this.lag).add(breathe);
+    this.camera.position.copy(this.pos).add(this.lag).add(breathe).add(this.eyeOffset);
     this.camera.quaternion.copy(this.quat);
     this.camera.updateMatrixWorld();
   }

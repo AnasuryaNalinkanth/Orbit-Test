@@ -179,10 +179,10 @@ class GradePass extends Pass {
   constructor() {
     super();
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.3 }, uGrain: { value: 0.012 }, uSat: { value: 1.05 }, uContrast: { value: 1.22 }, uRes: { value: new THREE.Vector2(1, 1) }, uHelmet: { value: 0 }, uFog: { value: 0 }, uSway: { value: new THREE.Vector2() } },
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.3 }, uGrain: { value: 0.012 }, uSat: { value: 1.05 }, uContrast: { value: 1.22 }, uRes: { value: new THREE.Vector2(1, 1) }, uHelmet: { value: 0 }, uFog: { value: 0 }, uSway: { value: new THREE.Vector2() }, uLids: { value: 1 }, uSoft: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D tDiffuse; uniform float uTime, uVignette, uGrain, uSat, uContrast, uHelmet, uFog; uniform vec2 uRes, uSway; varying vec2 vUv;
+        uniform sampler2D tDiffuse; uniform float uTime, uVignette, uGrain, uSat, uContrast, uHelmet, uFog, uLids, uSoft; uniform vec2 uRes, uSway; varying vec2 vUv;
         vec3 aces(vec3 x) {
           const mat3 inM = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
           const mat3 outM = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
@@ -195,6 +195,9 @@ class GradePass extends Pass {
         void main() {
           vec3 c = texture2D(tDiffuse, vUv).rgb;
           float rim = 0.0;
+          if (uSoft > 0.0) { // eyes that have not found their focus yet
+            float a0 = h(vUv * uRes) * 6.2832; vec3 s = c; for (int i = 1; i < 22; i++) { float a = a0 + float(i) * 2.39996; s += min(texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * vec2(uRes.y / uRes.x, 1.0) * uSoft * sqrt(float(i) / 21.0)).rgb, vec3(12.0)); } c = s / 22.0;
+          }
           if (uHelmet > 0.0) { // looking out through a curved helmet: faint reflections, breath, and the soft edge of the opening
             vec2 q = vUv - 0.5 + uSway; q.x *= uRes.x / uRes.y;
             vec2 e = abs(vec2(q.x / (0.53 * uRes.x / uRes.y), (q.y + 0.035) / (q.y < -0.035 ? 0.515 : 0.585)));
@@ -207,6 +210,10 @@ class GradePass extends Pass {
             rim = uHelmet * smoothstep(0.955, 1.02, r);
             float lip = smoothstep(0.985, 1.0, r) * (1.0 - smoothstep(1.0, 1.03, r));
             c = mix(c, c * 0.02 + vec3(0.010, 0.011, 0.012) * (1.0 + 3.0 * lip * max(0.0, q.y + 0.4)), rim);
+          }
+          if (uLids < 1.0) { // eyelids: two soft curved edges, with a little red light coming through the skin
+            vec2 q = vUv - 0.5; float open = uLids * 0.62, bow = 1.0 - 1.1 * q.x * q.x, up = open * bow * 0.98, lo = open * bow * 0.72, w = 0.02 + 0.09 * uLids;
+            float shut = max(smoothstep(up - w, up + w * 0.4, q.y), smoothstep(lo - w, lo + w * 0.4, -q.y)); c = mix(c, vec3(0.0009, 0.00015, 0.0001) * (0.4 + uLids), uLids <= 0.0 ? 1.0 : shut);
           }
           c = aces(c * 1.1);
           float l = dot(c, vec3(0.2126, 0.7152, 0.0722));

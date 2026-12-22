@@ -111,6 +111,12 @@ export class FloatingObjects {
     this.patches.set(i, d.slice(o, o + STRIDE));
     this.held = -1;
   }
+  /** Move a body somewhere at once, e.g. story items, which wait far away until they are needed. */
+  put(i, p, q = null, v = [0, 0, 0], w = [0, 0, 0]) {
+    if (this.held === i) this.held = -1; const o = i * STRIDE, d = this.state; d.set(p, o); d.set(v, o + 3); if (q) d.set(q, o + 6); d.set(w, o + 10); d[o + 15] = d[o + 15] & ~FLAG_KINEMATIC; this.patches.set(i, d.slice(o, o + STRIDE));
+  }
+  /** Change what things bump into, e.g. when a hatch opens. */
+  setBoxes(boxes) { if (this.worker) this.worker.postMessage({ type: 'init', boxes }); else this.world = new StaticWorld(boxes); }
   /** Give a body a push (e.g. the player brushing past). */
   nudge(i, dv) {
     const o = i * STRIDE, d = this.state.slice(i * STRIDE, i * STRIDE + STRIDE);

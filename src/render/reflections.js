@@ -43,7 +43,8 @@ export class ReflectionProbes {
   _face(job, f) {
     const { gl } = this, target = job !== 'exterior' && this.zones[job].id === 'cupola' ? this.cupolaCube : this.cube;
     const rt = gl.getRenderTarget(), auto = gl.autoClear;
-    const ao = lighting.uAoOn.value; lighting.uAoOn.value = 0; // the occlusion image belongs to the main view
+    const ao = lighting.uAoOn.value, power = lighting.uPowerOn.value; lighting.uAoOn.value = 0; lighting.uPowerOn.value = 0; // rooms are captured fully lit; the lookup dims them
+    // the occlusion image belongs to the main view
     const shown = this.hideInCapture.filter((o) => o.visible);
     shown.forEach((o) => (o.visible = false));
     gl.autoClear = false;
@@ -58,7 +59,7 @@ export class ReflectionProbes {
     }
     shown.forEach((o) => (o.visible = true));
     gl.autoClear = auto;
-    lighting.uAoOn.value = ao;
+    lighting.uAoOn.value = ao; lighting.uPowerOn.value = power;
     gl.setRenderTarget(rt);
     return target;
   }

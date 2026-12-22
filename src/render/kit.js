@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const WHITE = new THREE.Color(1, 1, 1);
 
 export class Kit {
+  static plain = false; // the light bake needs no rounded edges
   constructor() {
     this.buckets = new Map(); // material -> geometries
     this.stack = [new THREE.Matrix4()];
@@ -29,7 +30,7 @@ export class Kit {
     if (local) g.applyMatrix4(local);
     g.applyMatrix4(this.M);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    if (mat.vertexColors) {
+    if (mat.vertexColors && (color || !g.attributes.color)) {
       const c = color || mat.userData?.base || WHITE, n = g.attributes.position.count, arr = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
       g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
@@ -43,9 +44,7 @@ export class Kit {
     const m = new THREE.Matrix4();
     if (rot) m.makeRotationFromEuler(new THREE.Euler(...rot));
     m.setPosition(new THREE.Vector3(...c));
-    const g = new THREE.BoxGeometry(s[0], s[1], s[2]);
-    // box UVs in metres so tiled materials keep their scale
-    scaleUV(g, s);
+    const g = bevelledBox(s, Kit.plain);
     return this.add(g, mat, m, color);
   }
   /** Rounded "soft" box for bags and padding. */
@@ -68,15 +67,15 @@ export class Kit {
   }
   cyl(a, b, r, mat, seg = 12, color = null, r2 = null) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
-    const len = A.distanceTo(B);
-    const g = new THREE.CylinderGeometry(r2 ?? r, r, len, seg, 1);
+    const len = A.distanceTo(B); seg = Math.max(seg, seg < 8 ? seg : r > 0.05 ? 48 : r > 0.014 ? 28 : seg); // small counts are meant: hexagon bolts
+    const g = turnedRod(r, r2 ?? r, len, seg);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
     const m = new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
     return this.add(g, mat, m, color);
   }
   tube(points, r, mat, color = null, seg = 6) {
     const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-    const g = new THREE.TubeGeometry(curve, Math.max(4, points.length * 6), r, seg, false);
+    const g = new THREE.TubeGeometry(curve, Math.max(4, points.length * (r > 0.008 ? 10 : 6)), r, r > 0.008 ? Math.max(seg, 14) : seg, false);
     return this.add(g, mat, null, color);
   }
   /** Cloth tube whose radius varies along its length: r(t) with t from 0 to 1. */
@@ -118,6 +117,33 @@ export class Kit {
     }
     return group;
   }
+}
+
+/** A box whose edges are rounded a little, as every machined or moulded edge is: that is what catches the light. UVs in metres. */
+function bevelledBox(s, plain) {
+  const h = s.map((v) => v / 2), least = Math.min(...s), r = Math.min(0.0035, least * 0.22);
+  if (plain || least < 0.0045 || Math.max(...s) < 0.02) { const g = new THREE.BoxGeometry(...s); scaleUV(g, s); return g; }
+  const g = new THREE.BoxGeometry(s[0], s[1], s[2], 5, 5, 5), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, v = [0, 0, 0], q = [0, 0, 0], line = [-1, -0.5, 0, 0, 0.5, 1];
+  for (let i = 0; i < p.count; i++) {
+    const face = Math.abs(n.getX(i)) > 0.5 ? 0 : Math.abs(n.getY(i)) > 0.5 ? 1 : 2; v[0] = p.getX(i); v[1] = p.getY(i); v[2] = p.getZ(i);
+    // rows 0-2 and 3-5 of the grid gather inside the two rounded edges, leaving one flat panel between
+    let l = 0; for (let k = 0; k < 3; k++) { if (k === face) { q[k] = Math.sign(v[k]) * (h[k] - r); v[k] = Math.sign(v[k]); } else { const j = Math.round((v[k] / h[k] + 1) * 2.5), side = j < 3 ? -1 : 1; q[k] = side * (h[k] - r); v[k] = Math.tan(line[j] * Math.PI / 4); } l += v[k] * v[k]; }
+    l = Math.sqrt(l); for (let k = 0; k < 3; k++) v[k] /= l;
+    p.setXYZ(i, q[0] + v[0] * r, q[1] + v[1] * r, q[2] + v[2] * r); n.setXYZ(i, v[0], v[1], v[2]);
+    const a = face === 0 ? 2 : 0, b = face === 1 ? 2 : 1; uv.setXY(i, h[a] + q[a] + v[a] * r, h[b] + q[b] + v[b] * r);
+  }
+  return g;
+}
+
+/** A rod or disc along Y with softened rims. */
+function turnedRod(r, r2, len, seg) {
+  const b = Math.min(0.0022, r * 0.18, r2 * 0.18, len * 0.3); if (seg < 8 || b < 0.0004) return new THREE.CylinderGeometry(r2, r, len, seg, 1);
+  const g = new THREE.CylinderGeometry(r2, r, len, seg, 3), p = g.attributes.position, n = g.attributes.normal, side = (seg + 1) * 4, y = [len / 2, len / 2 - b, -len / 2 + b, -len / 2], R = [r2 - b, r2, r, r - b], slope = (r - r2) / len;
+  for (let i = 0; i < p.count; i++) {
+    if (i < side) { const row = Math.floor(i / (seg + 1)), a = Math.atan2(p.getX(i), p.getZ(i)), x = Math.sin(a), z = Math.cos(a), ny = row === 0 ? 0.9 : row === 3 ? -0.9 : slope, l = Math.hypot(1, ny); p.setXYZ(i, x * R[row], y[row], z * R[row]); n.setXYZ(i, x / l, ny / l, z / l); }
+    else { const k = p.getY(i) > 0 ? (r2 - b) / r2 : (r - b) / r; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+  }
+  return g;
 }
 
 function scaleUV(g, s) {

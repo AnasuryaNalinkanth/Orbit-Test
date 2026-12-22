@@ -1,0 +1,39 @@
+// Small motions that make the body read as a living person: springs for what trails behind, breath that follows
+// effort, and fingers that close one after another. Kept apart from the posing code so they can be tested alone.
+import { FINGERS } from '../scene/skeleton.js';
+
+/** One step of a damped spring on {x, y, z} vectors, in slices short enough to stay stable at any frame rate. */
+export function spring(pos, vel, target, stiffness, damping, dt) {
+  const n = Math.max(1, Math.ceil(dt / 0.01)), h = Math.min(dt, 0.25) / n;
+  for (let i = 0; i < n; i++) for (const k of ['x', 'y', 'z']) { vel[k] += ((target[k] - pos[k]) * stiffness - vel[k] * damping) * h; pos[k] += vel[k] * h; }
+}
+
+/** Breathing: slow at rest, quicker and deeper for several seconds after work. */
+export class Breath {
+  constructor() { this.effort = 0; this.phase = 0; this.value = 0; this.rate = 0.23; }
+  work(amount) { this.effort = Math.min(1, this.effort + amount); }
+  update(dt) {
+    this.effort *= Math.exp(-dt / 6);
+    this.rate += ((0.23 + 0.32 * this.effort) - this.rate) * (1 - Math.exp(-dt / 1.5)); // breaths per second
+    this.phase = (this.phase + this.rate * dt) % 1;
+    // in over the first 40%, out over the next 45%, then a short rest
+    const p = this.phase, s = (t) => t * t * (3 - 2 * t); this.value = p < 0.4 ? s(p / 0.4) : p < 0.85 ? 1 - s((p - 0.4) / 0.45) : 0;
+    this.depth = 1 + 1.6 * this.effort; return this.value * this.depth;
+  }
+}
+
+/** Seconds each finger waits after the palm arrives. The index lands first and the thumb wraps last. */
+export const FINGER_DELAY = { index: 0, middle: 0.035, ring: 0.07, pinky: 0.105, thumb: 0.13 };
+/** How far ring finger and pinky loosen when a hand has only been keeping station for a while. */
+export const slack = (held) => Math.max(0, Math.min(1, (held - 1.4) / 1.6)) * 0.6;
+
+/** Move a grip one step. `since` is the time since the palm arrived (negative while reaching). */
+export function closeFingers(grip, from, to, since, held, time, side, dt) {
+  const loose = slack(held);
+  for (const f of FINGERS) {
+    const goal = since < FINGER_DELAY[f] ? from : to, k = 1 - Math.exp(-(goal === to ? 16 : 6) * dt), l = f === 'ring' ? loose * 0.7 : f === 'pinky' ? loose : 0, now = grip.curl[f] ??= [0, 0, 0];
+    const drift = 0.03 * Math.sin(time * (0.5 + 0.13 * FINGER_DELAY[f] * 10) + side * 2 + FINGER_DELAY[f] * 40); // resting fingers are never quite still
+    for (let j = 0; j < 3; j++) { const g = goal.curl[f][j] + (from.curl[f][j] - goal.curl[f][j]) * l + drift * (1 - 0.5 * j); now[j] += (g - now[j]) * k; }
+  }
+  return grip;
+}

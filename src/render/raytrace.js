@@ -4,7 +4,7 @@
 // This runs every frame, unlike the baked lighting, which the C++ path tracer computed once.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { lighting } from './materials.js';
+import { lighting, POWER_GLSL, ZONES_GLSL } from './materials.js';
 
 const W = 2048, CAPS = 16;
 const pack = (r, g, b) => { const q = (v) => Math.round(Math.sqrt(Math.min(1, Math.max(0, v))) * 255); return q(r) * 65536 + q(g) * 256 + q(b); };
@@ -48,7 +48,7 @@ const GLSL = /* glsl */ `
   uniform sampler2D tTri, tNode, tDepth, tNormal; uniform sampler3D uProbe0, uProbe1, uProbe2, uProbe3;
   uniform mat4 uInvP, uCam; uniform vec3 uEye, uProbeMin, uProbeSize, uEarthshine, uSunDir, uSunCol; uniform float uLightScale;
   uniform vec4 uCapA[${CAPS}], uCapB[${CAPS}]; uniform int uCaps;
-  varying vec2 vUv;
+  varying vec2 vUv; ${ZONES_GLSL} ${POWER_GLSL}
   vec4 tx(sampler2D t, int i) { return texelFetch(t, ivec2(i % ${W}, i / ${W}), 0); }
   vec3 unpack(float f) { vec3 c = vec3(floor(f / 65536.0), floor(mod(f, 65536.0) / 256.0), mod(f, 256.0)) / 255.0; return c * c; }
   float slab(int i, vec3 o, vec3 inv, float far) { vec3 a = (tx(tNode, i * 2).xyz - o) * inv, b = (tx(tNode, i * 2 + 1).xyz - o) * inv, lo = min(a, b), hi = max(a, b); float n = max(max(lo.x, lo.y), max(lo.z, 0.0)), f = min(min(hi.x, hi.y), min(hi.z, far)); return n <= f ? n : 1e9; }
@@ -86,9 +86,9 @@ const GLSL = /* glsl */ `
     if (id >= 0) { alb = unpack(tx(tTri, id * 3).w); glow = unpack(tx(tTri, id * 3 + 1).w) * tx(tTri, id * 3 + 2).w; }
     for (int i = 0; i < uCaps; i++) { float c = capsule(o, d, uCapA[i], uCapB[i], x); if (c > 0.03 && c < t) { t = c; id = 0; hn = x; alb = unpack(uCapB[i].w); glow = vec3(0.0); } }
     if (id < 0) return; // out of a window: the captured sky and Earth are used
-    hn = normalize(hn); if (dot(hn, d) > 0.0) hn = -hn; vec3 h = o + d * t; vec3 E = irradiance(h + hn * 0.06, hn); float s = dot(hn, uSunDir);
+    hn = normalize(hn); if (dot(hn, d) > 0.0) hn = -hn; vec3 h = o + d * t; vec3 lamps = lampPower(h), E = irradiance(h + hn * 0.06, hn) * lamps; float s = dot(hn, uSunDir);
     if (s > 0.0 && uSunCol.g > 0.01) { trace(h + hn * 0.004, uSunDir, 60.0, true, id2, lim); if (id2 < 0) E += uSunCol * s; }
-    gl_FragColor = vec4(min(alb * E * 0.3183 + glow, vec3(60.0)), 1.0);
+    gl_FragColor = vec4(min(alb * E * 0.3183 + glow * lamps, vec3(60.0)), 1.0);
   }`;
 
 export class RayTracer {
@@ -96,7 +96,7 @@ export class RayTracer {
     this.camera = camera; this.scale = scale; this.ready = false; this.on = true; this.gtao = gtao;
     this.target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
     const L = lighting, V = (n) => Array.from({ length: n }, () => new THREE.Vector4());
-    this.u = { tTri: { value: null }, tNode: { value: null }, tDepth: { value: gtao.depthTexture }, tNormal: { value: gtao.normalRenderTarget.texture }, uProbe0: L.uProbe0, uProbe1: L.uProbe1, uProbe2: L.uProbe2, uProbe3: L.uProbe3, uProbeMin: L.uProbeMin, uProbeSize: L.uProbeSize, uEarthshine: L.uEarthshine, uLightScale: L.uLightScale,
+    this.u = { tTri: { value: null }, tNode: { value: null }, tDepth: { value: gtao.depthTexture }, tNormal: { value: gtao.normalRenderTarget.texture }, uProbe0: L.uProbe0, uProbe1: L.uProbe1, uProbe2: L.uProbe2, uProbe3: L.uProbe3, uProbeMin: L.uProbeMin, uProbeSize: L.uProbeSize, uEarthshine: L.uEarthshine, uLightScale: L.uLightScale, uZoneN: L.uZoneN, uZoneMin: L.uZoneMin, uZoneMax: L.uZoneMax, uPowerOn: L.uPowerOn, uPower: L.uPower,
       uInvP: { value: camera.projectionMatrixInverse }, uCam: { value: camera.matrixWorld }, uEye: { value: new THREE.Vector3() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0, 0, 0) }, uCapA: { value: V(CAPS) }, uCapB: { value: V(CAPS) }, uCaps: { value: 0 } };
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: GLSL, depthTest: false, depthWrite: false }));
     lighting.uRt.value = this.target.texture;

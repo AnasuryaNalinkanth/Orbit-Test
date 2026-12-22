@@ -77,7 +77,23 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
   };
   const knob = (x, y, r, z = 0.14) => { kit.cyl([x, y, z], [x, y, z + 0.018], r, P.plastic, 18, C(0.1, 0.1, 0.11), r * 0.86); kit.box([x, y + r * 0.45, z + 0.019], [0.003, r * 0.8, 0.003], P.white); };
   const gauge = (x, y, r, z = 0.14) => { kit.cyl([x, y, z], [x, y, z + 0.018], r, P.metal, 28); kit.cyl([x, y, z + 0.018], [x, y, z + 0.0185], r * 0.86, P.white, 28); kit.box([x, y, z + 0.0195], [0.002, r * 0.75, 0.001], P.darkMetal, [0, 0, rng.range(-1.6, 1.6)]); };
-  const pouch = (c, rot, col) => { kit.push(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).setPosition(...c)); kit.soft([0, 0, 0], [0.12, 0.16, 0.022], P.fabric, 0.009, col, c[0] * 9); kit.box([0, 0.02, 0.0125], [0.075, 0.05, 0.001], P.white); kit.pop(); };
+  // a foil food pouch: plump middle, creases running in from flat crimped seams, printed label, filling spout
+  const pouch = (c, rot, col) => {
+    kit.push(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).setPosition(...c)); const W = 0.062, H = 0.082, seam = 0.13, ph = c[0] * 31 + c[1] * 17;
+    for (const side of [1, -1]) {
+      const g = new THREE.PlaneGeometry(2, 2, 44, 56), q = g.attributes.position, uv = g.attributes.uv, tone = new Float32Array(q.count * 3);
+      for (let i = 0; i < q.count; i++) {
+        const u = q.getX(i), v = q.getY(i), eu = Math.max(0, 1 - Math.abs(u) / (1 - seam)), ev = Math.max(0, 1 - Math.abs(v) / (1 - seam)), in01 = Math.min(1, 2.2 * eu) * Math.min(1, 2.2 * ev), e = Math.min(eu, ev), round = Math.sqrt(1 - (1 - in01) ** 2);
+        const pucker = (Math.sin(v * 21 + ph + 3 * u) * Math.exp(-eu * 6) + Math.sin(u * 17 + ph * 2 + 2 * v) * Math.exp(-ev * 6)) * Math.min(1, e * 9), crimp = e <= 0 ? 0.00035 * Math.sin((Math.abs(u) > 1 - seam ? v * H : u * W) * 2600) : 0;
+        q.setXYZ(i, u * W * (1 - 0.05 * round), v * H * (1 - 0.04 * round), side * (0.0004 + 0.0125 * round * (1 + 0.12 * Math.sin(u * 3 + ph) * Math.cos(v * 2.4)) + 0.0011 * pucker) + crimp);
+        uv.setXY(i, u * W, v * H); const k = (e <= 0 ? 0.86 : 1) * (0.94 + 0.06 * pucker); tone.set([col.r * k, col.g * k, col.b * k], i * 3);
+      }
+      if (side < 0) { const x = g.index.array; for (let i = 0; i < x.length; i += 3) [x[i], x[i + 1]] = [x[i + 1], x[i]]; }
+      g.setAttribute('color', new THREE.BufferAttribute(tone, 3)); g.computeVertexNormals(); kit.add(g, P.plastic);
+    }
+    kit.box([0, 0.012, 0.0142], [0.066, 0.05, 0.0008], P.white); for (let i = 0; i < 4; i++) kit.box([-0.004 * (i % 2), 0.028 - i * 0.0105, 0.0148], [0.052 - 0.012 * (i % 3), i ? 0.0024 : 0.005, 0.0004], P.plastic, null, C(0.09, 0.09, 0.1));
+    kit.cyl([0, -0.076, 0], [0, -0.092, 0], 0.0072, P.plastic, 20, SOFT_WHITE); kit.cyl([0, -0.092, 0], [0, -0.100, 0], 0.0092, P.plastic, 24, SOFT_WHITE); kit.pop();
+  };
 
   const B = {
     hatchRim() {},
@@ -155,9 +171,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       for (const x of [-0.2, 0.2]) { // glove ports: a collar, then a crumpled glove floating out
         kit.add(new THREE.TorusGeometry(0.078, 0.012, 10, 28), P.metal, new THREE.Matrix4().makeTranslation(x, -0.12, 0.235));
         kit.cyl([x, -0.12, 0.18], [x, -0.12, 0.236], 0.075, P.darkMetal, 24);
-        const dx = x * 0.25, arm = [[x, -0.12, 0.23], [x + dx * 0.4, -0.14, 0.31], [x + dx, -0.12, 0.38]];
-        for (let i = 0; i < 9; i++) { const t = i / 8, k = 0.062 - 0.02 * t; kit.sphere([x + dx * t, -0.12 - 0.02 * Math.sin(t * 3.1), 0.235 + 0.15 * t], k * (i % 2 ? 0.9 : 1.04), P.fabric, C(0.24, 0.25, 0.28), 14); }
-        for (let f = 0; f < 4; f++) kit.tube([arm[2], [arm[2][0] - 0.03 + f * 0.02, -0.12, 0.42], [arm[2][0] - 0.036 + f * 0.024, -0.135 - 0.008 * f, 0.465]], 0.0095, P.fabric, C(0.24, 0.25, 0.28), 8);
+        kit.sleeve([[x, -0.12, 0.225], [x * 1.05, -0.128, 0.27], [x * 1.09, -0.135, 0.32], [x * 1.10, -0.135, 0.372]], (t, a) => (0.072 - 0.034 * t ** 0.8) * (1 + 0.055 * Math.sin(t * 58) + 0.03 * Math.sin(a * 3 + t * 17)), P.plastic, C(0.03, 0.031, 0.034), 40, 90);
       }
       kit.box([0, -0.245, 0.2], [0.85, 0.05, 0.03], P.darkMetal);
       screen(0.12, 0.07, 'glovebox', new THREE.Matrix4().makeTranslation(0.33, -0.21, 0.217));
@@ -174,16 +188,19 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       kit.box([0, 0, -0.005], [0.5, 0.45, 0.012], P.metal); // reflective back
       for (const x of [-1, 1]) for (const z of [0.012, 0.235]) kit.cyl([x * 0.235, -0.22, z], [x * 0.235, 0.21, z], 0.007, P.metal, 10);
       for (const x of [-1, 1]) for (let i = 0; i < 6; i++) kit.box([x * (0.236 - (i % 2) * 0.009), 0, 0.03 + i * 0.036], [0.003, 0.41, 0.04], P.white, [0, (i % 2 ? 0.5 : -0.5), 0]);
-      const leaf = (at, yaw, len, wid, lift, col) => { // a curved, cupped blade
-        const g = new THREE.PlaneGeometry(wid, len, 4, 7), q = g.attributes.position;
+      const leaf = (at, yaw, len, wid, lift, col) => { // lettuce blade: ruffled edge, sunken midrib with side veins, paler base, darker tip
+        const g = new THREE.PlaneGeometry(wid, len, 16, 26), q = g.attributes.position, tone = new Float32Array(q.count * 3), ph = yaw * 7;
         for (let i = 0; i < q.count; i++) {
-          const t = q.getY(i) / len + 0.5, u = q.getX(i) / wid * 2, w = Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.94)), 0.7);
-          q.setXYZ(i, u * wid * 0.5 * w * (1 + 0.12 * Math.sin(t * 19 + yaw * 7)), t * len * Math.cos(t * lift), t * len * Math.sin(t * lift) + Math.abs(u) * wid * 0.16 * w + 0.003 * Math.sin(t * 23 + u * 5));
+          const t = q.getY(i) / len + 0.5, u = q.getX(i) / wid * 2, au = Math.abs(u), w = 0.10 + 0.90 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.03 + t * 0.95)), 0.62) * (0.45 + 0.55 * Math.min(1, t * 1.7)), ruffle = au ** 3 * t * (Math.sin(t * 27 + ph + u * 2) + 0.6 * Math.sin(t * 51 + ph * 2));
+          const rib = Math.exp(-((u * w / 0.09) ** 2)), side = Math.pow(0.5 + 0.5 * Math.cos((t * 7.5 - au * 1.5) * Math.PI * 2), 10) * (1 - au) * Math.min(1, au * 6), puff = (1 - side) * 0.0016 * Math.sin(t * 40 + ph) * Math.sin(u * 7);
+          const z = au ** 1.6 * wid * 0.20 * w + ruffle * wid * 0.11 - 0.0022 * rib - 0.0011 * side + puff, a = t * lift;
+          q.setXYZ(i, u * wid * 0.5 * w * (1 + 0.05 * Math.sin(t * 33 + ph)), t * len * Math.cos(a) + z * -Math.sin(a) * 0.4, t * len * Math.sin(a) + z);
+          const pale = Math.min(0.85, Math.max(0, 0.75 - t * 2.4) + rib * 0.42 * (1 - t * 0.6) + side * 0.22), d = 0.82 + 0.30 * t + 0.10 * ruffle, base = [0.42, 0.50, 0.22]; tone.set([col.r, col.g, col.b].map((v, k) => (v * d) * (1 - pale) + base[k] * pale), i * 3);
         }
-        g.computeVertexNormals();
+        g.setAttribute('color', new THREE.BufferAttribute(tone, 3)); g.computeVertexNormals();
         const b = g.clone(), ix = b.index.array; for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; b.computeVertexNormals();
         const m = new THREE.Matrix4().makeRotationY(yaw).setPosition(...at);
-        kit.add(g, P.plastic, m, col); kit.add(b, P.plastic, m, col);
+        kit.add(g, P.leaf ?? P.plastic, m); kit.add(b, P.leaf ?? P.plastic, m);
       };
       for (let i = 0; i < 6; i++) {
         const x = -0.135 + (i % 3) * 0.135, z = 0.075 + Math.floor(i / 3) * 0.095, red = i === 1 || i === 5;
@@ -230,7 +247,9 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       kit.frame(p.p, p.facing, [1, 0, 0]);
       for (const x of [-0.2, 0.2]) { kit.box([x, 0, -0.265], [0.05, 0.95, 0.03], P.metal); for (const y of [-0.4, 0.4]) kit.cyl([x, y, -0.25], [x, y, -0.2], 0.022, P.plastic, 14, RUBBER); }
       kit.box([0, 0, -0.185], [0.48, 0.9, 0.025], P.metal);
-      kit.soft([0, 0.12, -0.02], [0.24, 0.5, 0.3], P.plastic, 0.05, SOFT_WHITE); // flywheel housing
+      { const s = new THREE.Shape(); s.moveTo(-0.13, -0.15); s.lineTo(0.31, -0.15); s.quadraticCurveTo(0.375, -0.15, 0.37, -0.09); s.absarc(0.2, -0.01, 0.17, -0.45, 2.1, false); s.quadraticCurveTo(0.03, 0.132, -0.08, 0.128); s.quadraticCurveTo(-0.13, 0.125, -0.13, 0.08); s.closePath(); // side view: y along, z up
+        const g = new THREE.ExtrudeGeometry(s, { depth: 0.20, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 5, curveSegments: 28 }).translate(0, 0, -0.10); kit.add(g, P.plastic, new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)), SOFT_WHITE);
+        for (const q of [-1, 1]) { kit.cyl([q * 0.112, 0.2, -0.01], [q * 0.119, 0.2, -0.01], 0.135, P.plastic, 64, GREY); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; kit.cyl([q * 0.119, 0.2 + Math.cos(a) * 0.122, -0.01 + Math.sin(a) * 0.122], [q * 0.122, 0.2 + Math.cos(a) * 0.122, -0.01 + Math.sin(a) * 0.122], 0.005, P.metal, 12); } } }
       kit.box([0, 0.12, 0.132], [0.16, 0.3, 0.01], P.plastic, null, GREY);
       for (let i = 0; i < 9; i++) kit.box([0, 0.0 + i * 0.03, 0.138], [0.13, 0.012, 0.006], P.plastic, null, BLACK);
       for (const s of [-1, 1]) { // cranks and strapped pedals
@@ -271,7 +290,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       kit.box([-0.05, 0.25, 0.022], [0.24, 0.32, 0.012], P.metal); // tray with magnets, cutlery and scissors
       for (const [x, k] of [[-0.12, 0], [-0.07, 1], [-0.02, 2]]) { kit.cyl([x, 0.13, 0.034], [x, 0.29, 0.034], 0.0042, P.metal, 8); if (k === 1) for (let q = -1; q < 2; q++) kit.cyl([x + q * 0.006, 0.29, 0.034], [x + q * 0.006, 0.34, 0.034], 0.0016, P.metal, 6); else kit.soft([x, 0.32, 0.034], [0.028, 0.06, 0.006], P.metal, 0.003); }
       for (const s of [-1, 1]) { kit.torus([0.035 + s * 0.017, 0.16, 0.034], 0.015, 0.0035, P.plastic, [0, 0, 1], C(0.75, 0.2, 0.08), 18); kit.box([0.035 - s * 0.006, 0.24, 0.034 + s * 0.001], [0.01, 0.13, 0.002], P.metal, [0, 0, s * 0.1]); }
-      for (const [x, y, col] of [[0.23, -0.32, C(0.7, 0.12, 0.08)], [0.24, 0.12, C(0.12, 0.3, 0.1)]]) { kit.cyl([x, y, 0.014], [x, y, 0.12], 0.024, P.plastic, 18, col); kit.cyl([x, y, 0.12], [x, y, 0.15], 0.011, P.plastic, 12, SOFT_WHITE, 0.006); } // sauce bottles
+      for (const [x, y, col] of [[0.23, -0.32, C(0.7, 0.12, 0.08)], [0.24, 0.12, C(0.12, 0.3, 0.1)]]) { for (const [pts, m] of [[[[0, 0], [0.022, 0], [0.0245, 0.003], [0.025, 0.03], [0.0232, 0.052], [0.0245, 0.075], [0.0235, 0.092], [0.016, 0.104], [0.0125, 0.107], [0, 0.107]], col], [[[0, 0.105], [0.0145, 0.105], [0.0150, 0.107], [0.0145, 0.119], [0.0105, 0.123], [0.0062, 0.134], [0.0034, 0.150], [0.0016, 0.151], [0, 0.151]], SOFT_WHITE]]) kit.add(new THREE.LatheGeometry(pts.map((q) => new THREE.Vector2(...q)), 36).rotateX(Math.PI / 2), P.plastic, new THREE.Matrix4().makeTranslation(x, y, 0.014), m); kit.sleeve([[x, y, 0.05], [x, y, 0.085]], () => 0.0254, P.plastic, C(0.85, 0.84, 0.78), 36, 2); } // sauce bottles
       kit.soft([-0.23, 0.42, 0.05], [0.12, 0.09, 0.07], P.fabric, 0.02, C(0.55, 0.72, 0.82), 2); kit.soft([-0.23, 0.42, 0.095], [0.05, 0.03, 0.035], P.fabric, 0.012, C(0.95, 0.95, 0.95), 5); // wipes
       kit.pop();
     },

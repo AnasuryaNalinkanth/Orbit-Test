@@ -130,6 +130,29 @@ export function room(sr, seconds, damp, seed = 3) {
   for (let i = 0; i < d.length; i++) { lp += (rng.next() * 2 - 1 - lp) * (1 - damp * 0.8); d[i] = lp * (1 - i / d.length) ** (2.5 + damp * 3) * Math.min(1, i / 40); } return d;
 }
 
+/** One round of an alarm, made to loop. Each has its own pitch and pace, so they can be told apart with eyes closed. */
+export function alarm(sr, id) {
+  const [period, pulses, f, len, bright] = { power: [2.4, 1, 208, 1.15, 0.5], air: [1.11, 2, 587, 0.17, 0.35], orbit: [0.5, 1, 1245, 0.13, 0.2] }[id], d = make(sr, period);
+  for (let p = 0; p < pulses; p++) { const at = Math.floor(p * 0.27 * sr); for (let i = 0; i < len * sr; i++) { const t = i / sr, e = Math.min(1, t / 0.012) * Math.min(1, (len - t) / 0.03), w = TAU * f * (id === 'power' ? 1 - 0.05 * t / len : 1) * t; d[at + i] += e * (Math.sin(w) + bright * Math.sin(2 * w) + bright * 0.6 * Math.sin(3 * w)); } }
+  return peak(d, 0.9);
+}
+/** Nadia's call: two warm, cheerful notes. Always exactly the same. */
+export function call(sr) {
+  const d = make(sr, 2.6);
+  for (const [at, f] of [[0, 659.25], [0.24, 987.77]]) for (const [m, g, t] of [[1, 1, 0.75], [2, 0.28, 0.4], [3.01, 0.1, 0.18], [0.5, 0.18, 0.6]]) for (let i = Math.floor(at * sr); i < d.length; i++) { const s = i / sr - at; d[i] += g * Math.sin(TAU * f * m * s) * Math.min(1, s / 0.006) * Math.exp(-s / t); }
+  return fade(peak(d), sr, 0.3);
+}
+/** The Meridian ring: a very low note, felt more than heard. Loops. */
+export function ringNote(sr, seconds = 8) {
+  const d = make(sr, seconds); for (const [f, g, b] of [[36, 1, 0.125], [54, 0.45, 0.25], [72.25, 0.3, 0.375], [108, 0.1, 0.5]]) { const ph = f * 1.3; for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] += g * Math.sin(TAU * f * t + ph) * (0.75 + 0.25 * Math.sin(TAU * b * t + ph)); } } return peak(d);
+}
+/** A blade through webbing, take n: 1 a rasp, 2 a rip, 3 a snap. */
+export function strap(sr, n) {
+  const rng = new RNG(70 + n), len = [0.42, 0.5, 0.35][n - 1], d = make(sr, len + 0.15);
+  for (let t = 0; t < len; t += rng.range(0.006, 0.016) * (n === 2 ? 0.6 : 1)) { const s = filter(noise(rng, Math.floor(sr * 0.012)), sr, 'band', rng.range(900, 2600) * (n === 2 ? 1.4 : 1), 1.2); for (let i = 0; i < s.length; i++) s[i] *= Math.exp(-i / sr / 0.003); mix(d, s, rng.range(0.4, 1) * Math.sin(Math.PI * Math.min(1, t / len + 0.08)) ** 0.6, Math.floor(t * sr)); }
+  peak(d, n === 3 ? 0.5 : 0.9); if (n === 3) mix(d, strike(sr, 'fabric', { size: 0.35, seed: 8 }), 1, Math.floor(0.2 * sr)); return fade(peak(d), sr);
+}
+
 /** Slow, sparse music: soft tones that swell in and out of a wide open chord. */
 export function pad(sr, notes, seconds = 26, seed = 9) {
   const rng = new RNG(seed), d = make(sr, seconds);

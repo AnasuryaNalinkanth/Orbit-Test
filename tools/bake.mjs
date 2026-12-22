@@ -1,6 +1,7 @@
 // Export -> compile -> path trace -> public/bake/. Usage: npm run bake [-- spp bounces]
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exportScene } from './export-scene.mjs';
@@ -10,6 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'bake');
 const spp = +(process.argv[2] || 768), bounces = +(process.argv[3] || 5);
 
+os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); // leave the computer usable; the tracer inherits this
 const s = exportScene();
 const exe = buildBaker();
 fs.mkdirSync(OUT, { recursive: true });

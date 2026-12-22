@@ -10,7 +10,7 @@ const SR = 32000, TAKE_COUNT = 5, BREATHS = [1, 1.5, 2.3];
 const CONTACT = new Set(['grab', 'release', 'hands', 'bump', 'latch', 'hook', 'bolt', 'hatch', 'drawer', 'click']); // felt through the gloves in vacuum
 const LEVEL = { grab: 0.22, release: 0.12, hands: 0.09, bump: 0.5, click: 0.16, latch: 0.4, hook: 0.3, bolt: 0.3, hatch: 0.5, drawer: 0.3, servo: 0.05, creak: 0.16, tick: 0.1 };
 const MADE_OF = { pen: 'plastic', 'tape roll': 'plastic', flashlight: 'metal', 'drink pouch': 'fabric', checklist: 'fabric', wrench: 'metal', camera: 'plastic', headphones: 'plastic', notebook: 'fabric', 'food packet': 'fabric', 'water droplet': null };
-export const DEFAULT_VOLUME = { ambience: 0.8, effects: 0.9, radio: 0.9, music: 0.6 };
+export const DEFAULT_VOLUME = { ambience: 0.8, effects: 0.9, alarms: 0.8, radio: 0.9, music: 0.6 };
 
 export class AudioEngine {
   constructor(station, { preload = true } = {}) {
@@ -35,6 +35,7 @@ export class AudioEngine {
     for (const v of voices) add(`voice-${v}`, 'voice', SR, v);
     this.station.zones.forEach((z, i) => { const a = z.acoustic ?? { size: 0.4, damp: 0.5 }; for (const c of 'LR') add(`room${i}${c}`, 'room', SR, 0.25 + a.size * 1.2, a.damp, i * 2 + (c === 'L' ? 1 : 2)); });
     BREATHS.forEach((s, i) => { add(`in${i}`, 'breath', SR, false, s, 11 + i); add(`out${i}`, 'breath', SR, true, s, 21 + i); });
+    for (const a of ['power', 'air', 'orbit']) add(`alarm-${a}`, 'alarm', SR, a); add('call', 'call', SR); add('ring', 'ringNote', SR); for (const n of [1, 2, 3]) add(`strap-${n}`, 'strap', SR, n);
     add('rush-out', 'rush', SR, 7, 3); add('rush-in', 'rush', SR, 5, 4);
     add('music-earth', 'pad', SR, [73.4, 110, 164.8, 246.9, 370], 28, 9); add('music-hatch', 'pad', SR, [55, 82.4, 123.5, 185, 277.2], 28, 12);
     return (this.ready = Promise.all(want));
@@ -50,9 +51,9 @@ export class AudioEngine {
     this.started = true; const ctx = (this.ctx = new AC({ sampleRate: SR })), gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
     this.limiter = ctx.createDynamicsCompressor(); Object.entries({ threshold: -9, knee: 6, ratio: 20, attack: 0.002, release: 0.18 }).forEach(([k, v]) => { this.limiter[k].value = v; });
     this.output = gain(0.8, ctx.destination); this.limiter.connect(this.output); this.master = gain(0.9, this.limiter);
-    this.helmet = ctx.createBiquadFilter(); this.helmet.type = 'lowpass'; this.helmet.frequency.value = 20000; this.helmet.connect(this.master);
+    this.helmet = ctx.createBiquadFilter(); this.helmet.type = 'lowpass'; this.helmet.frequency.value = 15900; this.helmet.connect(this.master);
     this.cabin = gain(1, this.helmet); this.suit = gain(0, this.master);
-    this.bus = { ambience: [gain(1, this.cabin), gain(1, this.suit)], effects: [gain(1, this.cabin), gain(1, this.suit)], radio: [gain(1, this.master)], music: [gain(1, this.master)] };
+    this.bus = { ambience: [gain(1, this.cabin), gain(1, this.suit)], effects: [gain(1, this.cabin), gain(1, this.suit)], alarms: [gain(1, this.cabin)], radio: [gain(1, this.master)], music: [gain(1, this.master)] };
     for (const k in this.bus) this.setVolume(k, this.volume[k]);
     this.#prepare().then(() => this.#ambience());
   }
@@ -84,7 +85,8 @@ export class AudioEngine {
     if (L.positionX) { [['positionX', p.x], ['positionY', p.y], ['positionZ', p.z], ['forwardX', -e[8]], ['forwardY', -e[9]], ['forwardZ', -e[10]], ['upX', e[4]], ['upY', e[5]], ['upZ', e[6]]].forEach(([k, v]) => { L[k].value = v; }); } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(-e[8], -e[9], -e[10], e[4], e[5], e[6]); }
     this.eva = eva; this.suited = suited; const room = this.rooms.at(p); if (room !== this.room) this.#enter(room);
     const air = eva ? 0 : this.pressure; // no air, no sound; the helmet dulls whatever is left
-    this.cabin.gain.setTargetAtTime(Math.sqrt(air) * (suited ? 0.45 : 1), t, 0.15); this.helmet.frequency.setTargetAtTime(suited ? 900 : 20000, t, 0.15); this.suit.gain.setTargetAtTime(suited ? 1 : 0, t, 0.3);
+    this.cabin.gain.setTargetAtTime(Math.sqrt(air) * (suited ? 0.45 : 1), t, 0.15); this.helmet.frequency.setTargetAtTime(Math.min(suited ? 900 : 15900, 15900 * 0.022 ** (this.dull ?? 0)), t, 0.15); // dull: ears still waking up
+    this.suit.gain.setTargetAtTime(suited ? 1 : 0, t, 0.3);
     if (!this.live) return;
     const out = Math.sin(breath) > 0; if (suited && out !== this._out) { const s = Math.PI / (1.3 + 1.8 * effort) * 0.85, i = BREATHS.reduce((b, v, k) => (Math.abs(v - s) < Math.abs(BREATHS[b] - s) ? k : b), 0); this.#one(this.#buf(`${out ? 'out' : 'in'}${i}`), 0.05 + 0.13 * effort, this.bus.effects[1]); } this._out = out;
     // the hull creaks while it warms or cools, for about two minutes after sunrise and sunset
@@ -114,6 +116,13 @@ export class AudioEngine {
     if (name === 'warning') return this.#tones([1175, 880, 1175, 880], 0.05, 0.16, this.bus.effects[this.suited ? 1 : 0]);
     return LEVEL[name] ? this.#hit(name, LEVEL[name] * Math.min(1.4, strength), p, CONTACT.has(name)) : null;
   }
+  /** A sound that loops at a place until stopped: { level(x), stop() }. Quieter and duller through hatches, like everything else. */
+  loopAt(key, p, gain, bus = 'effects', ref = 0.7) {
+    if (!this.live || !this.lib.has(key)) return null; const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = this.#buf(key); s.loop = true; g.gain.value = 0; s.connect(g).connect(panner(ctx, p, ref)).connect(this.bus[bus][0]); s.start();
+    return { level: (x) => g.gain.setTargetAtTime(gain * x, ctx.currentTime, 0.12), stop: () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.04); s.stop(ctx.currentTime + 0.4); } };
+  }
+  /** A single prepared sound at a place. */
+  once(key, p, gain, bus = 'effects') { return this.live ? this.#one(this.#buf(key), gain, p ? panner(this.ctx, p, 0.7, this.bus[bus][0]) : this.bus[bus][0]) : null; }
   /** Something loose knocked against the station: what it is made of sets the sound, how hard sets the loudness. */
   impact(p, impulse, name) { const m = name in MADE_OF ? MADE_OF[name] : 'plastic'; if (m) this.#hit(`hit-${m}`, Math.min(0.35, 0.02 + impulse * 1.6), p, false); }
   #tones(freqs, gain, dur, to = this.bus.effects[0]) {
@@ -125,13 +134,15 @@ export class AudioEngine {
 
   // ---- radio: lines wait their turn; onLine(who, text) shows the subtitle and onLine(null) clears it
   say(lines) { for (const [who, text] of lines) this.queue.push({ who, text, voice: this.#job('murmur', SR, text, { pitch: PITCH[who] ?? 120, seed: text.length }) }); }
+  /** Dev speaks: heard from inside his own head, without the radio's beeps. */
+  speak(text, who = 'Dev') { this.queue.push({ who, text, own: true, voice: this.#job('murmur', SR, text, { pitch: 118, seed: text.length }) }); }
   chatter() { if (!this.queue.length && !this.talking) this.say([COMMS[(this.said = (this.said ?? -1) + 1) % COMMS.length]]); }
   #talk() {
     if (this.talking || !this.queue.length || !this.live) return; const l = this.queue.shift(); this.talking = true;
     l.voice.then((d) => {
-      const b = this.ctx.createBuffer(1, d.length, SR), s = this.ctx.createBufferSource(), g = this.ctx.createGain(); b.copyToChannel(d, 0); s.buffer = b; g.gain.value = 0.13; s.connect(g).connect(this.bus.radio[0]);
-      this.#tones([2525], 0.02, 0.1, this.bus.radio[0]); this.onLine?.(l.who, l.text); s.start(this.ctx.currentTime + 0.15);
-      s.onended = () => { this.#tones([2475], 0.02, 0.1, this.bus.radio[0]); setTimeout(() => { this.talking = false; if (!this.queue.length) this.onLine?.(null); }, 700); }; // the audio clock stops while paused, and so does the line
+      const b = this.ctx.createBuffer(1, d.length, SR), s = this.ctx.createBufferSource(), g = this.ctx.createGain(); b.copyToChannel(d, 0); s.buffer = b; g.gain.value = l.own ? 0.09 : 0.13; if (l.own) s.playbackRate.value = 0.96; s.connect(g).connect(this.bus.radio[0]);
+      if (!l.own) this.#tones([2525], 0.02, 0.1, this.bus.radio[0]); this.onLine?.(l.who, l.text); s.start(this.ctx.currentTime + 0.15);
+      s.onended = () => { if (!l.own) this.#tones([2475], 0.02, 0.1, this.bus.radio[0]); setTimeout(() => { this.talking = false; if (!this.queue.length) this.onLine?.(null); }, l.own ? 1400 : 700); }; // the audio clock stops while paused, and so does the line
     });
   }
 }
@@ -139,4 +150,4 @@ export class AudioEngine {
 const read = () => { try { return JSON.parse(localStorage.getItem('volume')) ?? {}; } catch { return {}; } };
 const write = (v) => { try { localStorage.setItem('volume', JSON.stringify(v)); } catch { /* private window: not remembered */ } };
 function place(n, p) { const [x, y, z] = p.x === undefined ? p : [p.x, p.y, p.z]; if (n.positionX) { n.positionX.value = x; n.positionY.value = y; n.positionZ.value = z; } else n.setPosition(x, y, z); }
-function panner(ctx, p, ref) { const n = ctx.createPanner(); n.panningModel = 'HRTF'; n.distanceModel = 'inverse'; n.refDistance = ref; n.rolloffFactor = 1.2; place(n, p); return n; }
+function panner(ctx, p, ref, to = null) { const n = ctx.createPanner(); n.panningModel = 'HRTF'; n.distanceModel = 'inverse'; n.refDistance = ref; n.rolloffFactor = 1.2; place(n, p); if (to) n.connect(to); return n; }

@@ -2,6 +2,7 @@
 // shell batched per module × material, luminaires, handrails (instanced),
 // hatch rims, windows with frame reveals, and the MLI-wrapped pressure hulls.
 
+import { patchLamps } from './materials.js';
 import * as THREE from 'three';
 import { buildSurfaceMeshes, lightQuads } from '../scene/geometry.js';
 import { MODULES, CUPOLA, makeFrame } from '../scene/stationDef.js';
@@ -44,7 +45,7 @@ export function buildStationMeshes(station, mats, { glassMaterial }) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setIndex(idx);
-    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(g, patchLamps(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
     mesh.name = 'luminaires';
     root.add(mesh);
     // housings around each luminaire, set just behind the glowing panel
@@ -166,6 +167,8 @@ export function buildStationMeshes(station, mats, { glassMaterial }) {
   }
   // no hull may cut into a neighbouring module's cabin (node end caps reach into each other)
   const cabins = station.zones.map((z) => new THREE.Box3(new THREE.Vector3(...z.min), new THREE.Vector3(...z.max)).expandByScalar(0.06));
+  // nor close a doorway: the way through every hatch stays clear
+  for (const c of station.connections) cabins.push(new THREE.Box3().setFromPoints([new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)]));
   for (const mesh of hullGroup.children) {
     const g = mesh.geometry, pos = g.attributes.position, idx = g.index.array, keep = [];
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), m = new THREE.Vector3();
@@ -233,7 +236,7 @@ function hullGeometry(F, R, length, cutouts, endHoleR) {
   // end caps (shallow domes), optional central hatch hole on the +u end
   for (const sgn of [-1, 1]) {
     const base = pos.length / 3;
-    const rings = 6;
+    const rings = 24;
     for (let rr = 0; rr <= rings; rr++) {
       const t = rr / rings, rad = R * (1 - t), bulge = 0.35 * Math.sin(t * Math.PI / 2);
       for (const [c, s, a] of r0) { pos.push(...F.p(sgn * (length / 2 + bulge), c * rad, s * rad)); nor.push(...F.d(sgn * (0.3 + t), c * (1 - t), s * (1 - t))); uv.push(c * rad / 2, s * rad / 2); }

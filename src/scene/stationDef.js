@@ -260,6 +260,7 @@ export function buildStation(seed = STATION_SEED) {
     }
   }
 
+  const connections = []; // the clear space inside every tunnel
   // --- tunnels (vestibules) between openings ---------------------------------
   const modById = Object.fromEntries(MODULES.map((m) => [m.id, m]));
   for (const t of TUNNELS) {
@@ -276,6 +277,7 @@ export function buildStation(seed = STATION_SEED) {
   }
 
   function tube(F, len, half, mat, id, module, { capEnd = false } = {}) {
+    { const a = F.p(-len / 2, -half * 0.98, -half * 0.98), b = F.p(len / 2, half * 0.98, half * 0.98); connections.push({ id, min: a.map((v, i) => Math.min(v, b[i])), max: a.map((v, i) => Math.max(v, b[i])) }); }
     const sides = [
       { n: F.U, v: -half, name: 'floor' }, { n: mul(F.U, -1), v: half, name: 'ceil' },
       { n: F.S, w: -half, name: 'left' }, { n: mul(F.S, -1), w: half, name: 'right' },
@@ -412,8 +414,8 @@ export function buildStation(seed = STATION_SEED) {
   props.push({ type: 'veggie', module: 'destiny', p: P('destiny', 1.0, 0.05, -0.88), facing: [0, 0, 1] });
   props.push({ type: 'fluidsRack', module: 'destiny', p: P('destiny', -0.2, 0.0, -0.9), facing: [0, 0, 1] });
   props.push({ type: 'bike', module: 'destiny', p: P('destiny', -3.2, -0.82, 0), facing: [0, 1, 0] });
-  props.push({ type: 'workstation', module: 'destiny', p: P('destiny', 0.6, 0.55, 0.86), facing: [0, -0.3, -1] });
-  props.push({ type: 'workstation', module: 'destiny', p: P('destiny', 3.2, 0.4, -0.85), facing: [0, -0.2, 1] });
+  props.push({ type: 'workstation', module: 'destiny', p: P('destiny', 0.6, 0.30, 0.85), facing: [0, -0.3, -1] });
+  props.push({ type: 'workstation', module: 'destiny', p: P('destiny', 3.2, 0.18, -0.84), facing: [0, -0.2, 1] });
   props.push({ type: 'galleyTable', module: 'unity', p: P('unity', -0.9, -0.55, 0), facing: [0, 1, 0] });
   props.push({ type: 'foodWarmer', module: 'unity', p: P('unity', -1.9, 0.2, 0.9), facing: [0, 0, -1] });
   props.push({ type: 'commsStation', module: 'unity', p: P('unity', 1.4, 0.9, -0.2), facing: [0, -1, 0] });
@@ -433,8 +435,8 @@ export function buildStation(seed = STATION_SEED) {
     { id: 'glovebox', kind: 'experiment', p: P('destiny', -1.6, 0.0, 0.55), label: 'Microgravity glovebox', text: '' },
     { id: 'veggie', kind: 'experiment', p: P('destiny', 1.0, 0.05, -0.6), label: 'Plant growth chamber', text: '' },
     { id: 'fluids', kind: 'experiment', p: P('destiny', -0.2, 0.0, -0.6), label: 'Capillary flow experiment', text: '' },
-    { id: 'ws-destiny-1', kind: 'terminal', p: P('destiny', 0.6, 0.55, 0.6), label: 'Station support computer', text: '' },
-    { id: 'ws-destiny-2', kind: 'terminal', p: P('destiny', 3.2, 0.4, -0.6), label: 'Orbit & navigation display', text: '' },
+    { id: 'ws-destiny-1', kind: 'terminal', p: P('destiny', 0.6, 0.30, 0.6), label: 'Station support computer', text: '' },
+    { id: 'ws-destiny-2', kind: 'terminal', p: P('destiny', 3.2, 0.18, -0.6), label: 'Orbit & navigation display', text: '' },
     { id: 'comms', kind: 'comms', p: P('unity', 1.4, 0.65, -0.2), label: 'Amateur radio station', text: '' },
     { id: 'galley', kind: 'galley', p: P('unity', -0.9, -0.3, 0), label: 'Galley table', text: '' },
     { id: 'bike', kind: 'exercise', p: P('destiny', -3.2, -0.55, 0), label: 'Cycle ergometer', text: '' },
@@ -450,7 +452,7 @@ export function buildStation(seed = STATION_SEED) {
   }
 
   return {
-    seed, surfaces, colliders, lights, rails, windows, props, zones, interactables, frames,
+    seed, surfaces, colliders, lights, rails, windows, props, zones, connections, interactables, frames,
     spawn: { p: P('destiny', 2.9, 0.1, 0.0), lookAt: P('destiny', -3, 0.0, 0) },
     cupolaCenter: zones.find((z) => z.id === 'cupola').center,
     evaHatch: { p: F.crewlock.p(1.15, 0, 0), n: Z },

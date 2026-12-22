@@ -22,7 +22,26 @@ export const lighting = {
   uLightScale: { value: 1.0 },
   uAO: { value: null }, uAoOn: { value: 0 }, uRt: { value: null }, uRtOn: { value: 0 }, uRtRes: { value: new THREE.Vector2(1, 1) }, // screen-space occlusion, rendered before the scene
   uDetail: { value: null }, uSmudge: { value: null },
+  uPowerOn: { value: 0 }, uPower: { value: Array.from({ length: MAX_ZONES }, () => new THREE.Vector3(1, 1, 1)) }, // lamps failing or turning red, room by room
 };
+/** The colour each room's lamps have left, 1 when all is well. Costs nothing while uPowerOn is 0. Needs the zone uniforms. */
+export const POWER_GLSL = /* glsl */ `
+  uniform float uPowerOn; uniform vec3 uPower[${MAX_ZONES}];
+  vec3 lampPower(vec3 p) {
+    if (uPowerOn < 0.5) return vec3(1.0);
+    float best = 1e9; vec3 c = vec3(1.0);
+    for (int i = 0; i < uZoneN; i++) { vec3 o = max(max(uZoneMin[i] - p, p - uZoneMax[i]), vec3(0.0)); float e = dot(o, o); if (e < best) { best = e; c = uPower[i]; } }
+    return c;
+  }`;
+export const ZONES_GLSL = `uniform int uZoneN; uniform vec3 uZoneMin[${MAX_ZONES}], uZoneMax[${MAX_ZONES}];`;
+/** A plain glowing material (lamp panels) that follows its room's power. */
+export function patchLamps(mat) {
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uZoneN: lighting.uZoneN, uZoneMin: lighting.uZoneMin, uZoneMax: lighting.uZoneMax, uPowerOn: lighting.uPowerOn, uPower: lighting.uPower });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + ZONES_GLSL + POWER_GLSL).replace('#include <color_vertex>', '#include <color_vertex>\nif (uPowerOn > 0.5) { vec3 lp = lampPower((modelMatrix * vec4(position, 1.0)).xyz); vColor.rgb *= lp * vec3(0.42, 0.42 * smoothstep(0.0, 0.4, lp.g / max(lp.r, 1e-5)) + 0.02, 0.42 * smoothstep(0.0, 0.4, lp.b / max(lp.r, 1e-5)) + 0.01); } // a dim lamp keeps its colour instead of burning out');
+  };
+  return mat;
+}
 
 // three's PMREM lookup, retargeted at one layer of the per-module texture array
 const LAYERED_PMREM = (() => {
@@ -77,7 +96,7 @@ export function patchMaterial(mat, opts = {}) {
     });
     shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', SHADOW_PARS);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWorldP;\nvarying vec2 vDetailUv;\nvarying vec3 vLocalP;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorldP;\nvarying vec2 vDetailUv;\nvarying vec3 vLocalP;\n#ifndef EXTERIOR\nvarying vec3 vPower;\n' + ZONES_GLSL + POWER_GLSL + '\n#endif')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
         vec4 wpP = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
@@ -85,6 +104,9 @@ export function patchMaterial(mat, opts = {}) {
         #endif
         wpP = modelMatrix * wpP;
         vWorldP = wpP.xyz;
+        #ifndef EXTERIOR
+          vPower = lampPower(vWorldP); // by corner, so the light fades from room to room through a hatchway
+        #endif
         vDetailUv = uv;
         vLocalP = transformed;`);
     shader.fragmentShader = shader.fragmentShader
@@ -94,8 +116,13 @@ export function patchMaterial(mat, opts = {}) {
         uniform float uProbeOn, uLightScale, uDetailStrength, uSmudgeAmt; uniform vec2 uDetailScale;
         uniform highp sampler3D uProbe0, uProbe1, uProbe2, uProbe3;
         uniform sampler2D uDetail, uSmudge, uAO, uRt; uniform float uAoOn, uRtOn; uniform vec2 uRtRes;
+        #ifdef EXTERIOR
+          #define LAMP_POWER 1.0
+        #else
+          #define LAMP_POWER vPower
+        #endif
         #ifndef EXTERIOR
-          uniform mediump sampler2DArray uEnvArray;
+          uniform mediump sampler2DArray uEnvArray; varying vec3 vPower; uniform float uPowerOn; uniform vec3 uPower[${MAX_ZONES}];
           uniform int uZoneN; uniform vec3 uZoneMin[${MAX_ZONES}], uZoneMax[${MAX_ZONES}], uZonePos[${MAX_ZONES}];
         #endif
         vec3 probeIrradiance(vec3 p, vec3 n, out float earthVis) {
@@ -113,7 +140,7 @@ export function patchMaterial(mat, opts = {}) {
             vec3 p = clamp(vWorldP, uZoneMin[i] + 0.02, uZoneMax[i] - 0.02);
             vec3 inv = 1.0 / (d + vec3(equal(d, vec3(0.0))) * 1e-5);
             vec3 t = max((uZoneMin[i] - p) * inv, (uZoneMax[i] - p) * inv);
-            return layerCubeUV(float(i), p + d * min(t.x, min(t.y, t.z)) - uZonePos[i], rough).rgb;
+            return layerCubeUV(float(i), p + d * min(t.x, min(t.y, t.z)) - uZonePos[i], rough).rgb * (uPowerOn > 0.5 ? uPower[i] : vec3(1.0));
           }
           float gMetal = 0.0; // paint blurs what it mirrors much more than bare metal does
           vec3 roomCapture(vec3 d, float rough);
@@ -180,12 +207,12 @@ export function patchMaterial(mat, opts = {}) {
         }`)
       .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps
         .replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '/* diffuse IBL disabled: indirect diffuse comes from the bake */')
-        .replace('irradiance += lightMapIrradiance;', 'irradiance += lightMapIrradiance * uLightScale + lightMapTexel.a * uEarthshine;')
+        .replace('irradiance += lightMapIrradiance;', 'irradiance += lightMapIrradiance * uLightScale * LAMP_POWER + lightMapTexel.a * uEarthshine;')
         .replace('#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )', `#ifdef EXTERIOR
           { vec3 wn = inverseTransformDirection( normal, viewMatrix ); irradiance += uEarthshine * (2.77 * pow(max(0.5 * (1.0 - wn.y), 0.0), 1.62) + 0.12); } // Earth fills a 70 degree cone below; the constant is light bounced off the station
         #elif !defined( USE_LIGHTMAP )
           { float ev; vec3 wn = inverseTransformDirection( normal, viewMatrix );
-            irradiance += probeIrradiance( vWorldP, wn, ev ) * uLightScale + ev * uEarthshine; }
+            irradiance += probeIrradiance( vWorldP, wn, ev ) * uLightScale * LAMP_POWER + ev * uEarthshine; }
         #endif
         #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )`));
   };
@@ -236,6 +263,8 @@ export function createStationMaterials(tex, lightmap) {
     blueRail: std('rail'),
     plastic: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.0 }),
     cable: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.0 }),
+    rubber: new THREE.MeshStandardMaterial({ color: 0x1d1e21, roughness: 0.55 }),
+    leaf: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.72, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.25, 0.35, 0.12) }),
     glassDark: new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 0.08, metalness: 0.0 }),
     visor: new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.06, metalness: 1.0 }),
   };

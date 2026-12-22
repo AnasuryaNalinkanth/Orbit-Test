@@ -47,8 +47,10 @@ export class Interaction {
       const hand = o.clone().addScaledVector(dir, 0.45).addScaledVector(new THREE.Vector3(0.12, -0.12, 0).applyQuaternion(cam.quaternion), 1);
       const v = hand.clone().sub(this.lastHand).divideScalar(Math.max(dt, 1e-3));
       this.lastHand.copy(hand);
+      if (this.reachOut) hand.lerp(this.reachOut.p, this.reachOut.k); // working with the thing in hand
       f.holdAt(hand, cam.quaternion, v);
-      this.prompt.textContent = `Holding ${f.items[f.held].name} — click to release, hold Space-push to throw`;
+      const use = this.focus = this.useHeld?.(o, dir) ?? null; if (use) { this.prompt.textContent = `${use.label} — E to ${use.verb}`; return; }
+      this.prompt.textContent = (this.heldFor += dt) > 4 ? '' : `Holding ${f.items[f.held].name} — click to release, hold Space-push to throw`;
       return;
     }
     if (this.mode === 'arm') { this.updateArm(dt); return; }
@@ -56,6 +58,7 @@ export class Interaction {
     // focus: nearest interactable roughly under the crosshair
     let best = null, bs = 0.0;
     for (const it of this.items) {
+      if (it.on && !it.on()) continue;
       const to = it.v.clone().sub(o); const dist = to.length();
       if (dist > REACH + 0.6) continue;
       const s = to.normalize().dot(dir);
@@ -70,7 +73,7 @@ export class Interaction {
       this.prompt.textContent = it.liquid ? 'Water droplet — click to catch it' : `${it.name} — click to grab`;
       this.focus = null;
     } else if (best) {
-      this.prompt.textContent = `${best.label} — E to ${verb(best.kind)}`;
+      this.prompt.textContent = `${best.label} — E to ${best.verb ?? verb(best.kind)}`;
     } else this.prompt.textContent = '';
     // Earth feature identification: look out of a window with the camera (or just look) and hold E
     this.earthCtx = earthCtx;
@@ -81,7 +84,7 @@ export class Interaction {
     if (f.held >= 0) { f.release(this.player.vel.clone(), null); this.audio?.play('release'); return; }
     if (this.focusFloat >= 0) {
       const it = f.items[this.focusFloat];
-      f.grab(this.focusFloat);
+      f.grab(this.focusFloat); this.heldFor = 0;
       this.lastHand.copy(this.camera.position);
       this.audio?.play('grab');
       if (it.liquid) this.notify('A trembling sphere of water: surface tension holds it together.');
@@ -104,12 +107,13 @@ export class Interaction {
 
   key(e) {
     if (e.code === 'Escape') { this.hide(); this.mode = null; this.player.lookEnabled = true; return; }
-    if (e.code === 'KeyG') { this.identifyEarth(); return; }
+    if (e.code === 'KeyG' && !this.story) { this.identifyEarth(); return; }
     if (e.code !== 'KeyE') return;
     if (this.mode === 'arm') { this.mode = null; this.player.enabled = true; this.hide(); this.notify('Robotics workstation released.'); return; }
     if (this.isBusy?.()) return; // holding E works on a spacewalk task
     const it = this.focus;
-    if (!it) { this.identifyEarth(); return; }
+    if (!it) { if (!this.story) this.identifyEarth(); return; }
+    if (it.act) { it.act(); return; }
     this.audio?.play('click'); this.onUse?.(it.v);
     const s = this.sys, o = this.clock.out;
     switch (it.kind) {

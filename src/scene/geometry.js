@@ -92,12 +92,18 @@ export function buildSurfaceMeshes(station, { density = LIGHTMAP_DENSITY, atlasW
 }
 
 /** Quads for the area lights (emitters for the bake, emissive panels for rendering). */
+/** Lamps age: each has its own brightness, the older ones dimmer and yellower. Same every time for a given lamp. */
+export function lampAge(id) {
+  let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822507) >>> 0; h ^= h >>> 13; const u = (h >>> 0) / 4294967296, worn = u < 0.12;
+  const b = worn ? 0.5 + u * 1.2 : 0.80 + 0.30 * (u - 0.12) / 0.88, y = worn ? 0.10 : 0.06 * (1.1 - b) / 0.3; return [b, b * (1 - y * 0.6), b * (1 - y * 1.8)];
+}
+
 export function lightQuads(station) {
   return station.lights.map((L) => {
     const ey = [L.n[1] * L.ex[2] - L.n[2] * L.ex[1], L.n[2] * L.ex[0] - L.n[0] * L.ex[2], L.n[0] * L.ex[1] - L.n[1] * L.ex[0]];
     const hx = L.size[0] / 2, hy = L.size[1] / 2;
     const corner = (sx, sy) => [0, 1, 2].map((k) => L.p[k] + L.ex[k] * sx * hx + ey[k] * sy * hy);
-    return { light: L, corners: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], emission: L.color.map((c) => c * L.radiance) };
+    return { light: L, corners: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], emission: L.color.map((c, k) => c * L.radiance * lampAge(L.id)[k]) };
   });
 }
 

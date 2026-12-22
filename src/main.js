@@ -15,7 +15,7 @@ import { Player } from './game/player.js';
 import { OrbitClock, SUN_E } from './game/world.js';
 import { pickQuality } from './engine/quality.js';
 import { buildProps } from './render/props.js';
-import { createHangingSuits } from './render/hangingSuit.js';
+import { createHangingSuits, createPortGloves } from './render/hangingSuit.js';
 import { buildRackFronts } from './render/rackFronts.js';
 import { buildExterior } from './render/exterior.js';
 import { FloatingObjects } from './game/floating.js';
@@ -29,6 +29,8 @@ import { RNG } from './core/rng.js';
 import { TRUSS } from './render/exterior.js';
 import { SpacewalkHost } from './game/spacewalkHost.js';
 import { ROUTE_BOXES } from './scene/evaRoute.js';
+import { StoryHost, saved } from './story/host.js';
+import { buildHarmonyStory, medicalItems } from './story/harmonyProps.js';
 import { ReflectionProbes, LightState } from './render/reflections.js';
 import { createDust } from './render/dust.js';
 import { Screens } from './game/screens.js';
@@ -79,6 +81,7 @@ async function main() {
   const hatchDoor = (() => { const k = new Kit(); k.frame(station.evaHatch.p, [0, 0, -1]); k.cyl([0, 0, -0.02], [0, 0, 0.06], 0.5, mats.props.white, 40); k.cyl([0, 0, 0.06], [0, 0, 0.09], 0.3, mats.props.metal, 32); k.cyl([-0.18, 0, 0.11], [0.18, 0, 0.11], 0.02, mats.props.metal); k.pop(); return k.build('eva-hatch'); })();
   R.scene.add(hatchDoor);
   const dropMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0.0, transparent: true, opacity: 0.45, envMapIntensity: 2.5 });
+  props.floating.push(...medicalItems(mats.props)); const storyProps = buildHarmonyStory(mats); R.scene.add(storyProps.root);
   const floating = new FloatingObjects(R.scene, [...station.colliders, hatchBox], props.floating, { dropletMaterial: dropMat, seedRng: new RNG(77), useWorker: !params.has('noworker') });
   for (const f of props.floating) { f.object.position.set(...f.p); f.object.quaternion.fromArray(f.q); R.scene.add(f.object); }
   const sys = createSystems();
@@ -129,9 +132,10 @@ async function main() {
   const audio = new AudioEngine(station, { preload: !params.has('capture') });
   const interaction = new Interaction({ camera: R.camera, player, station, floating, hud: document.getElementById('hud'), clock, sys, audio });
   player.onRelease = (charge) => interaction.throwHeld(charge);
-  const [suitData, bodyData] = await Promise.all([loadBodyData('models/suit.bin'), params.has('nobody') ? null : loadBodyData()]);
+  const [suitData, bodyData] = await Promise.all([loadBodyData('models/suit.bin'), loadBodyData()]);
+  R.scene.add(createPortGloves(station.props.find((p) => p.type === 'glovebox'), bodyData.skin, mats.props.rubber));
   const hanging = createHangingSuits(station.props.filter((p) => p.type === 'suit'), suitData, bodyMats, mats.props); R.scene.add(...hanging.suits); api.hanging = hanging;
-  const body = !bodyData ? null : new Body({ ...bodyData, ...suitData }, bodyMats, { player, camera: R.camera, floating });
+  const body = params.has('nobody') ? null : new Body({ ...bodyData, ...suitData }, bodyMats, { player, camera: R.camera, floating });
   if (body) { R.scene.add(body.root); interaction.onUse = (p) => body.use(p); }
   let eva = false;
   const setEva = (on) => {
@@ -148,7 +152,7 @@ async function main() {
   patchMaterial(cordMat, { probes: true, exterior: true });
   const spacewalk = new SpacewalkHost({ scene: R.scene, camera: R.camera, grade: R.grade, player, sys, clock, audio, hud: document.getElementById('hud'), site: exterior.site, body, interaction, hangSuit: (on) => hanging.hang(0, on), cordMaterial: cordMat,
     places: { suit: suitProp.p, panel: station.interactables.find((i) => i.id === 'depress').p, hatch: station.evaHatch.p }, setTime: (t) => { clock.setTime(t); envDirty = true; } });
-  interaction.isBusy = () => spacewalk.busy;
+  let story = null; interaction.isBusy = () => spacewalk.busy || !!(story?.active && story.waking);
   interaction.onAirlock = () => { if (spacewalk.walk.step === 'done') spacewalk.walk.again(); };
   // ---- cursor lock: play only while the game holds the cursor; Esc lets go of it and pauses
   const gate = document.createElement('div');
@@ -157,7 +161,7 @@ async function main() {
   let paused = false;
   // volume sliders on the pause screen
   const mixer = document.createElement('form'); mixer.className = 'mixer';
-  for (const [k, name] of Object.entries({ ambience: 'Station', effects: 'Effects', radio: 'Radio', music: 'Music' })) {
+  for (const [k, name] of Object.entries({ ambience: 'Station', effects: 'Effects', alarms: 'Alarms', radio: 'Radio', music: 'Music' })) {
     const l = document.createElement('label'), r = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1, step: 0.05 });
     r.value = audio.volume[k]; r.addEventListener('input', () => audio.setVolume(k, +r.value)); l.append(name, r); mixer.append(l);
   }
@@ -165,7 +169,16 @@ async function main() {
   // radio subtitles
   const subs = document.createElement('div'); subs.className = 'subs'; document.getElementById('hud').append(subs);
   audio.onLine = (who, text) => { subs.classList.toggle('on', !!who); if (who) { subs.textContent = text; subs.prepend(Object.assign(document.createElement('b'), { textContent: who })); } };
-  const showGate = (title, text) => { gate.querySelector('h1').textContent = title; gate.querySelector('p').textContent = text; gate.classList.remove('off'); };
+  // what to play: the story, from its last checkpoint if there is one, or the station on its own
+  const menu = document.createElement('div'); menu.className = 'menu'; gate.firstChild.insertBefore(menu, mixer); let chosen = false;
+  const choose = (label, note, run) => { const b = document.createElement('button'); b.type = 'button'; b.append(label, Object.assign(document.createElement('span'), { textContent: note })); b.addEventListener('click', (e) => { e.stopPropagation(); chosen = true; run(); lockCursor(); }); menu.append(b); };
+  const fillMenu = () => {
+    menu.replaceChildren(); const at = saved(), going = story?.active;
+    if (!going && at && at !== '1.1') choose('Continue the story', `Chapter 1, part ${at.slice(2)} of 5`, () => story.start(at));
+    choose(going || (at && at !== '1.1') ? 'Start chapter 1 again' : 'Story: chapter 1', going ? 'From the beginning' : 'Wake up on the station', () => story.start('1.1'));
+    if (!chosen || going) choose('Explore freely', 'The whole station and a spacewalk', () => { const was = story.active; story.stop(); if (was) player.spawn(station.spawn.p, station.spawn.lookAt); });
+  };
+  const showGate = (title, text) => { fillMenu(); gate.querySelector('h1').textContent = title; gate.querySelector('p').textContent = text; gate.classList.remove('off'); };
   const locked = () => document.pointerLockElement === canvas;
   const lockCursor = async () => {
     if (api.manual || locked()) return;
@@ -175,10 +188,10 @@ async function main() {
   };
   if (!params.has('capture')) {
     player.enabled = false;
-    showGate('Click to play', 'Your cursor is hidden while you play. Press Esc to pause and get it back.');
+    showGate('Meridian', 'Your cursor is hidden while you play. Press Esc to pause and get it back.');
     document.body.append(gate);
-    gate.addEventListener('click', lockCursor);
-    canvas.addEventListener('click', lockCursor);
+    gate.addEventListener('click', () => { if (chosen) lockCursor(); });
+    canvas.addEventListener('click', () => { if (chosen) lockCursor(); });
     document.addEventListener('pointerlockchange', () => {
       const on = locked();
       player.enabled = on && interaction.mode !== 'arm'; paused = !on; // the arm keeps the controls after a pause
@@ -202,20 +215,25 @@ async function main() {
   const probes = new ReflectionProbes(R.gl, { scene: R.scene, spaceScene: R.spaceScene, zones: station.zones, size: quality.probeSize, hideInCapture: [...glassMeshes, dust.mesh, sky.sun, ...(body ? [body.root] : [])] });
   glass.uniforms.uEnv.value = probes.cupolaCube.texture;
   { const z = station.zones.find((q) => q.id === 'cupola'); glass.uniforms.uBoxMin.value.set(...z.min); glass.uniforms.uBoxMax.value.set(...z.max); glass.uniforms.uBoxPos.value.set(...z.center); }
-  for (const m of [mats.surfaces, mats.props, mats.exterior, bodyMats, { cordMat }].flatMap(Object.values)) m.envMap = probes.exterior.texture;
+  for (const m of [mats.surfaces, mats.props, mats.exterior, bodyMats, { cordMat }, storyProps.materials].flatMap(Object.values)) m.envMap = probes.exterior.texture;
   dropMat.envMap = probes.exterior.texture;
   const light = new LightState();
   const captureEnv = (passes = 1) => { R.gl.shadowMap.needsUpdate = true; probes.captureAll(light, passes); };
+
+  story = new StoryHost({ hud: document.getElementById('hud'), props: storyProps, floating, interaction, station, colliders: [...station.colliders, hatchBox], player, body, audio, clock, camera: R.camera, grade: R.grade, lamp: spacewalk.lamp,
+    setTime: (t) => { clock.setTime(t); envDirty = true; }, resetExposure: () => { if (R.taa) R.taa.reset = true; R.exposure.reset = true; } });
 
   // ---- HUD (minimal for now)
   const hud = document.getElementById('hud');
   if (params.has('nohud')) hud.style.display = 'none';
   hud.insertAdjacentHTML('afterbegin', '<div id="crosshair"></div><div id="zone"></div><div id="prof"></div><div id="help"><b>Click</b> to look around · <b>W A S D R C</b> move hand-over-hand near surfaces · <b>hold Space</b> brace, release to push off · <b>right mouse</b> grip a handrail · <b>Q E</b> roll<br><b>E</b> use / inspect · <b>click</b> grab or release floating objects · <b>G</b> identify the Earth below · <b>[ ]</b> time warp · <b>H</b> hide help · <b>F3</b> profiler</div>');
   const zoneEl = document.getElementById('zone'), profEl = document.getElementById('prof');
+  zoneEl.textContent = '';
   let showProf = params.has('prof');
   addEventListener('keydown', (e) => {
     if (e.code === 'F3') { showProf = !showProf; e.preventDefault(); }
     if (e.code === 'KeyH') document.getElementById('help').classList.toggle('off');
+    if (story.active) return;
     if (e.code === 'BracketRight') clock.timeScale = Math.min(600, clock.timeScale * (clock.timeScale < 10 ? 10 : 6));
     if (e.code === 'BracketLeft') clock.timeScale = Math.max(1, clock.timeScale / (clock.timeScale <= 10 ? 10 : 6));
   });
@@ -258,6 +276,7 @@ async function main() {
     const open = spacewalk.walk.hatchOpen;
     hatchDoor.visible = !open;
     if (!eva) player.world = open ? worldOpen : worldClosed;
+    story.update(dt); if (story.active && story.world && !eva) player.world = story.world;
     const hp = station.evaHatch.p, P = player.pos;
     const nearAxis = Math.hypot(P.x - hp[0], P.y - hp[1]) < 0.55;
     if (!eva && open && P.z > hp[2] + 0.35) setEva(true);
@@ -272,13 +291,13 @@ async function main() {
     if (body) { body.outside = !nearZone(R.camera.position); body.update(dt); }
     if (!!player.rail !== gripping) { gripping = !!player.rail; if (!api.manual) audio.play(gripping ? 'grab' : 'release'); }
     audio.update(dt, R.camera, { eva, suited: spacewalk.walk.suited, breath: spacewalk.breath, effort: spacewalk.effort, sunVisible: clock.out.sunVisible });
-    if (zoneAt(R.camera.position)?.id === 'cupola') audio.music('earth');
+    if (!story.active && zoneAt(R.camera.position)?.id === 'cupola') audio.music('earth');
     if (!eva) audio.setAmbientPressure(zoneAt(R.camera.position)?.id === 'crewlock' ? sys.airlock / 101.3 : 1);
     // shadows: re-render when the sun has moved or every few frames for floating objects
     const outside = eva || !zoneAt(R.camera.position);
     placeNearShadow(o.sunDir, outside ? 2 * NEAR_HALF : NEAR_HALF);
     // outside in sunlight the exposure is capped, as a photographer would, so white metal keeps its shape
-    R.exposure.params.maxExposure = outside ? Math.min(14, 0.5 / Math.max(o.sunVisible * o.sunColor.g, 0.02)) : 14;
+    R.exposure.params.maxExposure = outside ? Math.min(14, 0.5 / Math.max(o.sunVisible * o.sunColor.g, 0.02)) : story.active ? story.maxExposure : 14;
     if (frame % 4 === 0 || lastSunDir.angleTo(o.sunDir) > 0.001) { R.gl.shadowMap.needsUpdate = true; lastSunDir.copy(o.sunDir); }
     if (R.rays) { R.rays.u.uSunDir.value.copy(o.sunDir); R.rays.u.uSunCol.value.copy(o.sunColor).multiplyScalar(SUN_E * o.sunVisible); if (body) R.rays.body(body.root.visible ? body.limbs() : []); }
     if (envDirty) { envDirty = false; captureEnv(); }
@@ -308,7 +327,7 @@ async function main() {
     adapt(dt); // before drawing: resizing clears the canvas
     step(dt);
     const zone = zoneAt(R.camera.position);
-    zoneEl.textContent = eva ? 'EVA — outside the station' : zone ? zone.name : '';
+    zoneEl.textContent = story.active ? '' : eva ? 'EVA — outside the station' : zone ? zone.name : '';
     if (showProf) {
       const i = R.info;
       profEl.style.display = 'block';
@@ -327,7 +346,7 @@ async function main() {
 
   // ---- automation / debugging API (used by capture, benchmark and trailer tools)
   Object.assign(api, {
-    ready: true, R, clock, sys, screens, props, exterior, floating, interaction, body, spacewalk, audio, player, station, world, earth, sky, built, bake: bake.baked, quality,
+    ready: true, R, clock, sys, screens, props, exterior, floating, interaction, body, spacewalk, story, audio, player, station, world, earth, sky, built, bake: bake.baked, quality,
     setPose(p, lookAt, fov) {
       player.pos.set(...p); player.vel.set(0, 0, 0);
       R.camera.position.set(...p);
