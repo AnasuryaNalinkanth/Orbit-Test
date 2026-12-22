@@ -1,0 +1,90 @@
+# Graphics notes
+
+My working reference. Read this before touching the look of the game, and add to it after every lesson.
+Each entry says where it came from and whether I read the source itself or only a summary of it.
+
+## How to work
+
+1. Compare with real photos of the **same angle** before writing code. Horizon views hid how bad the straight-down view was.
+2. Ask what sets the scale. Big weather, single clouds and their billows must all be visible at once.
+3. Keep a before picture from the same spot and moment, and measure the cost of both.
+4. Look for a wrong formula before adjusting strengths. Three of the faults below were mistakes, not taste.
+
+## What real photos from the station show
+
+Looked at on NASA's Earth Observatory (reference only, nothing copied):
+[Sulawesi](https://science.nasa.gov/earth/earth-observatory/cloudy-sulawesi-145363/),
+[Sumatra](https://science.nasa.gov/earth/earth-observatory/cloudscapes-over-sumatra-149044/),
+[Calabria](https://science.nasa.gov/earth/earth-observatory/cloud-formations-and-sunglint-italy-41963/),
+[Brazil](https://science.nasa.gov/earth/earth-observatory/long-tall-shadows-146003/).
+
+- Clouds are crisp and uneven: scattered specks, tight groups and large masses side by side, with clear lanes between.
+- Thin combed streaks of ice cloud lie over the low clouds and are see-through.
+- Low sun gives long shadows, and towers shade the clouds next to them.
+- The sea is a muted slate blue, not a pure one. Haze pales everything towards the horizon.
+- Sun glint is a wide metallic sheet that shows coastlines and wind patterns. It is not a round spot.
+
+## Clouds
+
+Source read: Schneider, "The Real-time Volumetric Cloudscapes of Horizon Zero Dawn", SIGGRAPH 2015
+([slides](https://www.advances.realtimerendering.com/s2015/The%20Real-time%20Volumetric%20Cloudscapes%20of%20Horizon%20-%20Zero%20Dawn%20-%20ARTR.pdf)).
+
+- Layered smooth noise alone looks procedural, because it has wisps but no billows. Inverted cell noise supplies the
+  billows, and joining the two keeps clouds connected and round.
+- Build the big shape from coverage first, then **erode the edges only** with finer noise. Never erode the middle.
+- Light: falloff with depth (Beer's law), more light scattered forward than back, and darker edges facing the light.
+- Blend sky light, sunlight and air in front, in that order.
+
+Source read as search summary: NASA on [open and closed cells](https://earthobservatory.nasa.gov/images/87456/open-and-closed-cells-over-the-pacific).
+Low sheets over cool sea form a honeycomb. Closed cells have cloudy middles. Open cells are rings round clear middles and go with drizzle.
+
+Source read as summary: [Earthview](https://science-and-fiction.org/rendering/earthview.html). It adds detail down to about 100 m
+on top of a 2 km cloud map, and shifts the cloud lookup by the sun's angle to cast shadows on the ground.
+
+In our code (`src/render/earth.js`, `cloudNoise.js`):
+- The satellite map is 2048 wide, 20 km per pixel. It only says where weather is. Groups, single clouds and billows come from
+  the noise volume at 1100, 260, 58, 27 and 11 km per repeat, each turned differently so repeats never line up.
+- Every point has a thickness **and a height**. Shadows between clouds compare heights along the ray to the sun.
+- Shade inside cloud is a sum of three falloffs of decreasing strength, standing in for repeated scattering, so it is never black.
+- Fade each noise size to its average once it is smaller than a pixel, or the horizon shimmers.
+
+## Sea
+
+Source read as search summary: Cox and Munk 1954, through the
+[Ocean Optics Web Book](https://oceanopticsbook.info/view/surfaces/cox-munk-sea-surface-slope-statistics).
+Wave slope variance = 0.003 + 0.00512 x wind speed in m/s.
+
+- At 7 m/s that is 0.039, a roughness near 0.2. We had 0.09, a nearly calm sea, so the glint was a small white ball. It also
+  drove the automatic exposure down and darkened the whole picture.
+- Vary the wind from place to place. That paints the slicks and rough patches seen in real glint.
+
+Source read as search summary: [NASA TM 2016-217551](https://oceancolor.gsfc.nasa.gov/docs/technical/NASA-TM-2016-217551.pdf) and related papers.
+From space, 85 to 90% of the light over open sea comes from the **air**, not the water. Fix the air before the water colour.
+
+## Air
+
+- Our old haze coefficient, a value common in tutorials, dimmed a vertical ray by only 0.5%. That is almost perfectly clean air. It is now about 7%.
+  This figure is my choice by eye and typical values. I have not found and read a source for it yet.
+- Single scattering alone is too dark and too pure a blue. A small term that grows with the amount of air stands in for the rest.
+  [Hillaire 2020](https://diglib.eg.org/handle/10.1111/cgf14050) has the proper method (read as summary only). Next step if the limb needs it.
+- Checked and rejected: that using three wavelengths as red, green and blue spoils the colour. Computed against the full spectrum,
+  thin air gives 0.042 / 0.099 / 0.245 against a true 0.052 / 0.101 / 0.240. Close enough to leave.
+
+## Mistakes to remember
+
+- `dot(position, east)` is always zero, because east is at right angles to the position on a sphere. It silently broke both the
+  desert dunes and the first ice clouds. Use fixed axes in space for stretched patterns.
+- Do not bend a stretched pattern by more than about a third of its width, or it turns to marble.
+- WebGL allows 16 textures in one material. Going over drops the surface without an obvious error.
+
+## Live ray tracing
+
+- Bare metal can keep a sharp reflection up to a roughness of about 0.46. Painted panels need blur from 0.1, or rings appear.
+- Reflections matter most on metal, glass and visors. Matt surfaces hardly change, so do not spend rays there.
+
+## Still to read
+
+- Hillaire's paper in full, for repeated scattering and the thin blue line at the horizon.
+- Frostbite's sky and cloud notes (the file was too large for my reader).
+- A measured value for haze over open sea.
+- Skin, cloth and hands, before the body stage.

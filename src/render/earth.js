@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { EarthTiles, TILES_GLSL } from './earthTiles.js';
+import { createCloudNoise } from './cloudNoise.js';
 import { NOISE_GLSL, ATMOSPHERE_GLSL, EQUIRECT_GLSL } from './glsl.js';
 
 export const EARTH_R = 6371.0;
@@ -18,7 +19,7 @@ export function createEarth({ textures, noise, quality, gl }) {
     uNoise: { value: noise },
     uAlbedo: { value: textures.earthAlbedo },
     uAux: { value: textures.earthAux },
-    uClouds: { value: textures.earthClouds },
+    uClouds: { value: textures.earthClouds }, uCloudVol: { value: createCloudNoise(gl) },
     uCamObj: { value: new THREE.Vector3() },
     uSunObj: { value: new THREE.Vector3(1, 0, 0) },
     uSunE: { value: new THREE.Vector3(20, 20, 20) },
@@ -43,7 +44,7 @@ export function createEarth({ textures, noise, quality, gl }) {
     uniform int uSteps, uCloudSteps; uniform float uFrame;
     // km per pixel; the geometric mean of a stretched pixel's sides keeps detail towards the horizon
     float footprintOf(vec3 p) { return sqrt(length(dFdx(p)) * length(dFdy(p))); }
-    uniform vec4 uFlash[4];
+    uniform vec4 uFlash[4]; uniform highp sampler3D uCloudVol;
     vec3 spinZ(vec3 n, float w) { float c = cos(w), s = sin(w); return vec3(c * n.x - s * n.y, s * n.x + c * n.y, n.z); }
     // domain warp at texel scale hides the bilinear staircase of magnified masks
     vec3 texelWarp(vec3 n, float amp) {
@@ -61,19 +62,48 @@ export function createEarth({ textures, noise, quality, gl }) {
       vec3 w = texelWarp(f, 0.0035);
       return mix(coverAt(spinZ(w, wind * (b - 0.5)), lod), coverAt(spinZ(w, wind * (a - 0.5)), lod), 1.0 - abs(2.0 * a - 1.0));
     }
-    // noise cells are 1/64 of the volume, so P / (64 * size) gives features of that size in km
-    float cloudDensity(vec3 n, float footprint) {
+    // ---- clouds. The satellite map gives the weather, 20 km to the pixel. Everything smaller is grown here in three
+    // sizes: groups (hundreds of km), single clouds (kilometres) and their billows (hundreds of metres).
+    const mat3 TURN_A = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6);
+    const mat3 TURN_B = mat3(0.8, 0.0, 0.6, 0.36, 0.8, -0.48, -0.48, 0.6, 0.64);
+    float remap01(float v, float lo, float hi) { return clamp((v - lo) / max(hi - lo, 1e-3), 0.0, 1.0); }
+    // detail smaller than a pixel fades to its average, so nothing shimmers towards the horizon
+    vec4 vol(vec3 km, float size, float fp) { return mix(vec4(0.5, 0.42, 0.5, 0.5), texture(uCloudVol, km / size), 1.0 - smoothstep(0.02, 0.09, fp / size)); }
+    // x: thickness 0 to 1, y: height of the top in km
+    vec2 cloudField(vec3 n, float fp) {
       vec3 f = spinZ(n, uCloudRot * 0.5);
-      float cov = cloudCover(f, max(0.0, log2(footprint / 9.8)));
-      if (cov < 0.02) return 0.0; // clear sky stays clear
-      vec3 q = f * R_PLANET / (64.0 * 34.0) + vec3(uTime * 2e-6);
-      float d = fbmAA(q, 4, footprint / 34.0);
-      // turned and bent by the larger noise so the grid behind it never lines up into cobbles
-      const mat3 TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6);
-      vec3 bend = vec3(vnoise(q * 3.1 + 0.37), vnoise(q * 3.1 + 0.71), d) * 0.045;
-      float k = fbmAA(TURN * q * 7.0 + bend, 5, footprint / 4.9);
-      float ragged = smoothstep(0.02, 0.3, cov) * (1.0 - 0.7 * smoothstep(0.55, 1.0, cov));
-      return smoothstep(0.10, 0.85, cov + (d * 0.75 + k * 0.38) * ragged - 0.04);
+      float cov = cloudCover(f, max(0.0, log2(fp / 9.8)));
+      if (cov < 0.015) return vec2(0.0);
+      vec3 km = f * R_PLANET;
+      vec4 group = vol(TURN_A * km, 1100.0, fp), pack = vol(TURN_B * km + group.rgb * 40.0, 260.0, fp);
+      float thick = smoothstep(0.5, 0.95, cov);
+      // the map's soft blots are broken into groups with clear lanes between them
+      float c = clamp(cov * 1.05 + ((group.a - 0.5) * 0.9 + (pack.r - 0.5) * 1.1) * (1.0 - 0.75 * thick) - 0.06, 0.0, 1.0);
+      if (c < 0.03) return vec2(0.0);
+      vec4 one = vol(TURN_A * km + (pack.gba - 0.5) * 9.0, 58.0, fp), bit = vol(TURN_B * km + 70.0, 27.0, fp);
+      // sheets over cool sea pack into cells: solid middles with cracks, or, where they drizzle, rings round clear middles
+      float sheet = smoothstep(0.42, 0.6, group.g) * smoothstep(0.12, 0.3, cov) * (1.0 - thick);
+      float ringed = smoothstep(0.5, 0.62, group.b);
+      float cell = mix(smoothstep(0.1, 0.75, pack.b), 1.0 - smoothstep(0.25, 0.7, pack.b), ringed);
+      float shape = mix(one.r * 0.56 + one.g * 0.16 + bit.r * 0.38, cell * 0.72 + one.r * 0.32, sheet);
+      float d = remap01(shape, 0.84 - c * 0.86, 1.3 - c * 0.42);
+      if (d <= 0.0) return vec2(0.0);
+      vec4 small = vol(TURN_B * km + (one.gba - 0.5) * 3.0, 11.0, fp);
+      d = remap01(d, (1.0 - small.g) * 0.7 * (1.0 - d), 1.0); // small billows eat into the edges, never the middle
+      float top = 1.0 + 2.2 * d + (small.g - 0.4) * 0.8 * smoothstep(0.0, 0.3, d) + (bit.g - 0.4) * 2.2 * d + thick * d * (3.0 + 7.0 * one.a);
+      return vec2(d, top);
+    }
+    float cloudDensity(vec3 n, float fp) { return cloudField(n, fp).x; }
+    float cloudOpacity(float d) { return 1.0 - exp(-d * 9.0 * smoothstep(0.0, 0.25, d) - d * 1.5); }
+    // ice cloud high above, combed into streaks by the wind
+    float cirrus(vec3 n, float fp) {
+      vec3 f = spinZ(n, uCloudRot * 0.62), km = f * R_PLANET;
+      vec4 where = vol(TURN_B * km + 300.0, 2300.0, fp);
+      float on = smoothstep(0.5, 0.75, where.a) * smoothstep(0.03, 0.4, cloudCover(f, 2.0) + 0.1);
+      if (on <= 0.0) return 0.0;
+      vec3 k = TURN_A * (km + (vol(TURN_A * km, 1500.0, fp).aaa - 0.5) * vec3(70.0, 110.0, -90.0));
+      float s = vol(k * vec3(0.22, 1.0, 1.0), 420.0, fp).a * 0.62 + vol(k * vec3(0.06, 1.0, 1.0), 90.0, fp * 0.6).a * 0.26 + vol(k * vec3(0.05, 1.0, 1.0), 23.0, fp * 0.6).a * 0.12;
+      return on * smoothstep(0.46, 0.85, s) * 0.55;
     }
   `;
 
@@ -88,6 +118,7 @@ export function createEarth({ textures, noise, quality, gl }) {
       ${common}
       ${TILES_GLSL}
       varying vec3 vObj;
+      float slopes(float c, float a) { float c2 = max(c * c, 1e-4), a2 = a * a; return exp((c2 - 1.0) / (a2 * c2)) / (PI_A * a2 * c2 * c2); } // Gaussian wave slopes
       float D_GGX(float NoH, float a) { float a2 = a * a; float d = NoH * NoH * (a2 - 1.0) + 1.0; return a2 / (PI_A * d * d); }
       void main() {
         vec3 P = vObj; vec3 N = normalize(P);
@@ -111,7 +142,8 @@ export function createEarth({ textures, noise, quality, gl }) {
         float land = 1.0 - water;
         // sea: the map's own colour, which holds reefs and shelves, over light scattered back by clear water
         float shallow = smoothstep(0.96, 1.0, aux.a);
-        vec3 oceanAlb = alb * 1.25 + mix(vec3(0.004, 0.014, 0.034), vec3(0.006, 0.045, 0.055), shallow);
+        // plus the grey of foam and mirrored sky that takes the edge off the blue
+        vec3 oceanAlb = alb * 0.9 + mix(vec3(0.020, 0.034, 0.040), vec3(0.016, 0.055, 0.060), shallow);
         vec3 landAlb = alb * (1.0 + 0.30 * d1 + 0.22 * d2);
         landAlb = mix(landAlb, landAlb * vec3(1.08, 0.98, 0.88), clamp(d2 * 2.0, 0.0, 1.0) * 0.35 * (1.0 - ice));
         // the map shows dense forest almost black; lift it to the deep green seen from orbit
@@ -121,8 +153,8 @@ export function createEarth({ textures, noise, quality, gl }) {
         // deserts: long dune ridges a few km apart, lined up with a slowly turning wind
         float sand = smoothstep(1.25, 1.7, alb.r / max(alb.b, 1e-3)) * smoothstep(0.10, 0.22, lum) * land;
         float turnW = vnoise(P / (64.0 * 260.0)) * 2.4;
-        float across = dot(P, east * cos(turnW) + north * sin(turnW)), alongW = dot(P, north * cos(turnW) - east * sin(turnW));
-        vec3 dq = vec3(across / (64.0 * 2.6), alongW / (64.0 * 15.0), 0.37) + vec3(d1 * 0.006);
+        vec3 dk = vec3(dot(P, vec3(0.77, 0.64, 0.0)), dot(P, vec3(-0.64, 0.77, 0.0)), P.z) + turnW * 40.0;
+        vec3 dq = dk * vec3(1.0 / 2.6, 1.0 / 15.0, 1.0 / 15.0) / 64.0 + vec3(d1 * 0.006);
         float dunes = sand * smoothstep(0.1, 0.45, vnoise(P / (64.0 * 70.0)) + 0.35) * (1.0 - smoothstep(0.6, 1.6, fp));
         float ridge = vnoise(dq);
         landAlb *= 1.0 + dunes * ridge * 0.22;
@@ -137,15 +169,20 @@ export function createEarth({ textures, noise, quality, gl }) {
         float e1 = fbmAA(q + east * 0.005, 4, fp / 3.0), n1 = fbmAA(q + north * 0.005, 4, fp / 3.0);
         Nr = normalize(Nr - (east * (e1 - d1) + north * (n1 - d1)) * land * (0.25 + 1.6 * rough));
 
-        float slope = vnoise(dq + vec3(0.25 / 64.0, 0.0, 0.0)) - ridge;
-        Nr = normalize(Nr - (east * cos(turnW) + north * sin(turnW)) * slope * dunes * 0.55);
+        float slope = vnoise(dq + vec3(0.25 / 64.0, 0.0, 0.0)) - ridge; vec3 acrossDir = normalize(vec3(0.77, 0.64, 0.0) - N * dot(N, vec3(0.77, 0.64, 0.0)));
+        Nr = normalize(Nr - acrossDir * slope * dunes * 0.55);
 
         vec3 Tsun = sunTransmittance(P * (1.0 + 0.3 / R_PLANET), L);
         float NoL = dot(Nr, L);
-        // cloud shadows: density at the point where the sun ray crosses the cloud deck
+        // cloud shadows: where the sun ray crosses the low clouds, and again higher up where only towers reach
         float mu = max(dot(N, L), 0.08);
-        float cs = cloudDensity(normalize(N + L * (6.0 / R_PLANET) / mu), fp);
-        float shadow = 1.0 - 0.8 * cs;
+        float s1 = 0.0; vec2 hi = vec2(0.0);
+        if (dot(N, L) > -0.05) { // nothing to shade at night
+          s1 = cloudOpacity(cloudField(normalize(N + L * (1.7 / R_PLANET) / mu), fp).x);
+          if (s1 < 0.9) hi = cloudField(normalize(N + L * (6.0 / R_PLANET) / mu), fp);
+        }
+        float cs = max(s1, cloudOpacity(hi.x) * smoothstep(4.0, 6.5, hi.y));
+        float shadow = 1.0 - 0.85 * cs;
         vec3 E = uSunE * Tsun * shadow;
 
         vec3 col;
@@ -155,14 +192,17 @@ export function createEarth({ textures, noise, quality, gl }) {
         col = alb * (E * diff / PI_A + skyAmb);
         // ocean: GGX glint with wind-roughened normals + Fresnel sky reflection
         if (water > 0.01) {
-          vec3 wq = P / 2.5 + vec3(uTime * 0.002, 0.0, uTime * 0.0013);
-          vec3 Nw = normalize(N + (east * vnoise(wq) + north * vnoise(wq + 11.3)) * 0.06);
+          // wave slopes grow with the wind: variance 0.003 + 0.00512 x wind in m/s (Cox and Munk 1954). Wind differs from
+          // place to place, which paints the glint with brighter slicks and darker rough patches.
+          vec3 wq = P / (64.0 * 45.0);
+          float wind = clamp(5.5 + 6.0 * fbmAA(wq, 4, fp / 45.0) + 2.5 * fbmAA(P / (64.0 * 5.0), 3, fp / 5.0), 1.0, 13.0);
+          float a = sqrt(0.003 + 0.00512 * wind);
+          vec3 Nw = N;
           vec3 H = normalize(L + V);
           float NoH = max(dot(Nw, H), 0.0), NoV = max(dot(Nw, V), 1e-3), NoLw = max(dot(Nw, L), 0.0);
-          float a = 0.09; // GGX alpha: broad glint as seen from orbit
           float F = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0);
           float Vis = 0.5 / max(NoLw * sqrt(NoV * NoV * (1.0 - a * a) + a * a) + NoV * sqrt(NoLw * NoLw * (1.0 - a * a) + a * a), 1e-4);
-          col += water * E * D_GGX(NoH, a) * F * Vis * NoLw;
+          col += water * E * slopes(NoH, a) * F * Vis * NoLw;
           float Fv = 0.02 + 0.98 * pow(1.0 - NoV, 5.0);
           col += water * Fv * uSunE * vec3(0.02, 0.04, 0.08) * smoothstep(-0.1, 0.3, dot(N, L));
         }
@@ -172,7 +212,7 @@ export function createEarth({ textures, noise, quality, gl }) {
         // night lights, dimmed and blurred by cloud cover
         float night = smoothstep(0.08, -0.12, dot(N, L));
         float lights = pow(aux.b, 1.8);
-        float cl = cloudDensity(N, fp);
+        float cl = night * lights * land > 0.001 ? cloudOpacity(cloudDensity(N, fp)) : 0.0;
         float cluster = 0.55 + 0.9 * clamp(fbmAA(P / 64.0, 3, fp) + 0.5, 0.0, 1.0);
         vec3 lightCol = mix(vec3(1.0, 0.58, 0.24), vec3(0.95, 0.88, 0.75), clamp(d2 + 0.5, 0.0, 1.0));
         col += lightCol * lights * cluster * uCityLight * night * (1.0 - 0.75 * cl) * land;
@@ -203,37 +243,47 @@ export function createEarth({ textures, noise, quality, gl }) {
         vec3 L = uSunObj;
         float fp = footprintOf(P);
         vec3 V = normalize(uCamObj - P);
-        // Step down through the layer until the ray drops below a cloud top. Tops rise with density, 5 to 13 km.
+        // Step down through the layer, closer together near the bottom, until the ray drops below a cloud top.
         // Each frame starts at a different depth and temporal anti-aliasing blends them into a smooth surface.
-        float dens = 0.0, steps = float(uCloudSteps);
-        if (uCloudSteps <= 1) dens = cloudDensity(N, fp);
-        else {
-          float stepKm = min(8.0 / max(dot(V, N), 0.02), 90.0) / steps;
-          float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFrame * 0.618034);
-          for (int i = 0; i < 12; i++) {
-            if (i >= uCloudSteps) break;
-            vec3 p = vObj - V * stepKm * (float(i) + jitter);
-            float r = length(p), h = r - R_PLANET;
-            if (h < 5.0) break;
-            float d = cloudDensity(p / r, fp);
-            if (d > dens) { dens = d; P = p; }
-            if (d > 0.004 && h < 5.0 + 8.0 * d * d) break; // small puffs stay low, only thick cloud towers
-          }
+        float mv = max(dot(V, N), 0.03), steps = float(uCloudSteps), h = 1.6;
+        vec3 high = normalize(P - V * (3.0 / mv));
+        float ice = cirrus(high, fp);
+        vec2 c = vec2(0.0);
+        float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFrame * 0.618034);
+        for (int i = 0; i < 12; i++) {
+          if (i >= uCloudSteps) break;
+          float x = uCloudSteps <= 1 ? 1.0 : (float(i) + jitter) / steps;
+          h = 1.0 + 11.5 * (1.0 - x) * (1.0 - x);
+          vec3 p = vObj - V * min((13.0 - h) / mv, 260.0);
+          c = cloudField(normalize(p), fp);
+          P = p;
+          if (c.x > 0.0 && h <= c.y) break;
         }
-        if (dens < 0.004) discard;
+        float a = cloudOpacity(c.x);
+        if (a + ice < 0.004) discard;
         N = normalize(P);
         float NoL = dot(N, L);
-        // slopes facing the sun are bright, slopes behind a higher top fall into shadow, more so at low sun
+        // sunlight: follow the ray from the cloud top towards the sun and add up the cloud standing in its way
         vec3 along = normalize(L - N * NoL + vec3(1e-5));
-        float near = cloudDensity(normalize(P + along * 3.0), fp), far = cloudDensity(normalize(P + along * 9.0), fp);
-        float low = 1.0 - smoothstep(0.1, 0.8, NoL);
-        float selfShadow = clamp(0.86 + (dens - near) * 0.7 - max(far - dens, 0.0) * mix(0.35, 1.1, low), 0.25, 1.15);
+        float rise = max(NoL, 0.02) / sqrt(max(1.0 - NoL * NoL, 1e-3)), block = 0.0, reach = 0.7;
+        for (int i = 0; i < 4; i++) {
+          if (NoL < -0.05 || a < 0.02) break;
+          vec2 q = cloudField(normalize(P + along * reach), fp);
+          block += max(q.y - (c.y + reach * rise), 0.0) * q.x * (i == 3 ? 1.6 : 1.0);
+          reach *= 2.3;
+        }
+        // Light scatters many times inside a cloud, so shade never goes black: weaker, softer copies of the same falloff
+        float lit = 0.62 * exp(-block * 2.4) + 0.25 * exp(-block * 0.7) + 0.13 * exp(-block * 0.15);
+        // slope towards or away from the sun, from the same field
+        vec2 near = cloudField(normalize(P + along * max(0.35, fp * 1.5)), fp);
+        float lean = clamp((c.y - near.y) / max(0.35, fp * 1.5), -1.2, 1.2);
+        float face = clamp(NoL + lean * sqrt(max(1.0 - NoL * NoL, 0.0)) * 0.45, 0.0, 1.0);
         vec3 Tsun = sunTransmittance(P, L);
-        float wrap = clamp((NoL + 0.15) / 1.15, 0.0, 1.0);
-        float silver = pow(max(dot(-V, L), 0.0), 8.0) * 0.6; // forward scattering at thin edges
-        float alb = mix(0.70, 0.92, dens);
-        vec3 col = uSunE * Tsun * (alb * wrap / PI_A * selfShadow + silver * (1.0 - dens) * 0.2);
-        col += uSunE * vec3(0.014, 0.022, 0.038) * smoothstep(-0.2, 0.3, NoL) * dens; // skylight fills the shadows blue
+        float body = mix(0.30, 0.80, smoothstep(0.0, 0.8, c.x)); // thin cloud lets light through, thick cloud sends it back
+        float selfShadow = lit;
+        vec3 col = uSunE * Tsun * body * face * lit / PI_A;
+        col += uSunE * vec3(0.022, 0.030, 0.043) * smoothstep(-0.1, 0.45, NoL) * (0.5 + 0.5 * c.x); // skylight fills the shadows blue
+        float alb = 0.8, dens = c.x;
         col += MOON_TINT * alb * moonlight(N) * selfShadow / PI_A;
         // lightning inside storm clouds on the night side
         for (int i = 0; i < 4; i++) {
@@ -241,13 +291,17 @@ export function createEarth({ textures, noise, quality, gl }) {
           float dd = distance(N, uFlash[i].xyz) * R_PLANET;
           col += vec3(0.75, 0.82, 1.0) * uFlash[i].w * exp(-dd * dd / 900.0) * dens;
         }
+        // the ice layer lies over it all, brightest with the sun behind it
+        vec3 iceCol = uSunE * sunTransmittance(high * (R_PLANET + 10.0), L) * (0.75 * clamp(NoL + 0.1, 0.0, 1.0) / PI_A + 0.12 * pow(max(dot(-V, L), 0.0), 6.0)) + MOON_TINT * 0.7 * moonlight(N) / PI_A;
+        float total = ice + a * (1.0 - ice);
+        col = (iceCol * ice + col * a * (1.0 - ice)) / total;
         vec3 rd = normalize(P - uCamObj);
         float t = length(P - uCamObj);
         float tEnter = max(raySphere(uCamObj, rd, R_ATMO).x, 0.0);
         vec3 tr;
         vec3 ins = atmosphere(uCamObj, rd, tEnter, t, L, uSunE, max(uSteps / 2, 4), tr);
-        col = col * tr + ins * 0.5;
-        gl_FragColor = vec4(col, dens * 0.96);
+        col = col * tr + ins;
+        gl_FragColor = vec4(col, total);
       }
     `,
   });

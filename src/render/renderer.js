@@ -179,7 +179,7 @@ class GradePass extends Pass {
   constructor() {
     super();
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.3 }, uGrain: { value: 0.012 }, uSat: { value: 1.12 }, uContrast: { value: 1.22 }, uRes: { value: new THREE.Vector2(1, 1) }, uHelmet: { value: 0 }, uFog: { value: 0 }, uSway: { value: new THREE.Vector2() } },
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.3 }, uGrain: { value: 0.012 }, uSat: { value: 1.05 }, uContrast: { value: 1.22 }, uRes: { value: new THREE.Vector2(1, 1) }, uHelmet: { value: 0 }, uFog: { value: 0 }, uSway: { value: new THREE.Vector2() } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: /* glsl */ `
         uniform sampler2D tDiffuse; uniform float uTime, uVignette, uGrain, uSat, uContrast, uHelmet, uFog; uniform vec2 uRes, uSway; varying vec2 vUv;

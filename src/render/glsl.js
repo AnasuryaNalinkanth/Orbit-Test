@@ -59,7 +59,7 @@ const float R_ATMO = 6451.0;
 const float H_R = 8.0;
 const float H_M = 1.2;
 const vec3 BETA_R = vec3(5.8e-3, 13.5e-3, 33.1e-3);
-const vec3 BETA_M = vec3(4.0e-3);
+const vec3 BETA_M = vec3(0.055, 0.060, 0.065); // sea air: 1.2 km deep, it dims a vertical ray by about 7%
 const vec3 BETA_O = vec3(0.65e-3, 1.881e-3, 0.085e-3); // ozone absorption (km^-1 at peak density)
 const float PI_A = 3.14159265;
 
@@ -108,7 +108,9 @@ vec3 atmosphere(vec3 ro, vec3 rd, float t0, float t1, vec3 sunDir, vec3 sunE, in
   }
   trans = exp(-(BETA_R * odR + BETA_M * 1.1 * odM + BETA_O * odR * 0.25));
   float c = dot(rd, sunDir);
-  return sunE * (sumR * BETA_R * phaseR(c) + sumM * BETA_M * phaseM(c));
+  // light scattered more than once, from the air itself and back off the ground: grows with how much air there is
+  vec3 again = 1.0 + 0.55 * (1.0 - exp(-2.0 * BETA_R * odR));
+  return sunE * (sumR * BETA_R * phaseR(c) * again + sumM * BETA_M * (phaseM(c) + 0.03));
 }
 `;
 
