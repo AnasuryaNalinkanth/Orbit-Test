@@ -193,6 +193,7 @@ async function main() {
   // ---- reflections: one capture per module plus the Earth and sky for everything outside
   const glassMeshes = [];
   built.root.traverse((o) => { if (o.material === glass) { glassMeshes.push(o); o.layers.set(GLASS_LAYER); } });
+  if (R.rays) R.rays.build(R.scene, (o) => o.material === glass || o.material === dropMat || floating.items.some((f) => { let p = o; while (p && p !== f.object) p = p.parent; return !!p; }));
   const probes = new ReflectionProbes(R.gl, { scene: R.scene, spaceScene: R.spaceScene, zones: station.zones, size: quality.probeSize, hideInCapture: [...glassMeshes, sky.sun, ...(body ? [body.root] : [])] });
   glass.uniforms.uEnv.value = probes.cupolaCube.texture;
   { const z = station.zones.find((q) => q.id === 'cupola'); glass.uniforms.uBoxMin.value.set(...z.min); glass.uniforms.uBoxMax.value.set(...z.max); glass.uniforms.uBoxPos.value.set(...z.center); }
@@ -274,6 +275,7 @@ async function main() {
     // outside in sunlight the exposure is capped, as a photographer would, so white metal keeps its shape
     R.exposure.params.maxExposure = outside ? Math.min(14, 0.5 / Math.max(o.sunVisible * o.sunColor.g, 0.02)) : 14;
     if (frame % 4 === 0 || lastSunDir.angleTo(o.sunDir) > 0.001) { R.gl.shadowMap.needsUpdate = true; lastSunDir.copy(o.sunDir); }
+    if (R.rays) { R.rays.u.uSunDir.value.copy(o.sunDir); R.rays.u.uSunCol.value.copy(o.sunColor).multiplyScalar(SUN_E * o.sunVisible); if (body) R.rays.body(body.root.visible ? body.limbs() : []); }
     if (envDirty) { envDirty = false; captureEnv(); }
     else probes.update(light, eva ? undefined : station.zones.indexOf(zoneAt(R.camera.position)), eva);
     R.render(dt, time);

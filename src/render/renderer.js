@@ -9,6 +9,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { lighting } from './materials.js';
 import { TemporalPass } from './taa.js';
+import { RayTracer } from './raytrace.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
 export const GLASS_LAYER = 1; // see-through things: drawn, but absent from the depth used by AO and TAA
@@ -255,6 +256,10 @@ export class Renderer {
       lighting.uAO.value = this.gtao.pdRenderTarget.texture; lighting.uAoOn.value = 1;
       this.gtao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: quality.ao === 'high' ? 16 : 8 });
       this.composer.addPass(this.gtao);
+      if (quality.rayTracing) {
+        this.rays = new RayTracer({ gtao: this.gtao, camera: this.camera, scale: quality.rayTracing }); const rays = this.rays;
+        this.composer.addPass(Object.assign(new Pass(), { needsSwap: false, setSize: (w, h) => { rays.setSize(w, h); lighting.uRtRes.value.set(w, h); }, render: (gl) => rays.render(gl) }));
+      }
     }
     this.composer.addPass(this.dual);
     this.exposure = new ExposurePass();

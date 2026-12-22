@@ -20,7 +20,7 @@ export const lighting = {
   uProbeOn: { value: 0 },
   uAmbientFallback: { value: new THREE.Vector3(0.35, 0.35, 0.33) },
   uLightScale: { value: 1.0 },
-  uAO: { value: null }, uAoOn: { value: 0 }, // screen-space occlusion, rendered before the scene
+  uAO: { value: null }, uAoOn: { value: 0 }, uRt: { value: null }, uRtOn: { value: 0 }, uRtRes: { value: new THREE.Vector2(1, 1) }, // screen-space occlusion, rendered before the scene
   uDetail: { value: null }, uSmudge: { value: null },
 };
 
@@ -93,7 +93,7 @@ export function patchMaterial(mat, opts = {}) {
         uniform vec3 uEarthshine, uProbeMin, uProbeSize, uAmbientFallback;
         uniform float uProbeOn, uLightScale, uDetailStrength, uSmudgeAmt; uniform vec2 uDetailScale;
         uniform highp sampler3D uProbe0, uProbe1, uProbe2, uProbe3;
-        uniform sampler2D uDetail, uSmudge, uAO; uniform float uAoOn;
+        uniform sampler2D uDetail, uSmudge, uAO, uRt; uniform float uAoOn, uRtOn; uniform vec2 uRtRes;
         #ifndef EXTERIOR
           uniform mediump sampler2DArray uEnvArray;
           uniform int uZoneN; uniform vec3 uZoneMin[${MAX_ZONES}], uZoneMax[${MAX_ZONES}], uZonePos[${MAX_ZONES}];
@@ -115,7 +115,15 @@ export function patchMaterial(mat, opts = {}) {
             vec3 t = max((uZoneMin[i] - p) * inv, (uZoneMax[i] - p) * inv);
             return layerCubeUV(float(i), p + d * min(t.x, min(t.y, t.z)) - uZonePos[i], rough).rgb;
           }
+          float gMetal = 0.0; // paint blurs what it mirrors much more than bare metal does
+          vec3 roomCapture(vec3 d, float rough);
+          // glossy surfaces take the live traced reflection; it fades to the captured one as they get duller
           vec3 roomReflection(vec3 d, float rough) {
+            vec3 c = roomCapture(d, rough); float k = uRtOn * (1.0 - mix(smoothstep(0.1, 0.28, rough), smoothstep(0.24, 0.46, rough), gMetal)); if (k <= 0.0) return c;
+            vec4 t = textureLod(uRt, gl_FragCoord.xy / uRtRes, rough * 9.0);
+            return mix(c, t.rgb / max(t.a, 0.05), k * smoothstep(0.05, 0.9, t.a));
+          }
+          vec3 roomCapture(vec3 d, float rough) {
             float d0 = 1e9, d1 = 1e9; int a = 0, b = 0;
             for (int i = 0; i < uZoneN; i++) {
               vec3 o = max(max(uZoneMin[i] - vWorldP, vWorldP - uZoneMax[i]), vec3(0.0));
@@ -152,6 +160,9 @@ export function patchMaterial(mat, opts = {}) {
         roughnessFactor = clamp(mix(roughnessFactor, roughnessFactor * 0.45 + 0.08, smudge), 0.04, 1.0);`)
       // specular anti-aliasing: where the bumpy normal turns quickly between pixels, widen the highlight
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        #if !defined( EXTERIOR ) && defined( ENVMAP_TYPE_CUBE_UV )
+          gMetal = metalnessFactor;
+        #endif
         { vec3 du = dFdx( normal ), dv = dFdy( normal );
           float k = min( 0.5 * ( dot( du, du ) + dot( dv, dv ) ), 0.18 );
           material.roughness = sqrt( sqrt( saturate( pow4( material.roughness ) + k ) ) ); }`)
@@ -178,7 +189,13 @@ export function patchMaterial(mat, opts = {}) {
         #endif
         #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )`));
   };
-  mat.customProgramCacheKey = () => `station:${!!mat.lightMap}:${probes}:${exterior}`;
+  // roughness, metalness and occlusion share one texture: read it once, or materials run out of texture slots (16)
+  const orm = !!mat.roughnessMap && mat.roughnessMap === mat.metalnessMap, compile = mat.onBeforeCompile;
+  if (orm) mat.onBeforeCompile = (shader, r) => {
+    compile.call(mat, shader, r); const share = (s) => s.replace('texture2D( metalnessMap, vMetalnessMapUv )', 'texelRoughness').replace('texture2D( aoMap, vAoMapUv )', mat.aoMap === mat.roughnessMap ? 'texelRoughness' : 'texture2D( aoMap, vAoMapUv )');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', share(THREE.ShaderChunk.metalnessmap_fragment)).replace('#include <aomap_fragment>', share(THREE.ShaderChunk.aomap_fragment));
+  };
+  mat.customProgramCacheKey = () => `station:${!!mat.lightMap}:${probes}:${exterior}:${orm}`;
   return mat;
 }
 

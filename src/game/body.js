@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { EYE, LENGTH, joint } from '../scene/skeleton.js';
 import { HAND_BASIS, GRIPS, mixGrip, poseFingers } from './pose.js';
 import { createFigure, tinted } from '../render/bodyMesh.js';
+import { packColour } from '../render/raytrace.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const X = V(1, 0, 0), UP = V(0, 1, 0);
@@ -54,6 +55,7 @@ export function createBodyMaterials(patch) {
   return { suit: suitIn, gloves: suitIn, helmet: head, suitOut, skin, shirt: cloth(0x47566d, 0x4c5a6c), trousers: cloth(0x776d58, 0x6a6457), socks: cloth(0x9a9b9c, 0x777777), head };
 }
 
+const hex = (h) => packColour(...new THREE.Color(h).toArray()), LIMB = { suit: hex(0xc9c9c4), shirt: hex(0x47566d), skin: hex(0xb88f7a), trousers: hex(0x776d58), socks: hex(0x9a9b9c) };
 const SUIT_PARTS = ['suit', 'gloves', 'helmet'];
 // leg poses to choose from: [torso tilt, hip bend, knee bend], most relaxed first. A fourth entry marks
 // swimming poses, whose tilt is measured from the gaze: head first, legs trailing, for tunnels and hatches
@@ -77,6 +79,14 @@ export class Body {
 
   /** Station clothes or the spacesuit. */
   setSuit(on) { this.suit = on; for (const [n, m] of Object.entries(this.fig.meshes)) m.visible = SUIT_PARTS.includes(n) === on; }
+
+  /** Rounded limbs for the ray tracer: [start, end, radius, colour]. */
+  limbs() {
+    const B = this.fig.bone, at = (n) => V().setFromMatrixPosition(B[n].matrixWorld).toArray(), suit = this.suit, k = suit ? 1.5 : 1, c = suit ? LIMB.suit : null;
+    const out = [[at('pelvis'), at('chest'), 0.15 * k, c ?? LIMB.shirt], [at('head'), at('head'), 0.1 * k, c ?? LIMB.skin]];
+    for (const s of ['R', 'L']) out.push([at('upper' + s), at('fore' + s), 0.045 * k, c ?? LIMB.shirt], [at('fore' + s), at('hand' + s), 0.034 * k, c ?? LIMB.skin], [at('hand' + s), at('middle1' + s), 0.032 * k, c ?? LIMB.skin], [at('thigh' + s), at('shin' + s), 0.075 * k, c ?? LIMB.trousers], [at('shin' + s), at('foot' + s), 0.05 * k, c ?? LIMB.trousers], [at('foot' + s), at('toe' + s), 0.04 * k, c ?? LIMB.socks]);
+    return out;
+  }
 
   /** Use the right hand to press something at world position p. */
   use(p) { this.press = { p: p.clone(), t: 0 }; }
