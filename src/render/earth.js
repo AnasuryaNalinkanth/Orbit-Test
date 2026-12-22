@@ -22,6 +22,7 @@ export function createEarth({ textures, noise, quality, gl }) {
     uCamObj: { value: new THREE.Vector3() },
     uSunObj: { value: new THREE.Vector3(1, 0, 0) },
     uSunE: { value: new THREE.Vector3(20, 20, 20) },
+    uMoonObj: { value: new THREE.Vector3(1, 0, 0) }, uMoonE: { value: 0 },
     uTilesOn: { value: tiles ? 1 : 0 }, uTileIndex: { value: tiles?.index ?? null }, uTileColour: { value: tiles?.colour ?? none }, uTileData: { value: tiles?.data ?? none },
     uTime: { value: 0 },
     uCloudRot: { value: 0 }, uCloudSteps: { value: quality.cloudSteps ?? 1 }, uFrame: { value: 0 },
@@ -35,7 +36,9 @@ export function createEarth({ textures, noise, quality, gl }) {
     ${ATMOSPHERE_GLSL}
     ${EQUIRECT_GLSL}
     uniform sampler2D uAlbedo, uAux, uClouds;
-    uniform vec3 uCamObj, uSunObj, uSunE;
+    uniform vec3 uCamObj, uSunObj, uSunE, uMoonObj; uniform float uMoonE;
+    const vec3 MOON_TINT = vec3(0.80, 0.90, 1.10); // night eyes read moonlight as blue
+    float moonlight(vec3 n) { return uMoonE * max(dot(n, uMoonObj), 0.0) * smoothstep(0.02, -0.2, dot(n, uSunObj)); }
     uniform float uTime, uCloudRot, uCityLight;
     uniform int uSteps, uCloudSteps; uniform float uFrame;
     // km per pixel; the geometric mean of a stretched pixel's sides keeps detail towards the horizon
@@ -163,6 +166,9 @@ export function createEarth({ textures, noise, quality, gl }) {
           float Fv = 0.02 + 0.98 * pow(1.0 - NoV, 5.0);
           col += water * Fv * uSunE * vec3(0.02, 0.04, 0.08) * smoothstep(-0.1, 0.3, dot(N, L));
         }
+        // moonlight: soft on land, a broad glitter path on the sea
+        col += alb * MOON_TINT * moonlight(Nr) * shadow / PI_A;
+        { vec3 Hm = normalize(uMoonObj + V); col += water * MOON_TINT * moonlight(N) * D_GGX(max(dot(N, Hm), 0.0), 0.16) * 0.02; }
         // night lights, dimmed and blurred by cloud cover
         float night = smoothstep(0.08, -0.12, dot(N, L));
         float lights = pow(aux.b, 1.8);
@@ -228,6 +234,7 @@ export function createEarth({ textures, noise, quality, gl }) {
         float alb = mix(0.70, 0.92, dens);
         vec3 col = uSunE * Tsun * (alb * wrap / PI_A * selfShadow + silver * (1.0 - dens) * 0.2);
         col += uSunE * vec3(0.014, 0.022, 0.038) * smoothstep(-0.2, 0.3, NoL) * dens; // skylight fills the shadows blue
+        col += MOON_TINT * alb * moonlight(N) * selfShadow / PI_A;
         // lightning inside storm clouds on the night side
         for (int i = 0; i < 4; i++) {
           if (uFlash[i].w <= 0.0) continue;
@@ -343,7 +350,11 @@ export function createEarth({ textures, noise, quality, gl }) {
      * @param earthQuat ECEF -> scene rotation
      * @param sunDir    unit vector in the scene frame
      */
-    update(earthPos, earthQuat, sunDir, sunE, time, cloudRot, dt) {
+    update(earthPos, earthQuat, sunDir, sunE, time, cloudRot, dt, moonDir) {
+      if (moonDir) { // brightness follows the phase; brighter than life so that a dark-adapted view shows it
+        shared.uMoonObj.value.copy(moonDir).applyQuaternion(earthQuat.clone().invert()).normalize();
+        shared.uMoonE.value = 0.035 * Math.pow((1 - moonDir.dot(sunDir)) / 2, 2);
+      }
       group.position.copy(earthPos);
       group.quaternion.copy(earthQuat);
       group.updateMatrixWorld(true);

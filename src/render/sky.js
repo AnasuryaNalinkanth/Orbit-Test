@@ -103,7 +103,7 @@ export function createSky({ noise, quality }) {
     uniforms: {
       uNoise: { value: noise },
       uEq2Gal: { value: new THREE.Matrix3().set(...EQ2GAL.flat()) },
-      uIntensity: { value: 5.0 },
+      uIntensity: { value: 3.2 },
       uDso: { value: dsoUniform }, uDsoKind: { value: dsoKind },
     },
     side: THREE.BackSide, depthWrite: false,
@@ -121,10 +121,10 @@ export function createSky({ noise, quality }) {
         float l = atan(g.y, g.x);
         float fp = length(fwidth(d)) * 40.0;
         // stellar disc + bulge
-        float disc = exp(-pow(b / 0.16, 2.0)) * (0.45 + 0.55 * pow(0.5 + 0.5 * cos(l), 1.5));
-        float bulge = exp(-(l * l / 0.09 + b * b / 0.035)) * 1.4;
-        float clump = 0.55 + 0.9 * clamp(fbmAA(d * 0.11, 6, 0.0) + 0.45, 0.0, 1.0);
-        float lanes = smoothstep(-0.05, 0.35, fbmAA(d * 0.16 + 0.7, 6, 0.0)) * exp(-pow(b / 0.05, 2.0));
+        float disc = exp(-abs(b) / 0.11) * (0.35 + 0.55 * pow(0.5 + 0.5 * cos(l), 1.5));
+        float bulge = exp(-sqrt(l * l / 0.10 + b * b / 0.016)) * 1.3;
+        float clump = 0.25 + 1.5 * pow(clamp(fbmAA(d * 0.24, 7, 0.0) + 0.5, 0.0, 1.0), 1.6);
+        float lanes = smoothstep(-0.12, 0.25, fbmAA(d * 0.33 + 0.7, 7, 0.0)) * exp(-pow(b / 0.075, 2.0));
         float mw = (disc + bulge) * clump * (1.0 - 0.85 * lanes);
         vec3 col = mw * mix(vec3(0.78, 0.82, 1.0), vec3(1.0, 0.86, 0.68), clamp(bulge * 1.5 + 0.2, 0.0, 1.0));
         // nebulae, galaxies, clusters

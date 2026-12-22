@@ -189,7 +189,7 @@ async function main() {
   const applyOrbit = (dt) => {
     const o = clock.update(dt);
     const sunE = new THREE.Vector3(SUN_E, SUN_E, SUN_E);
-    earth.update(o.earthCenter, o.earthQuat, o.sunDir, sunE, clock.t, o.cloudRot, dt * clock.timeScale);
+    earth.update(o.earthCenter, o.earthQuat, o.sunDir, sunE, clock.t, o.cloudRot, dt * clock.timeScale, o.moonDir);
     sky.update({ eciToBody: o.eciToBody, sunDir: o.sunDir, sunVisible: o.sunVisible, sunColor: o.sunColor, moonDir: o.moonDir, moonDistKm: o.moonDistKm, earthCenter: o.earthCenter, dt, sunE: SUN_E, earthshine: 0.02 });
     exterior.update(o.sunDir, api.armPose);
     R.taa?.setSpace(o.earthCenter, o.earthQuat, o.eciToBody);
