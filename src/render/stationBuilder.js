@@ -92,7 +92,10 @@ export function buildStationMeshes(station, mats, { glassMaterial }) {
     const shape = roundedRectShape(h + 0.1, h + 0.1, 0.18);
     shape.holes.push(roundedRectShape(h, h, h * 0.3, true));
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 6 });
-    const mesh = new THREE.Mesh(geo, mats.props.white);
+    { const q = geo.attributes.position, col = new Float32Array(q.count * 3); // rubbed darker at the opening
+      for (let i = 0; i < q.count; i++) { const d = Math.max(Math.abs(q.getX(i)), Math.abs(q.getY(i))) - h; const w = Math.max(0, 1 - d / 0.07) * (0.7 + 0.3 * Math.sin(i * 12.9)); col.set([1 - 0.34 * w, 1 - 0.36 * w, 1 - 0.40 * w], i * 3); }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
+    const mesh = new THREE.Mesh(geo, mats.props.rim);
     mesh.matrixAutoUpdate = false;
     mesh.matrix.makeBasis(ex, ey, n).setPosition(new THREE.Vector3(...p.p));
     mesh.castShadow = true; mesh.receiveShadow = true;

@@ -624,8 +624,12 @@ function mli() {
   const N = FAST ? 512 : 1024, s = N / 1024; // 2 m tile
   const rng = new RNG(SEED + 81), nz = new Noise3(SEED + 82);
   const p = new Paint(N, N, { albedo: lin(0.82, 0.80, 0.75), rough: 0.85 });
-  p.heightNoise(nz, 6, 6, 5);  // big soft wrinkles
-  p.heightNoise(nz, 30, 1.2, 3);
+  p.heightNoise(nz, 5, 5, 3);  // big soft billows
+  // foil creases: sharp ridges where two folds meet
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N, v = y / N, a = 1 - Math.abs(nz.tile2(u, v, 9, 3)) * 2.2, b = 1 - Math.abs(nz.tile2(u + 0.37, v + 0.61, 21, 2)) * 2.2;
+    p.hgt[y * N + x] += 5 * Math.max(0, a) ** 3 + 2 * Math.max(0, b) ** 3;
+  }
   for (let y = 0; y < N; y += 128 * s) for (let x = 0; x < N; x += 128 * s) p.disc(x + 64 * s, y + 64 * s, 4 * s, { tint: [0.85, 0.84, 0.82] }, -3); // quilting tacks
   for (const off of [0, N / 2]) { p.rect(off, 0, 6 * s, N, { tint: [0.9, 0.88, 0.85], dh: 2 }); p.rect(0, off, N, 6 * s, { tint: [0.9, 0.88, 0.85], dh: 2 }); }
   for (let i = 0; i < 8; i++) { const x = rng.range(0, N), y = rng.range(0, N); p.rect(x, y, rng.range(40, 140) * s, rng.range(30, 90) * s, { tint: [0.92, 0.9, 0.86], dh: 0.5 }); }
@@ -696,9 +700,32 @@ function detailMaps() {
 }
 
 // ============================================================================
-const jobs = { earth, moon, rackwall: rackWall, station: () => { rackWall(); deck(); standoff(); bulkhead(); cupolaFrame(); mli(); fabric(); metal(); solar(); detailMaps(); rail(); }, surfaces: () => { deck(); standoff(); bulkhead(); rail(); }, rail };
+/** Outer debris shield: 1 m bead-blasted aluminium panels, seams, captive fasteners, stencils and handling marks. 2 m tile. */
+function hull() {
+  const N = FAST ? 1024 : 2048, s = N / 2048;
+  const rng = new RNG(SEED + 91), nz = new Noise3(SEED + 92);
+  const p = new Paint(N, N, { albedo: lin(0.80, 0.80, 0.78), rough: 0.55, metal: 0 });
+  p.heightNoise(nz, 3, 1.4, 2); // sheets are never quite flat
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+    const x = i * N / 2, y = j * N / 2, W = N / 2, t = rng.range(0.93, 1.04);
+    p.rect(x, y, W, W, { tint: [t, t * rng.range(0.985, 1.0), t * rng.range(0.96, 1.0)] });
+    p.frame(x, y, W, W, 5 * s, { dh: -7, tint: [0.35, 0.35, 0.36], rough: 0.8 });
+    p.frame(x + 5 * s, y + 5 * s, W - 10 * s, W - 10 * s, 34 * s, { dh: 1.2, tint: [0.97, 0.97, 0.97] });
+    for (let k = 0; k < 8; k++) { const q = (k + 0.5) / 8 * W; for (const [a, b] of [[q, 24 * s], [q, W - 24 * s], [24 * s, q], [W - 24 * s, q]]) p.screw(x + a, y + b, 7 * s); }
+    if (rng.chance(0.5)) { // access plate
+      const w = rng.range(200, 360) * s, h = rng.range(160, 300) * s, ax = x + rng.range(90 * s, W - w - 90 * s), ay = y + rng.range(90 * s, W - h - 90 * s);
+      p.rect(ax, ay, w, h, { dh: 2.5, tint: [1.05, 1.05, 1.05] }); p.frame(ax, ay, w, h, 3 * s, { dh: -4, tint: [0.45, 0.45, 0.46] });
+      for (const [a, b] of [[18, 18], [18, -18], [-18, 18], [-18, -18]]) p.screw(ax + (a > 0 ? a * s : w + a * s), ay + (b > 0 ? b * s : h + b * s), 6 * s);
+    }
+    if (rng.chance(0.6)) for (let k = 0; k < 3; k++) p.rect(x + 90 * s, y + W - (110 + k * 16) * s, rng.range(60, 150) * s, 7 * s, { tint: [0.3, 0.3, 0.33] }); // stencil lines
+  }
+  for (let i = 0; i < 26; i++) { const r = rng.range(1, 3) * s, x = rng.range(0, N), y = rng.range(0, N); p.disc(x, y, r * 2, { tint: [0.8, 0.79, 0.77] }); p.disc(x, y, r, { dh: -3, tint: [0.4, 0.4, 0.4] }); } // micrometeoroid pits
+  p.noiseTint(nz, 3, 0.10); p.noiseTint(nz, 24, 0.05); p.roughNoise(nz, 10, 0.12);
+  p.save('hull', 1.0);
+}
+const jobs = { hull, mli, earth, moon, rackwall: rackWall, station: () => { rackWall(); deck(); standoff(); bulkhead(); cupolaFrame(); mli(); hull(); fabric(); metal(); solar(); detailMaps(); rail(); }, surfaces: () => { deck(); standoff(); bulkhead(); rail(); }, rail };
 for (const [name, fn] of Object.entries(jobs)) {
-  if (ONLY ? !ONLY.includes(name) : ['earth', 'rackwall', 'surfaces', 'rail'].includes(name)) continue; // the Earth now comes from make-earth.mjs; // parts of 'station', for quick partial runs
+  if (ONLY ? !ONLY.includes(name) : ['earth', 'rackwall', 'surfaces', 'rail', 'hull', 'mli'].includes(name)) continue; // the Earth now comes from make-earth.mjs; // parts of 'station', for quick partial runs
   log(`== ${name}`);
   fn();
 }

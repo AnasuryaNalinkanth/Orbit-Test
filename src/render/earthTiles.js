@@ -35,7 +35,7 @@ export class EarthTiles {
     this.slots = Array.from({ length: layers }, () => ({ id: null, fade: 0, seen: -1 }));
     this.pending = new Set(); this.failed = new Set(); this.ready = []; this.frame = 0;
     this.worker = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })));
-    this.worker.onmessage = ({ data }) => { if (data.error) { this.pending.delete(data.id); this.failed.add(data.id); console.warn('Earth tile', data.id, data.error); } else this.ready.push(data); };
+    this.worker.onmessage = ({ data }) => { if (data.error) { this.pending.delete(data.id); this.failed.add(data.id); setTimeout(() => this.failed.delete(data.id), 15000); console.warn('Earth tile', data.id, data.error); } else this.ready.push(data); };
   }
   /** Tiles in view from a point (km, Earth frame), nearest first. */
   wanted(cam) {

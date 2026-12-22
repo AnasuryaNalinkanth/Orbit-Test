@@ -150,8 +150,9 @@ async function main() {
     canvas.addEventListener('click', lockCursor);
     document.addEventListener('pointerlockchange', () => {
       const on = locked();
-      player.enabled = on; paused = !on; api.paused = paused;
-      player.keys.clear(); player.charging = false;
+      player.enabled = on && interaction.mode !== 'arm'; paused = !on; // the arm keeps the controls after a pause
+      api.paused = paused;
+      player.keys.clear(); player.charging = player.release = false; player.charge = 0;
       Object.assign(player.mouse, { dx: 0, dy: 0, left: false, right: false });
       audio.ctx?.[on ? 'resume' : 'suspend']();
       if (on) gate.classList.add('off'); else showGate('Paused', 'Click to continue.');

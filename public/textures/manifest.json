@@ -147,6 +147,30 @@
       "sha256": "857473fcba8ab9a1be2ffc8c40c7ee87e77444d8de14e1983bb6d8901b4bdf5b"
     },
     {
+      "name": "hull_albedo.png",
+      "width": 2048,
+      "height": 2048,
+      "channels": 3,
+      "bytes": 333862,
+      "sha256": "0faaee14eedd7e58dea4e272669cc166c4a24d38e8131ef5ee99550c54560f1c"
+    },
+    {
+      "name": "hull_normal.png",
+      "width": 2048,
+      "height": 2048,
+      "channels": 3,
+      "bytes": 87105,
+      "sha256": "9bfdef1adb184989f9bba5698c6c7c97f3c280172a6b028ad13e913a05a356dd"
+    },
+    {
+      "name": "hull_orm.png",
+      "width": 2048,
+      "height": 2048,
+      "channels": 3,
+      "bytes": 282016,
+      "sha256": "384dcfd3ed4422701183db492e5cf9a1bc44d8a8edc4863c60f237df7de53856"
+    },
+    {
       "name": "metal_albedo.png",
       "width": 512,
       "height": 512,
@@ -183,16 +207,16 @@
       "width": 1024,
       "height": 1024,
       "channels": 3,
-      "bytes": 514178,
-      "sha256": "e918b31eb18af52400c0a7e40f1dd4f5aa666b56fcda981b83cde58ea6586968"
+      "bytes": 965237,
+      "sha256": "4f3f9d7f2aecfbea71e21e940e488f3abbe0c0d90182a583aee99b83fe9c242a"
     },
     {
       "name": "mli_orm.png",
       "width": 1024,
       "height": 1024,
       "channels": 3,
-      "bytes": 178574,
-      "sha256": "28e56bef94a77f9fb6c82922c194cbafeef85c1c5695ae82c419e981d99758b6"
+      "bytes": 268585,
+      "sha256": "18d8b3b08c085fec38a649b34a7ec0e137f43d70bdc6654e9c079e961312ad96"
     },
     {
       "name": "moon.png",

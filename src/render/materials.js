@@ -68,7 +68,7 @@ export function patchMaterial(mat, opts = {}) {
       uDetailScale: { value: new THREE.Vector2(...detailScale) }, uDetailStrength: { value: detailStrength }, uSmudgeAmt: { value: smudge },
     });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWorldP;\nvarying vec2 vDetailUv;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorldP;\nvarying vec2 vDetailUv;\nvarying vec3 vLocalP;')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
         vec4 wpP = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
@@ -76,10 +76,11 @@ export function patchMaterial(mat, opts = {}) {
         #endif
         wpP = modelMatrix * wpP;
         vWorldP = wpP.xyz;
-        vDetailUv = uv;`);
+        vDetailUv = uv;
+        vLocalP = transformed;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWorldP; varying vec2 vDetailUv;
+        varying vec3 vWorldP; varying vec2 vDetailUv; varying vec3 vLocalP;
         uniform vec3 uEarthshine, uProbeMin, uProbeSize, uAmbientFallback;
         uniform float uProbeOn, uLightScale, uDetailStrength, uSmudgeAmt; uniform vec2 uDetailScale;
         uniform highp sampler3D uProbe0, uProbe1, uProbe2, uProbe3;
@@ -129,6 +130,12 @@ export function patchMaterial(mat, opts = {}) {
           normal = normalize( tbn * mapN );
         #else
           #include <normal_fragment_maps>
+          // moulded plastic: a fine pebble grain laid on from the side the surface faces, fading out with distance
+          { vec3 fn = abs( normalize( cross( dFdx( vLocalP ), dFdy( vLocalP ) ) + 1e-9 ) );
+            vec2 gu = fn.x > fn.y && fn.x > fn.z ? vLocalP.yz : fn.y > fn.z ? vLocalP.xz : vLocalP.xy;
+            vec2 grain = texture2D( uDetail, gu * 14.0 ).xy * 2.0 - 1.0;
+            vec3 gt = normalize( abs( normal.y ) < 0.9 ? cross( normal, vec3( 0.0, 1.0, 0.0 ) ) : cross( normal, vec3( 1.0, 0.0, 0.0 ) ) );
+            normal = normalize( normal + ( gt * grain.x + cross( normal, gt ) * grain.y ) * uDetailStrength ); }
         #endif`)
       // fingerprints and smudges: glossier, slightly darker patches
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -193,6 +200,7 @@ export function createStationMaterials(tex, lightmap) {
   // materials for dressing/props (probe-lit)
   const P = {
     white: std('bulkhead'),
+    rim: std('bulkhead', { vertexColors: true }), // hatch rims: darker and barer towards the edge hands grab
     rack: std('rackwall'),
     fabric: std('fabric', { vertexColors: true, sheen: 0.6, sheenRoughness: 0.55, sheenColor: new THREE.Color(0.5, 0.48, 0.42) }),
     metal: std('metal'),
@@ -207,10 +215,10 @@ export function createStationMaterials(tex, lightmap) {
   const E = {
     white: std('bulkhead'), metal: std('metal'), darkMetal: std('metal', { color: new THREE.Color(0.18, 0.18, 0.2) }),
     plastic: new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.45 }),
-    mli: std('mli'), hull: std('mli', { color: new THREE.Color(0.95, 0.95, 0.95) }), hullDS: std('mli', { color: new THREE.Color(0.95, 0.95, 0.95), side: THREE.DoubleSide }),
+    mli: std('mli'), hull: std('hull'), hullDS: std('hull', { side: THREE.DoubleSide }),
     solar: std('solar'), rail: new THREE.MeshStandardMaterial({ color: 0xc9a020, roughness: 0.5 }),
   };
-  for (const m of [E.mli, E.hull, E.hullDS]) m.normalScale.setScalar(0.35); // stretched foil, not crumpled rock
+  E.mli.normalScale.setScalar(0.6);
   for (const m of Object.values(P)) patchMaterial(m, { probes: true });
   for (const m of Object.values(E)) patchMaterial(m, { probes: true, exterior: true });
   return { surfaces: M, props: P, exterior: E };
