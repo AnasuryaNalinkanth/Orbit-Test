@@ -88,3 +88,10 @@ Checked so far: MakeHuman's [licence page](https://static.makehumancommunity.org
 ## Still to read
 
 Pages that refused automated reading: Pluralsight on fold types, 3D World on sculpting cloth. Not yet looked for: seam and stitch construction, hair on forearms, rubber wear.
+
+## Carrying something heavy (chapter 4)
+
+- 95 kg moves with at most about 60 N from the arms, so it starts and stops slowly, and it pushes him back. The physics is in `src/story/units.js`, without graphics, and tested.
+- Near an empty frame the unit is steered into place and he braces 0.8 m in front of it. Without that, people fly past the frame while the unit drags behind.
+- Both hands are placed on whichever handles are towards him, every frame, so the grip survives the unit turning over.
+- An elbow must stay below the eyes when a hand works in front of the face (`act.low` in `body.js`); otherwise the forearm hides the work.

@@ -107,3 +107,11 @@ From space, 85 to 90% of the light over open sea comes from the **air**, not the
 - Forces are small: 95% of crew motions on Mir stayed below 9 N rms ([Newman et al., 2001](https://ntrs.nasa.gov/api/citations/20020000776/downloads/20020000776.pdf), same). Gentle is right.
 - In the game: a hand goes out early, lands beside the point he is heading for, and the bending arm takes the speed off over 0.3 m (up to 6 m/s2). Both hands above 0.7 m/s. Drifting slowly past a rail, the nearer hand takes it.
 - `dev/cable-check.mjs` finds cables that end in the air. `dev/keys-check.mjs` presses every key in the real game. Run both after changing props or controls.
+
+## The story's rooms (chapters 2 to 4): what was learned building them
+
+- **Evening on cue.** The Sun can be placed by the story (`OrbitClock.sunHeight`, degrees above the station's horizon) while the ground passes at its true speed. Speeding the whole orbit up instead makes the Earth spin under the window. From 190 km the horizon dips about 14 degrees, so the Sun is gone near -14, not 0.
+- **A low orbit reads as wrong by itself.** 190 km instead of 418 fills the Cupola's windows; nothing else had to change. City lights go to zero with `uCityLight`.
+- **Do not draw what is behind two walls.** Figures, hair and the burst cost the same whether or not a wall hides them. `StoryHost.hideFar` switches rooms off by where the camera is: 17 million triangles became 8 million in the Cupola, and 1080p went from 85% sharpness back to 100%.
+- **Dark rooms still need landmarks.** A small lit strip that changes colour (amber empty, green done) did more for finding the wall frames than doubling the lamps.
+- **Frame times at 1080p, high quality, played live** (`dev/node-bench.mjs`): Cupola 12.1 ms typical, 20.2 ms at 95%; looking straight down 12.2 / 15.6; Tranquility 11.0 / 15.2; Unity 11.7 / 16.5. Target 16.7.

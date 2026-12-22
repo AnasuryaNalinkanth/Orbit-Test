@@ -12,9 +12,10 @@ export class Solid {
   add(T, N, object = null, on = null) { const p = { T, N, object, on }; this.parts.push(p); return p; }
   /** Small sets of triangles, built at once. object: its meshes are taken in its own frame, so it may move. */
   addMeshes(root, { moving = false, on = null, skip = () => false } = {}) {
-    root.updateWorldMatrix(true, true); const inv = root.matrixWorld.clone().invert(), out = [], v = new THREE.Vector3(), I = new THREE.Matrix4();
-    root.traverse((o) => { if (!o.isMesh || o.isSkinnedMesh || skip(o)) return; const g = o.geometry, P = g.attributes.position, n = g.index ? g.index.count : P.count; for (let q = 0; q < (o.isInstancedMesh ? o.count : 1); q++) { M.copy(o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(q, I); M.multiply(I); } if (moving) M.premultiply(inv); for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, g.index ? g.index.getX(i) : i).applyMatrix4(M); out.push(v.x, v.y, v.z); } } });
-    if (!out.length) return null; const tri = Float32Array.from(out), t = packTree(buildBVH(tri), tri); return this.add(t.T, t.N, moving ? root : null, on);
+    root.updateWorldMatrix(true, true); const inv = root.matrixWorld.clone().invert(), list = [], v = new THREE.Vector3(), I = new THREE.Matrix4(), corners = (g) => g.index ? g.index.count : g.attributes.position.count; let n = 0, k = 0;
+    root.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && !skip(o)) { list.push(o); n += corners(o.geometry) * (o.isInstancedMesh ? o.count : 1); } }); if (!n) return null; const tri = new Float32Array(n * 3); // sized once: growing lists cost several times the memory
+    for (const o of list) { const g = o.geometry, P = g.attributes.position, c = corners(g); for (let q = 0; q < (o.isInstancedMesh ? o.count : 1); q++) { M.copy(o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(q, I); M.multiply(I); } if (moving) M.premultiply(inv); for (let i = 0; i < c; i++, k += 3) v.fromBufferAttribute(P, g.index ? g.index.getX(i) : i).applyMatrix4(M).toArray(tri, k); } }
+    const t = packTree(buildBVH(tri), tri); return this.add(t.T, t.N, moving ? root : null, on);
   }
   /** First surface along a ray: { t, n } with n facing back along it, or null. o and d are arrays, d of length 1. */
   raycast(o, d, far = 50) {
