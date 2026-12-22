@@ -103,6 +103,8 @@ export class FloatingObjects {
     if (q) { d[o + 6] = q.x; d[o + 7] = q.y; d[o + 8] = q.z; d[o + 9] = q.w; }
     d[o + 10] = d[o + 11] = d[o + 12] = 0;
   }
+  /** The hand has it: here, turned like this, seen at once. */
+  pose(i, p, q, v) { const o = i * STRIDE, d = this.state; d.set([p.x, p.y, p.z, v.x, v.y, v.z, q.x, q.y, q.z, q.w, 0, 0, 0], o); const g = this.items[i].object; g.position.copy(p); g.quaternion.copy(q); }
   release(v, spin) {
     if (this.held < 0) return;
     const i = this.held, o = i * STRIDE, d = this.state;

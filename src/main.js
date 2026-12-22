@@ -36,6 +36,8 @@ import { buildHarmonyStory, medicalItems } from './story/harmonyProps.js';
 import { buildBurst } from './story/burst.js';
 import { ReflectionProbes, LightState } from './render/reflections.js';
 import { createDust } from './render/dust.js';
+import { treeOf } from './render/raytrace.js';
+import { Solid } from './game/solid.js';
 import { Screens } from './game/screens.js';
 import { createSystems, stepSystems, commsCoverage } from './sim/systems.js';
 
@@ -139,7 +141,7 @@ async function main() {
   R.scene.add(createPortGloves(station.props.find((p) => p.type === 'glovebox'), bodyData.skin, mats.props.rubber));
   const hanging = createHangingSuits(station.props.filter((p) => p.type === 'suit'), suitData, bodyMats, mats.props); R.scene.add(...hanging.suits); api.hanging = hanging;
   const body = params.has('nobody') ? null : new Body({ ...bodyData, ...suitData }, bodyMats, { player, camera: R.camera, floating });
-  if (body) { R.scene.add(body.root); interaction.onUse = (p) => body.use(p); }
+  if (body) { interaction.body = body; R.scene.add(body.root); interaction.onUse = (p) => body.use(p); }
   let eva = false;
   const setEva = (on) => {
     eva = on; player.eva = on;
@@ -224,7 +226,12 @@ async function main() {
   const glassMeshes = [];
   built.root.traverse((o) => { if (o.material === glass) { glassMeshes.push(o); o.layers.set(GLASS_LAYER); } });
   storyProps.root.visible = false; // the live rays only know what is always there
-  if (R.rays) R.rays.build(R.scene, (o) => o.material === glass || o.material === dropMat || floating.items.some((f) => { let p = o; while (p && p !== f.object) p = p.parent; return !!p; }));
+  const loose = (o) => o.material === glass || o.material === dropMat || floating.items.some((f) => { let p = o; while (p && p !== f.object) p = p.parent; return !!p; });
+  const doorShown = hatchDoor.visible; hatchDoor.visible = false; const fixed = R.rays ? R.rays.build(R.scene, loose).then(() => R.rays.tree) : treeOf(R.scene, loose); hatchDoor.visible = doorShown;
+  if (body) { // what the hands feel: everything drawn, the panes, the airlock's door, and the story's furniture while it is there
+    const solid = new Solid(); for (const g of glassMeshes) solid.addMeshes(g); solid.addMeshes(hatchDoor, { on: () => hatchDoor.visible }); const S = storyProps, there = () => S.root.visible, moving = [S.door, S.beads, S.fan, ...S.turns, S.knot, burst.root], under = (o) => { while (o) { if (moving.includes(o)) return true; o = o.parent; } return false; };
+    solid.addMeshes(S.root, { on: there, skip: under }); solid.addMeshes(S.door, { moving: true, on: there }); api.solid = solid; solid.ready = fixed.then((t) => { solid.add(t.T, t.N); body.solid = solid; });
+  }
   const dust = createDust(); R.scene.add(dust.mesh);
   const probes = new ReflectionProbes(R.gl, { scene: R.scene, spaceScene: R.spaceScene, zones: station.zones, size: quality.probeSize, hideInCapture: [...glassMeshes, dust.mesh, sky.sun, ...(body ? [body.root] : [])] });
   glass.uniforms.uEnv.value = probes.cupolaCube.texture;
@@ -355,8 +362,8 @@ async function main() {
   };
 
   // first frame then reflection capture
-  applyOrbit(0);
-  R.gl.shadowMap.needsUpdate = true;
+  placeNearShadow(applyOrbit(0).sunDir, NEAR_HALF); // without its shadow the Sun would shine through the hull into every reflection
+  R.gl.shadowMap.needsUpdate = true; R.render(0, 0);
   captureEnv(2);
   document.getElementById('loading').classList.add('hidden');
   if (quality.capture) document.getElementById('loading').style.display = 'none';

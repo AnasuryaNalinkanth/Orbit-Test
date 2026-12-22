@@ -106,7 +106,7 @@ export class RayTracer {
     const t0 = performance.now(), g = gather(scene, skip), t1 = performance.now(), w = new Worker(new URL('./bvhWorker.js', import.meta.url), { type: 'module' });
     this.done = new Promise((ok) => { w.onmessage = ({ data }) => {
       const make = (a) => { const t = new THREE.DataTexture(a, W, a.length / 4 / W, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
-      this.u.tTri.value = make(data.T); this.u.tNode.value = make(data.N); this.ready = true; w.terminate();
+      this.u.tTri.value = make(data.T); this.u.tNode.value = make(data.N); this.tree = data; this.ready = true; w.terminate();
       this.stats = { triangles: data.count, depth: data.depth, gatherMs: Math.round(t1 - t0), buildMs: Math.round(performance.now() - t1), megabytes: Math.round((data.T.byteLength + data.N.byteLength) / 1e6) }; ok(this.stats);
     }; });
     w.postMessage({ tri: g.tri, look: g.look }, [g.tri.buffer, g.look.buffer]); return this.done;
@@ -120,3 +120,6 @@ export class RayTracer {
   }
 }
 export const packColour = pack;
+
+/** The same triangles without the picture part, when the live rays are off. */
+export function treeOf(scene, skip) { const g = gather(scene, skip), w = new Worker(new URL('./bvhWorker.js', import.meta.url), { type: 'module' }); return new Promise((ok) => { w.onmessage = ({ data }) => { w.terminate(); ok(data); }; w.postMessage({ tri: g.tri, look: g.look }, [g.tri.buffer, g.look.buffer]); }); }

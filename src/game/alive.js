@@ -31,9 +31,9 @@ export const slack = (held) => Math.max(0, Math.min(1, (held - 1.4) / 1.6)) * 0.
 export function closeFingers(grip, from, to, since, held, time, side, dt) {
   const loose = slack(held);
   for (const f of FINGERS) {
-    const goal = since < FINGER_DELAY[f] ? from : to, k = 1 - Math.exp(-(goal === to ? 16 : 6) * dt), l = f === 'ring' ? loose * 0.7 : f === 'pinky' ? loose : 0, now = grip.curl[f] ??= [0, 0, 0];
+    const goal = since < FINGER_DELAY[f] ? from : to, k = 1 - Math.exp(-(goal === to ? 16 : 6) * dt), l = f === 'ring' ? loose * 0.7 : f === 'pinky' ? loose : 0, now = grip.curl[f] ??= [0, 0, 0, 0, 0];
     const drift = 0.03 * Math.sin(time * (0.5 + 0.13 * FINGER_DELAY[f] * 10) + side * 2 + FINGER_DELAY[f] * 40); // resting fingers are never quite still
-    for (let j = 0; j < 3; j++) { const g = goal.curl[f][j] + (from.curl[f][j] - goal.curl[f][j]) * l + drift * (1 - 0.5 * j); now[j] += (g - now[j]) * k; }
+    for (let j = 0; j < 5; j++) { const a = from.curl[f][j] ?? 0, b = goal.curl[f][j] ?? 0, g = b + (a - b) * l + (j < 3 && !grip.firm ? drift * (1 - 0.5 * j) : 0); now[j] = (now[j] ?? 0) + (g - (now[j] ?? 0)) * k; } // a firm grip does not fidget
   }
   return grip;
 }

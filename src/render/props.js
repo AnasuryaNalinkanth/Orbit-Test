@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { Kit } from './kit.js';
+import { LOOSE } from './looseItems.js';
 import { dressCupola } from './cupola.js';
 import { RNG } from '../core/rng.js';
 import { MODULES } from '../scene/stationDef.js';
@@ -619,18 +620,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
   });
 
   // ---- floating objects (dynamic, simulated in the physics worker)
-  const floatDefs = [
-    { name: 'pen', make: (k) => { k.cyl([0, -0.07, 0], [0, 0.07, 0], 0.005, P.plastic, 8, C(0.1, 0.2, 0.7)); }, r: 0.07, m: 0.01 },
-    { name: 'tape roll', make: (k) => { k.cyl([0, -0.025, 0], [0, 0.025, 0], 0.05, P.fabric, 16, C(0.55, 0.56, 0.58)); }, r: 0.055, m: 0.12 },
-    { name: 'flashlight', make: (k) => { k.cyl([0, -0.09, 0], [0, 0.09, 0], 0.016, P.darkMetal, 12); k.cyl([0, 0.09, 0], [0, 0.11, 0], 0.022, P.metal, 12); }, r: 0.1, m: 0.2 },
-    { name: 'drink pouch', make: (k) => { k.soft([0, 0, 0], [0.09, 0.14, 0.02], P.fabric, 0.008, C(0.85, 0.82, 0.75)); k.cyl([0, 0.07, 0], [0, 0.1, 0], 0.006, P.plastic, 8, C(0.9, 0.9, 0.9)); }, r: 0.08, m: 0.15 },
-    { name: 'checklist', make: (k) => { k.box([0, 0, 0], [0.15, 0.21, 0.01], P.white); k.box([0, 0.1, 0.006], [0.04, 0.015, 0.006], P.metal); }, r: 0.13, m: 0.1 },
-    { name: 'wrench', make: (k) => { k.box([0, 0, 0], [0.012, 0.18, 0.006], P.metal); k.box([0, 0.095, 0], [0.035, 0.03, 0.006], P.metal); }, r: 0.1, m: 0.15 },
-    { name: 'camera', make: (k) => { k.box([0, 0, 0], [0.14, 0.1, 0.08], P.plastic); k.cyl([0, 0, 0.04], [0, 0, 0.12], 0.035, P.darkMetal, 14); }, r: 0.1, m: 1.2 },
-    { name: 'headphones', make: (k) => { k.tube([[-0.07, 0, 0], [-0.06, 0.07, 0], [0, 0.1, 0], [0.06, 0.07, 0], [0.07, 0, 0]], 0.006, P.cable, C(0.1, 0.1, 0.1), 6); k.cyl([-0.075, -0.01, -0.015], [-0.075, -0.01, 0.015], 0.03, P.plastic, 12); k.cyl([0.075, -0.01, -0.015], [0.075, -0.01, 0.015], 0.03, P.plastic, 12); }, r: 0.1, m: 0.25 },
-    { name: 'notebook', make: (k) => { k.box([0, 0, 0], [0.15, 0.2, 0.015], P.fabric, null, C(0.6, 0.15, 0.12)); }, r: 0.13, m: 0.2 },
-    { name: 'food packet', make: (k) => { k.soft([0, 0, 0], [0.11, 0.14, 0.03], P.fabric, 0.01, C(0.85, 0.76, 0.55)); }, r: 0.09, m: 0.12 },
-  ];
+  const floatDefs = Object.entries(LOOSE).map(([name, d]) => ({ name, ...d }));
   const spots = [
     ['destiny', 1.6, 0.25, 0.2], ['destiny', -0.8, -0.3, -0.4], ['destiny', 0.4, 0.5, 0.45], ['destiny', 2.9, -0.2, 0.5], ['destiny', -2.3, 0.3, -0.2],
     ['unity', 0.6, 0.3, 0.4], ['unity', -1.2, -0.2, -0.5], ['unity', -0.9, 0.5, 0.3],
@@ -640,7 +630,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
   spots.forEach(([mid, u, v, w], i) => {
     const def = floatDefs[i % floatDefs.length];
     const k = new Kit();
-    def.make(k);
+    def.make(k, P);
     const group = k.build(def.name);
     const F = station.frames[mid];
     floating.push({ name: def.name, object: group, p: F.p(u, v, w), radius: def.r, mass: def.m, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.range(0, 6), rng.range(0, 6), rng.range(0, 6))).toArray() });

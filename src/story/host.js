@@ -160,7 +160,7 @@ export class StoryHost {
     for (const t of P.turns) t.scale.setScalar(1); // taut until cut
     const cut = this.cutting, I = this.interaction;
     if (cut) {
-      cut.t += dt; const y = [0.055, 0, -0.055][cut.n - 1]; I.reachOut = { p: V(4.47, y, -0.47), k: Math.sin(Math.PI * clamp(cut.t / 0.8, 0, 1)) ** 0.7 };
+      cut.t += dt; const y = [0.055, 0, -0.055][cut.n - 1]; I.reachOut = { p: V(4.375, y, -0.5), tip: [0, 0.012, -0.125], k: Math.sin(Math.PI * clamp(cut.t / 0.8, 0, 1)) ** 0.7 };
       if (cut.t > 0.42) P.turns[cut.n - 1].visible = false;
       if (cut.t > 0.42 && cut.n === 3 && !P.knot.visible) { P.knot.visible = true; P.knot.position.set(4.46, 0.02, -0.46); P.knot.rotation.set(0.3, 0.2, 1.1); this.knot = V(0.16, 0.035, 0.1); }
       if (cut.t > 0.8) { this.cutting = I.reachOut = null; }

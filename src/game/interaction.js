@@ -47,8 +47,7 @@ export class Interaction {
       const hand = o.clone().addScaledVector(dir, 0.45).addScaledVector(new THREE.Vector3(0.12, -0.12, 0).applyQuaternion(cam.quaternion), 1);
       const v = hand.clone().sub(this.lastHand).divideScalar(Math.max(dt, 1e-3));
       this.lastHand.copy(hand);
-      if (this.reachOut) hand.lerp(this.reachOut.p, this.reachOut.k); // working with the thing in hand
-      f.holdAt(hand, cam.quaternion, v);
+      if (this.body) this.body.work = this.reachOut; if (!this.body?.root.visible) { if (this.reachOut) hand.lerp(this.reachOut.p, this.reachOut.k); f.holdAt(hand, cam.quaternion, v); } // otherwise the body carries it
       const use = this.focus = this.useHeld?.(o, dir) ?? null; if (use) { this.prompt.textContent = `${use.label} — E to ${use.verb}`; return; }
       this.prompt.textContent = (this.heldFor += dt) > 4 ? '' : `Holding ${f.items[f.held].name} — click to let go, hold and release Space to throw`;
       return;

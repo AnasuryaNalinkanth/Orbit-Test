@@ -25,10 +25,11 @@ function shears(k, P) {
     // blade lies in the XZ plane, edge inwards
     const m = new THREE.Matrix4().makeBasis(V(0, 0.18, -0.984).normalize(), V(side, 0, 0), V(0, -0.984 * side, -0.18 * side).normalize()).setPosition(0, side * 0.0012, 0);
     k.add(blade(side), P.metal, m);
-    k.tube([[0, 0, 0.004], [side * -0.004, 0, 0.018], [side * -0.012, 0, 0.034], [side * -0.021, 0, 0.044]], 0.0052, P.plastic, ORANGE, 14);
+    const small = side > 0, L = small ? [0.0150, 0.0175, -0.0275, 0.0600] : [0.0165, 0.0300, -0.0290, 0.0700]; // half width, half length, centre x and z: thumb loop, finger loop
+    k.tube([[0, 0, 0.004], [side * -0.004, 0, 0.016], [side * -0.010, 0, 0.030], [side * (L[2] + L[0] + 0.0005), 0, L[3] - L[1] * 0.55]], 0.0052, P.plastic, ORANGE, 14);
     // finger loop: a rounded oval, thicker where the fingers pull
-    const loop = Array.from({ length: 29 }, (_, i) => { const a = i / 28 * 6.2832; return [side * -0.026 + Math.cos(a) * 0.0165, 0, 0.066 + Math.sin(a) * (side > 0 ? 0.021 : 0.026)]; });
-    k.sleeve(loop, (t) => 0.0052 + 0.0012 * Math.cos(t * 6.2832 * 2), P.plastic, ORANGE, 14, 72);
+    const loop = Array.from({ length: 41 }, (_, i) => { const a = i / 40 * 6.2832, c = Math.cos(a), d = Math.sin(a), q = 2.6; return [side * L[2] + Math.sign(c) * Math.abs(c) ** (2 / q) * L[0], 0, L[3] + Math.sign(d) * Math.abs(d) ** (2 / q) * L[1]]; });
+    k.sleeve(loop, (t) => 0.0046 + 0.0009 * Math.cos(t * 6.2832 * 2), P.plastic, ORANGE, 16, 96);
     k.pop(); k.pop();
   }
   k.cyl([0, -0.0045, -0.055], [0, 0.0045, -0.055], 0.0048, P.metal, 24); k.box([0, 0.0048, -0.055], [0.006, 0.0006, 0.0011], P.darkMetal);
@@ -47,7 +48,7 @@ export function medicalItems(P) {
   const bottle = (k) => { k.cyl([0, -0.03, 0], [0, 0.022, 0], 0.016, P.plastic, 32, C(0.75, 0.34, 0.06)); k.cyl([0, 0.022, 0], [0, 0.027, 0], 0.016, P.plastic, 32, C(0.75, 0.34, 0.06), 0.0125); k.cyl([0, 0.027, 0], [0, 0.041, 0], 0.0145, P.plastic, 32, white); k.cyl([0, -0.018, 0], [0, 0.012, 0], 0.01625, P.plastic, 32, white); for (let i = 0; i < 4; i++) k.box([0, 0.006 - i * 0.006, 0.01625], [0.014 - i * 0.002, 0.0016, 0.0005], P.plastic, null, C(0.1, 0.1, 0.12)); };
   const list = [
     make('medical shears', 0.09, 0.09, (k) => shears(k, P)),
-    make('bandage roll', 0.035, 0.04, roll(0.026, 0.052, white)), make('bandage roll', 0.03, 0.03, roll(0.021, 0.075, C(0.78, 0.66, 0.5))),
+    make('bandage roll', 0.035, 0.04, roll(0.026, 0.052, white)), { ...make('bandage roll', 0.03, 0.03, roll(0.021, 0.075, C(0.78, 0.66, 0.5))), hold: 'bandage long' },
     make('gauze pack', 0.05, 0.02, packet(0.07, 0.09, white, C(0.1, 0.28, 0.6))), make('gauze pack', 0.05, 0.02, packet(0.07, 0.09, white, C(0.1, 0.28, 0.6))), make('dressing', 0.06, 0.03, packet(0.09, 0.11, C(0.42, 0.52, 0.4), white)),
     make('pill bottle', 0.035, 0.03, bottle),
     make('tape', 0.03, 0.03, (k) => { k.cyl([0, -0.01, 0], [0, 0.01, 0], 0.027, P.fabric, 40, C(0.85, 0.83, 0.78)); k.cyl([0, -0.0106, 0], [0, 0.0106, 0], 0.016, P.plastic, 32, C(0.35, 0.3, 0.24)); k.cyl([0, -0.0109, 0], [0, 0.0109, 0], 0.013, P.plastic, 32, RUBBER); }),
