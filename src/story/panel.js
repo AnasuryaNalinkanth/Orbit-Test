@@ -4,15 +4,21 @@ const ROWS = [['power', 'POWER', 'Main supply low'], ['air', 'AIR', 'Ammonia ala
 export const RATE = { power: 0.42, air: 0.9, orbit: 2 }; // blinks per second, the same as the sounds
 export const blink = (id, t) => (t * RATE[id]) % 1 < 0.5;
 
-export function drawPanel(c, { muted, calling, snoozed, time }) {
+/** The call's two buttons: id, centre in pixels, words, colour. */
+export const BUTTONS = [['join', 332, 'Join', '#14492f'], ['snooze', 692, 'Snooze', '#172c35']];
+export function drawPanel(c, { muted, calling, call, time, aim }) { // aim: the button he is looking at
   const W = 1024, H = 665; c.fillStyle = '#0a0d12'; c.fillRect(0, 0, W, H); c.textBaseline = 'middle';
   c.fillStyle = '#161d27'; c.fillRect(0, 0, W, 78); c.fillStyle = '#c9d3de'; c.font = F(34, 600); c.fillText('HARMONY', 34, 40); c.font = F(28); c.fillStyle = '#7f8d9c'; c.textAlign = 'right'; c.fillText(muted.size < 3 ? `${3 - muted.size} alarm${muted.size === 2 ? '' : 's'}` : 'All alarms silenced', W - 34, 41); c.textAlign = 'left';
-  if (calling && !snoozed) { // his sister's call takes over the screen
-    c.fillStyle = '#11202b'; c.fillRect(0, 78, W, H - 78); const p = 0.5 + 0.5 * Math.sin(time * 2.6);
+  if (calling && call !== 'snoozed') { // his sister's call takes over the screen, and stays if he joins
+    c.fillStyle = '#11202b'; c.fillRect(0, 78, W, H - 78); const joined = call === 'joined', p = joined ? 0 : 0.5 + 0.5 * Math.sin(time * 2.6);
     c.strokeStyle = `rgba(122, 205, 180, ${0.15 + 0.35 * p})`; c.lineWidth = 6; c.beginPath(); c.arc(W / 2, 238, 104 + 14 * p, 0, 7); c.stroke();
     c.fillStyle = '#2f7f6d'; c.beginPath(); c.arc(W / 2, 238, 92, 0, 7); c.fill(); c.fillStyle = '#eafff8'; c.font = F(96, 600); c.textAlign = 'center'; c.fillText('N', W / 2, 243);
-    c.font = F(46, 600); c.fillText('WAITING FOR NADIA TO JOIN', W / 2, 424); c.font = F(30); c.fillStyle = '#9fc7bd'; c.fillText('Family call', W / 2, 478);
-    c.fillStyle = '#24414b'; c.beginPath(); c.roundRect(W / 2 - 150, 530, 300, 82, 41); c.fill(); c.fillStyle = '#eafff8'; c.font = F(36, 600); c.fillText('Snooze', W / 2, 572); c.textAlign = 'left'; return;
+    c.font = F(46, 600); c.fillText(joined ? 'YOU’RE THE ONLY ONE HERE' : 'WAITING FOR NADIA TO JOIN', W / 2, 424); c.font = F(30); c.fillStyle = '#9fc7bd'; c.fillText(joined ? 'Waiting for Nadia to join' : 'Family call', W / 2, 478);
+    if (!joined) for (const [id, x, text, fill] of BUTTONS) {
+      c.fillStyle = fill; c.beginPath(); c.roundRect(x - 150, 530, 300, 82, 41); c.fill(); if (aim === id) { c.strokeStyle = '#eafff8'; c.lineWidth = 5; c.stroke(); }
+      c.fillStyle = '#eafff8'; c.font = F(36, 600); c.fillText(text, x, 572);
+    }
+    c.textAlign = 'left'; return;
   }
   ROWS.forEach(([id, name, why], i) => {
     const y = 108 + i * 180, off = muted.has(id), on = !off && blink(id, time);

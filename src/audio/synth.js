@@ -142,6 +142,11 @@ export function call(sr) {
   for (const [at, f] of [[0, 659.25], [0.24, 987.77]]) for (const [m, g, t] of [[1, 1, 0.75], [2, 0.28, 0.4], [3.01, 0.1, 0.18], [0.5, 0.18, 0.6]]) for (let i = Math.floor(at * sr); i < d.length; i++) { const s = i / sr - at; d[i] += g * Math.sin(TAU * f * m * s) * Math.min(1, s / 0.006) * Math.exp(-s / t); }
   return fade(peak(d), sr, 0.3);
 }
+/** A call with nobody on it: a faint, clean hush, as wide as a phone line. Loops: its end is folded over its start. */
+export function openLine(sr, seconds = 6) {
+  const n = Math.floor(sr * seconds), x = Math.floor(sr * 0.5), s = filter(noise(new RNG(83), n + x), sr, 'band', 1500, 0.5), d = make(sr, seconds);
+  for (let i = 0; i < n; i++) { const k = Math.min(1, i / x); d[i] = s[i] * Math.sqrt(k) + (i < x ? s[n + i] * Math.sqrt(1 - k) : 0); } return peak(d, 0.6);
+}
 /** The Meridian ring: a very low note, felt more than heard. Loops. */
 export function ringNote(sr, seconds = 8) {
   const d = make(sr, seconds); for (const [f, g, b] of [[36, 1, 0.125], [54, 0.45, 0.25], [72.25, 0.3, 0.375], [108, 0.1, 0.5]]) { const ph = f * 1.3; for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] += g * Math.sin(TAU * f * t + ph) * (0.75 + 0.25 * Math.sin(TAU * b * t + ph)); } } return peak(d);

@@ -22,6 +22,13 @@ describe('chapter 1', () => {
     for (let i = 0; i < 3; i++) c.act('hatch', { holding: true });
     expect(types(run(c, 12))).toEqual(expect.arrayContaining(['say', 'open', 'mission'])); expect(c.mission).toBe('end');
   });
+  it('lets him join or snooze his sister, or leave it, and remembers which', () => {
+    const start = () => { const c = new Chapter1('1.3'); ALARMS.forEach((a) => c.act(a)); c.events.splice(0); return c; };
+    let c = start(); expect(c.ringing).toBe(true); c.act('join'); expect(c.events.splice(0).map((e) => e.text ?? e.type)).toEqual(['join', 'Running late. Don’t wait up.']); expect([c.call, c.ringing, c.act('snooze')]).toEqual(['joined', false, false]);
+    c = start(); c.act('snooze'); expect(types(c.events.splice(0))).toEqual(['snooze']); expect(c.call).toBe('snoozed');
+    c = start(); run(c, 58); expect(c.ringing).toBe(true); run(c, 4); expect(c.call).toBe('snoozed'); expect(c.act('join')).toBe(false);
+    expect(new Chapter1('1.5', 'joined').call).toBe('joined'); expect(new Chapter1('1.4').call).toBe('snoozed');
+  });
   it('never blocks a player who does nothing at first', () => { const c = new Chapter1(); run(c, 30); expect(c.mission).toBe('1.2'); });
   it('alarms silenced early do not block the story', () => { const c = new Chapter1('1.2'); ALARMS.forEach((a) => c.act(a)); run(c, 0.1, { pushed: true }); run(c, 7, { rail: true }); expect(c.mission).toBe('1.4'); });
   it('a missed grab only means another try', () => {

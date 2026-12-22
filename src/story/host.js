@@ -16,6 +16,9 @@ const GAP = V(4.36, 0, -0.52), STRAP = V(4.36, 0, -0.515), VENT = V(...PLACE.ven
 const START = { '1.1': [[9.78, 0.0, 0.8], [9.78, 0.0, 1.1]], '1.2': [[9.78, 0.0, 0.8], [9.2, 0.0, 0.2]], '1.3': [[8.4, 0.3, -0.2], [7.17, 0.5, -1.1]], '1.4': [[6.6, 0, 0], [4.5, 0, 0]], '1.5': [[5.4, 0, 0], [6.6, 0.1, 0.5]], end: [[5.6, 0, 0], [4, 0, 0]] };
 
 export const saved = () => { try { return localStorage.getItem('story'); } catch { return null; } };
+/** What he did about his sister's call in chapter 1, for the pod in chapter 7: 'joined', 'snoozed' or null. */
+export const savedCall = () => { try { return localStorage.getItem('story-call'); } catch { return null; } };
+const saveCall = (c) => { try { localStorage.setItem('story-call', c); } catch { /* not remembered */ } };
 const save = (m) => { try { localStorage.setItem('story', m); } catch { /* private window: not remembered */ } };
 
 export class StoryHost {
@@ -26,7 +29,7 @@ export class StoryHost {
     const act = (id) => () => this.use(id), P = this.props, item = (o) => ({ kind: 'story', ...o });
     this.items = [
       ...P.keys.map((k) => item({ id: k.id, v: k.at, label: `${k.id[0].toUpperCase() + k.id.slice(1)} alarm`, verb: 'silence', act: act(k.id), on: () => this.ch.mission !== '1.1' && !this.ch.muted.has(k.id) })),
-      item({ id: 'snooze', v: P.callAt, label: 'Call from Nadia', verb: 'snooze', act: act('snooze'), on: () => this.ch.calling && !this.ch.snoozed }),
+      ...['join', 'snooze'].map((id) => item({ id, v: P.callAt[id], label: 'Call from Nadia', verb: id, act: act(id), on: () => this.ch.ringing })),
       item({ id: 'hatch', v: V(4.5, 0, -0.42), label: 'Hatch to the Lab', verb: 'pull', act: act('hatch'), on: () => !this.ch.freed && this.ch.mission > '1.2' && this.ch.cuts < 3 }),
       item({ id: 'pod', v: V(11.7, 0, 0), label: 'Escape pod', verb: 'look', act: () => this.interaction.show('Escape pod', 'Docked. Hatch closed.', 5000) }),
     ];
@@ -39,7 +42,7 @@ export class StoryHost {
   stow() { this.kit.forEach((i, k) => { this.floating.items[i].object.visible = false; this.floating.put(i, [k * 2, -60, 0]); }); }
 
   start(at = '1.1') {
-    this.stop(); this.active = true; this.ch = new Chapter1(at); const m = this.ch.mission, pl = this.player, P = this.props; this.time = 0; this.pulse = 0; this.glow = 0; this.swing = this.drawn = this.nudged = this.waited = 0; this.moment = this.cutting = this.lookedAt = this.part = this.tone = null; this.dropped = this.toldAlarms = false; this.angle = this.want = this.ch.freed ? Math.PI / 2 : this.ch.pulled ? AJAR : 0; this.shake = 0; this.sinceCall = 0;
+    this.stop(); this.active = true; this.ch = new Chapter1(at, savedCall()); const m = this.ch.mission, pl = this.player, P = this.props; this.time = 0; this.pulse = 0; this.glow = 0; this.swing = this.drawn = this.nudged = this.waited = 0; this.moment = this.cutting = this.lookedAt = this.part = this.tone = null; this.dropped = this.toldAlarms = false; this.angle = this.want = this.ch.freed ? Math.PI / 2 : this.ch.pulled ? AJAR : 0; this.shake = 0; this.sinceCall = 0;
     P.root.visible = true; lighting.uPowerOn.value = 1; this.floating.dropMat.envMapIntensity = 0.05; this.keep = this.interaction.items; this.interaction.items = this.items; this.interaction.story = true; document.getElementById('help')?.classList.add('off'); this.interaction.useHeld = (o, dir) => this.useHeld(o, dir); this.interaction.hide();
     this.closed = new StaticWorld([...this.colliders, DOOR_BOX]); this.open = new StaticWorld(this.colliders); this.world = this.ch.freed ? this.open : this.closed; this.floating.setBoxes(this.ch.freed ? this.colliders : [...this.colliders, DOOR_BOX]);
     for (const i of this.kit) { const it = this.floating.items[i]; it.object.visible = true; this.floating.put(i, it.p, it.q, [-0.012 + 0.006 * (i % 4), 0.008 - 0.005 * (i % 3), -0.01], [0.3 - 0.1 * (i % 5), 0.25, 0.1 * (i % 3)]); }
@@ -87,7 +90,8 @@ export class StoryHost {
     if (e.type === 'hand') { this.interaction.toast.classList.remove('on'); this.goal.classList.remove('on'); }
     if (e.type === 'hand') this.moment = { t: 0, q: this.player.quat.clone() };
     if (e.type === 'mute') { a.play('click'); this.loops?.[e.what]?.level(0); this.sound(`The ${NAMES[e.what]} alarm stops`); P.keys.find((k) => k.id === e.what).down = 1; }
-    if (e.type === 'snooze') { a.play('click'); this.sound('The call goes quiet'); }
+    if (e.type === 'snooze') { if (!e.byItself) a.play('click'); saveCall('snoozed'); this.sound('The call goes quiet'); }
+    if (e.type === 'join') { a.play('click'); saveCall('joined'); this.sound('An open line, nobody on it'); }
     if (e.type === 'jam') { a.play('latch', GAP); this.later(() => a.play('bump', GAP), 0.42); this.want = AJAR; this.shake = 1; this.sound('The hatch jams', GAP); }
     if (e.type === 'rattle') { a.play('latch', GAP, 0.7); this.shake = 0.6; }
     if (e.type === 'cut') { this.cutting = { t: 0, n: e.n }; a.once(`strap-${e.n}`, STRAP, 0.5); this.sound(['The blades rasp', 'The strap rips', 'The strap snaps'][e.n - 1]); }
@@ -110,7 +114,7 @@ export class StoryHost {
 
     if (this.moment) this.redHand(dt); this.lamps(dt); this.sounds(dt); this.door(dt); this.beads(dt); this.keepShears(dt);
     P.fan.rotation.z -= dt * 17; P.keys.forEach((k) => { k.down = Math.max(c.muted.has(k.id) ? 0.35 : 0, k.down - dt * 3); k.group.position.z = 0.0695 - 0.007 * k.down; k.lamp.visible = !c.muted.has(k.id) && (this.time * RATE[k.id]) % 1 < 0.5; });
-    const face = `${[...c.muted]}${c.calling && !c.snoozed ? Math.floor(this.time * 8) : ALARMS.map((id) => blink(id, this.time))}${c.snoozed}`; if (face !== this.drawn) { this.drawn = face; drawPanel(P.screen.ctx, { muted: c.muted, calling: c.calling, snoozed: c.snoozed, time: this.time }); P.screen.tex.needsUpdate = true; }
+    const face = `${[...c.muted]}${c.ringing ? `${Math.floor(this.time * 8)}${this.interaction.focus?.id}` : ALARMS.map((id) => !c.muted.has(id) && blink(id, this.time))}${c.call}`; if (face !== this.drawn) { this.drawn = face; drawPanel(P.screen.ctx, { muted: c.muted, calling: c.calling, call: c.call, aim: this.interaction.focus?.id, time: this.time }); P.screen.tex.needsUpdate = true; }
     if (this.goalLeft > 0 && (this.goalLeft -= dt) <= 0) this.goal.classList.remove('on'); if (this.captionLeft > 0 && (this.captionLeft -= dt) <= 0) this.caption.classList.remove('on');
   }
 
@@ -148,10 +152,10 @@ export class StoryHost {
 
   sounds(dt) {
     const a = this.audio, c = this.ch; if (!a.live) return;
-    this.loops ??= { ...Object.fromEntries(ALARMS.map((id) => [id, a.loopAt(`alarm-${id}`, PLACE.panel, { power: 0.2, air: 0.13, orbit: 0.085 }[id], 'alarms')])), fan: a.loopAt('voice-harmony', PLACE.vent, 2.4, 'ambience', 0.35), ring: a.loopAt('ring', [3.2, 0, 0], 0.5, 'ambience', 1.2) };
-    for (const id of ALARMS) this.loops[id]?.level(c.muted.has(id) ? 0 : c.alarmLevel); this.loops.fan?.level(1); this.loops.ring?.level(c.freed ? 1 : c.pulled ? 0.18 : 0);
+    this.loops ??= { ...Object.fromEntries(ALARMS.map((id) => [id, a.loopAt(`alarm-${id}`, PLACE.panel, { power: 0.2, air: 0.13, orbit: 0.085 }[id], 'alarms')])), fan: a.loopAt('voice-harmony', PLACE.vent, 2.4, 'ambience', 0.35), ring: a.loopAt('ring', [3.2, 0, 0], 0.5, 'ambience', 1.2), line: a.loopAt('line', PLACE.panel, 0.05, 'effects') };
+    for (const id of ALARMS) this.loops[id]?.level(c.muted.has(id) ? 0 : c.alarmLevel); this.loops.fan?.level(1); this.loops.line?.level(c.call === 'joined' ? 1 : 0); this.loops.ring?.level(c.freed ? 1 : c.pulled ? 0.18 : 0);
     if (c.mission === '1.1' && c.t > 5.6 && !this.toldAlarms) { this.toldAlarms = true; this.sound('Three alarms, out of step'); }
-    if (c.mission >= '1.3' && !c.snoozed && (this.sinceCall -= dt) < 0) { this.sinceCall = CALL_EVERY; a.once('call', PLACE.panel, [0.03, 0.05, 0.09, 0.2][c.muted.size], 'alarms'); if (c.calling) this.sound('A cheerful two-note call', PANEL); }
+    if (c.mission >= '1.3' && !c.call && (this.sinceCall -= dt) < 0) { this.sinceCall = CALL_EVERY; a.once('call', PLACE.panel, [0.03, 0.05, 0.09, 0.2][c.muted.size], 'alarms'); if (c.calling) this.sound('A cheerful two-note call', PANEL); }
   }
 
   door(dt) {

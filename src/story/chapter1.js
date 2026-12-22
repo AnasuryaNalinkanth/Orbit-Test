@@ -6,15 +6,15 @@ export const ALARMS = ['power', 'air', 'orbit'];
 export const CUTS = 3;
 
 const GOALS = { 1.2: 'Push off.', 1.3: 'Silence the alarms.', 1.4: 'Get to the Lab.', 1.5: 'Find something to cut it with.' };
-const T = { black: 5, sharp: 9, line: 13.5, answer: 18, giveUp: 28, hint: 8, hand: 5.5, quieter: 60 };
+const T = { black: 5, sharp: 9, line: 13.5, answer: 18, giveUp: 28, hint: 8, hand: 5.5, quieter: 60, unanswered: 60 };
 
 export class Chapter1 {
-  /** at: the mission to begin with, from the last checkpoint. */
-  constructor(at = '1.1') {
-    this.events = []; this.time = 0; this.still = 0; this.hinted = new Set(); this.muted = new Set(); this.snoozed = false; this.cuts = 0;
+  /** at: the mission to begin with, from the last checkpoint. call: what was done about Nadia's call before it, 'joined' or 'snoozed'. */
+  constructor(at = '1.1', call = null) {
+    this.events = []; this.time = 0; this.still = 0; this.hinted = new Set(); this.muted = new Set(); this.call = null; this.cuts = 0; // call: null until it is answered
     this.pulled = this.seen = this.calling = this.freed = false; this.go(MISSIONS.includes(at) ? at : '1.1');
     const i = MISSIONS.indexOf(this.mission);
-    if (i > 2) { ALARMS.forEach((a) => this.muted.add(a)); this.calling = this.snoozed = true; }
+    if (i > 2) { ALARMS.forEach((a) => this.muted.add(a)); this.calling = true; this.call = call ?? 'snoozed'; }
     if (i > 3) this.pulled = this.seen = true;
     if (i > 4) { this.cuts = CUTS; this.freed = true; }
   }
@@ -29,6 +29,8 @@ export class Chapter1 {
     const s = (a, b) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
     return Math.min(1, 0.45 * s(0, 1.1) * (1 - s(1.4, 1.8)) + 0.75 * s(2.2, 3.2) * (1 - s(3.8, 4.05)) + s(4.1, 4.9));
   }
+  /** The chime is sounding. */
+  get ringing() { return this.calling && !this.call; }
   /** 1 while sounds are still far away and dull, 0 when they are sharp. */
   get dull() { return this.mission === '1.1' ? Math.max(0, Math.min(1, 1 - (this.t - T.black - 1) / (T.sharp - T.black - 1))) : 0; }
   /** How loud the alarms are: they creep in at the start and fall back if nobody comes. */
@@ -40,6 +42,7 @@ export class Chapter1 {
   /** f: { offVent: degrees the view has turned from the vent, looked, speed, rail, pushed, holding, nearHatch, throughGap } */
   update(dt, f) {
     this.t += dt; this.time += dt; const t = this.t;
+    if (this.ringing && (this.rang = (this.rang ?? 0) + dt) > T.unanswered) { this.call = 'snoozed'; this.emit('snooze', { byItself: true }); }
     switch (this.mission) {
       case '1.1':
         if (t > T.line && this.phase === 0) { this.phase = 1; this.emit('say', { text: 'Harmony, go.' }); }
@@ -84,7 +87,10 @@ export class Chapter1 {
       if (this.muted.size === ALARMS.length) { this.calling = true; this.emit('call'); }
       return true;
     }
-    if (what === 'snooze') { if (!this.calling || this.snoozed) return false; this.snoozed = true; this.emit('snooze'); return true; }
+    if (what === 'join' || what === 'snooze') {
+      if (!this.ringing) return false; this.call = what === 'join' ? 'joined' : 'snoozed'; this.emit(what);
+      if (what === 'join') this.emit('say', { text: 'Running late. Don’t wait up.', after: 1.6 }); return true;
+    }
     if (what === 'hatch') {
       if (now === '1.4' && !this.pulled) { this.pulled = true; this.pulledAt = this.t; this.emit('jam'); this.emit('say', { text: 'Guys, your door’s stuck.', after: 1.2 }); return true; }
       if (now === '1.5' && f.holding && this.cuts < CUTS) { this.cuts++; this.emit('cut', { n: this.cuts }); if (this.cuts === CUTS) this.t = 0; return true; }

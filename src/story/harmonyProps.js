@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Kit } from '../render/kit.js';
 import { patchMaterial } from '../render/materials.js';
 import { RNG } from '../core/rng.js';
-import { drawPanel, drawGauge } from './panel.js';
+import { drawPanel, drawGauge, BUTTONS } from './panel.js';
 
 const C = (r, g, b) => new THREE.Color(r, g, b), V = (...a) => new THREE.Vector3(...a);
 const CREAM = C(0.78, 0.77, 0.72), RUBBER = C(0.03, 0.03, 0.034), ORANGE = C(0.85, 0.26, 0.03), RED = C(0.55, 0.03, 0.02);
@@ -123,7 +123,7 @@ export function buildHarmonyStory(mats) {
     const s = (out.screen = canvasScreen(0.385, 0.25, 1024, 665)); s.mesh.position.set(0, 0.03, 0.0655); out.panel.add(s.mesh);
     out.strip = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.014), glow(9, 9, 8.6)); out.strip.position.set(0, 0.186, 0.0765); out.panel.add(out.strip);
     out.keys = ['power', 'air', 'orbit'].map((id, i) => { const b = new Kit(); b.box([0, 0, 0.006], [0.072, 0.03, 0.012], P.plastic, null, C(0.34, 0.05, 0.03)); const g = b.build('story-key'), lamp = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.0045), glow(6, 0.25, 0.1)); lamp.position.set(0, 0.007, 0.01225); g.add(lamp); g.position.set(-0.13 + i * 0.13, -0.155, 0.0695); out.panel.add(g); return { id, group: g, lamp, down: 0, at: g.position.clone().applyMatrix4(out.panel.matrix) }; });
-    out.callAt = V(0, 0.03, 0.07).applyMatrix4(out.panel.matrix);
+    out.callAt = Object.fromEntries(BUTTONS.map(([id, x]) => [id, V((x / 1024 - 0.5) * 0.385, 0.03 + (0.5 - 571 / 665) * 0.25, 0.07).applyMatrix4(out.panel.matrix)]));
   }
 
   // ---- red alarm lights
@@ -172,7 +172,7 @@ export function buildHarmonyStory(mats) {
   // ---- the gauge beside the hatch, and one emergency light far off in the Lab
   { const k = new Kit(); k.soft([0, 0, 0.018], [0.19, 0.14, 0.036], P.plastic, 0.008, C(0.16, 0.165, 0.18)); k.box([0, 0.01, 0.037], [0.165, 0.098, 0.004], P.plastic, null, C(0.03, 0.03, 0.034)); const g = put(k, 'story-gauge', PLACE.gauge, [1, 0, 0]), s = (out.gauge = canvasScreen(0.155, 0.088, 512, 291)); s.mesh.position.set(0, 0.01, 0.0395); g.add(s.mesh); drawGauge(s.ctx); s.tex.needsUpdate = true; }
   { const k = new Kit(); k.box([0, 0, 0.012], [0.16, 0.06, 0.024], P.plastic, null, CREAM); const g = put(k, 'story-exit-light', PLACE.exit, [0.85, 0, 0.53]), m = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.034), glow(5, 0.9, 0.25)); m.position.z = 0.0248; g.add(m); out.labLight = m; }
-  drawPanel(out.screen.ctx, { muted: new Set(), calling: false, snoozed: false, time: 0 }); out.screen.tex.needsUpdate = true;
+  drawPanel(out.screen.ctx, { muted: new Set(), calling: false, call: null, time: 0 }); out.screen.tex.needsUpdate = true;
   root.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
   return out;
 }
