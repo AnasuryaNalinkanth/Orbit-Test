@@ -1,7 +1,7 @@
 // Puts chapter 2 into the game: slow time in the Lab, the hanging explosion, burns, the watch, and Mei.
 import * as THREE from 'three';
 import { handFrame } from '../game/body.js';
-import { SCORCH } from '../render/bodyMesh.js';
+import { DRIED, SCORCH } from '../render/bodyMesh.js';
 import { BURNS, Chapter2, rate } from './chapter2.js';
 import { HOLDS, PATH, RING, RING_R } from './burst.js';
 import { CLOCK, LOCKS } from './labProps.js';
@@ -44,8 +44,8 @@ export class LabHost {
     ];
   }
   /** Chapter 2 begins, or is picked up at one of its checkpoints. */
-  begin(at = '2.1') { this.ch = new Chapter2(at); this.on = true; this.scorch(0); this.drain(); }
-  end() { this.on = false; this.ch = null; this.wrist = this.pulse = null; this.dark = 0; this.host.clock.timeScale = 1; this.host.fire.intensity = this.host.beam.intensity = 0; this.scorch(0); const pl = this.host.player; pl.rails = pl.rails.filter((r) => !r.story); pl.lockedView = false; }
+  begin(at = '2.1') { this.ch = new Chapter2(at); this.on = true; if (at >= '2.3') DRIED.value = 1; this.scorch(0); this.host.mei?.reset(); this.drain(); }
+  end() { this.on = false; this.ch = null; DRIED.value = 0; this.wrist = this.pulse = null; this.dark = 0; this.host.clock.timeScale = 1; this.host.fire.intensity = this.host.beam.intensity = 0; this.scorch(0); const pl = this.host.player; pl.rails = pl.rails.filter((r) => !r.story); pl.lockedView = false; }
   use(id) { if (this.ch.act(id)) this.drain(); }
   scorch(n) { SCORCH.value = Math.min(n, 3); }
   drain() { for (const e of this.ch.events.splice(0)) this.event(e); }
@@ -57,7 +57,7 @@ export class LabHost {
     if (e.type === 'burn') { this.scorch(this.ch.scorched); a.once('sear', null, 0.5); this.hurt = 1; const away = pl.pos.clone().sub(this.hot ?? RING).normalize(); pl.vel.copy(away.multiplyScalar(0.75)); pl.rail = null; pl.spin.add(V(0.2, 0.35, 0.3)); h.sound(['His sleeve burns', 'Burned again', 'Too many burns'][e.n - 1]); if (e.n < BURNS) h.interaction.notify(`Burned. ${BURNS - e.n} more and he has to go back.`.replace('2 more', 'Two more').replace('1 more', 'One more'), 3500); }
     if (e.type === 'back') this.back = 0;
     if (e.type === 'pulse' || e.type === 'own') this.pulse = { t: 0, own: e.type === 'own', from: this.pulse };
-    if (e.type === 'done') { this.pulse = null; if (h.body) h.body.act = null; h.later(() => a.once('in2', null, 0.32, 'suit'), 0.5); h.later(() => a.once('out2', null, 0.3, 'suit'), 2.1); h.sound('He breathes again'); }
+    if (e.type === 'done') { this.pulse = null; if (h.body) h.body.act = null; h.later(() => a.once('in2', null, 0.32), 0.5); h.later(() => a.once('out2', null, 0.3), 2.1); h.sound('He breathes again'); }
     if (e.type === 'strap') { a.once('strap-1', h.mei?.belt ?? null, 0.25); h.mei?.strap(); h.sound('A strap pulled snug'); }
   }
 
@@ -69,10 +69,12 @@ export class LabHost {
     if (!pl.eva && !pl.rails.includes(this.o.rails[0])) pl.rails.push(...this.o.rails);
     this.hot = touching(h.burst, P); const near = (s) => { const d = LOCKS[s].clone().sub(eye), l = d.length(); return l < 1.7 && d.divideScalar(l).dot(dir) > 0.972; };
     c.update(dt, { x: P.x, hot: !!this.hot && this.back === undefined, looksAt: near('left') ? 'left' : near('right') ? 'right' : null }); this.drain();
+    DRIED.value = Math.min(1, DRIED.value + dt / 45); // his hand, an hour later by the wall clock
     if (this.wrist) this.lookAtWatch(dt); if (this.pulse && this.ch) this.takePulse(dt);
     if (this.back !== undefined) { this.back += dt; if (this.back > 0.7 && !this.moved) { this.moved = true; pl.spawn(...START['2.2']); h.body?.settle(1); h.resetExposure(); } if (this.back > 1.7) { this.back = undefined; this.moved = false; } }
     this.hurt = Math.max(0, (this.hurt ?? 0) - dt * 1.6); this.dark = this.back === undefined ? 0 : this.back < 0.7 ? ease(this.back / 0.5) : 1 - ease((this.back - 0.9) / 0.8);
-    if (c.still) { pl.vel.multiplyScalar(Math.exp(-dt * 5)); pl.spin.multiplyScalar(Math.exp(-dt * 5)); }
+    if (h.mei) h.mei.group.visible = P.x < 1.5; // out of sight behind the burst until then
+    if (this.pulse && h.mei) { const to = h.mei.wrist.clone().add(V(0.24, 0.16, 0.50)).sub(P); pl.vel.copy(to.multiplyScalar(2.2)).clampLength(0, 0.4); } else if (c.still) { pl.vel.multiplyScalar(Math.exp(-dt * 5)); pl.spin.multiplyScalar(Math.exp(-dt * 5)); }
   }
 
   /** The station's clock runs ahead while he is near the ring; his own watch does not. */

@@ -245,6 +245,44 @@ function headCol(X, y, z) {
   const hm = hairMask(X, y, z), g = 0.10 + 0.05 * N(X * 160, y * 50, z * 160); return [mix(c[0], g, hm), mix(c[1], g * 0.86, hm), mix(c[2], g * 0.78, hm)];
 }
 
+// ---------------------------------------------------------------- Mei: her own head. Eyes closed, face at rest. Hair is separate (src/story/mei.js)
+function meiSdf(X, y, z) {
+  const x = abs(X), e = X > 0 ? 1 : -1;
+  let d = egg(x, y, z, [0, 0.034, 0.097], [0.0745, 0.094, 0.092]);
+  d = smin(d, egg(x, y, z, [0, 0.030, 0.045], [0.060, 0.062, 0.050]), 0.03); // forehead
+  d = smin(d, egg(x, y, z, [0, -0.034, 0.048], [0.056, 0.060, 0.050]), 0.028);
+  d = smin(d, cone(x, y, z, [0.052, -0.046, 0.088], [0.012, -0.083, 0.024], 0.014, 0.0125), 0.024); // jaw
+  d = smin(d, egg(x, y, z, [0, -0.083, 0.0215], [0.0175, 0.0135, 0.0150]), 0.018); // chin
+  d = smin(d, egg(x, y, z, [0.0405, -0.020, 0.0225], [0.0205, 0.0145, 0.0165]), 0.018); // cheekbone
+  d = smin(d, egg(x, y, z, [0.029, -0.044, 0.022], [0.020, 0.022, 0.018]), 0.02); // cheek
+  d = smin(d, egg(x, y, z, [0.028, 0.0225, 0.0115], [0.026, 0.0075, 0.0105]), 0.016); // brow, soft
+  d = smax(d, -egg(x, y, z, [0.0315, 0.0045, -0.0045], [0.0175, 0.0105, 0.0105]), 0.013); // socket
+  d = smin(d, egg(x, y, z, [0.0318, 0.0005, 0.0165], [0.0150, 0.0105, 0.0128]), 0.005); // the eye under its lid
+  { const lid = 0.0068 + 0.05 * (x - 0.0318) ** 2 / 0.0151, crease = abs(y - lid + (x - 0.0318) * 0.05); d += 0.0007 * gauss(crease, 0.0011) * step(0.017, 0.021, x) * (1 - step(0.042, 0.047, x)) * (1 - step(0.018, 0.026, z)); } // single fold
+  { const seam = -0.0052 + 9.5 * (x - 0.0318) ** 2; d += 0.0010 * gauss(y - seam, 0.0007) * step(0.0165, 0.0185, x) * (1 - step(0.0455, 0.0475, x)) * (1 - step(0.02, 0.03, z)); } // where the lids meet
+  d = smin(d, cone(x, y, z, [0, 0.012, 0.0075], [0, -0.024, -0.0075], 0.0062, 0.0074), 0.013); // nose: low bridge
+  d = smin(d, ball(x, y, z, [0, -0.0262, -0.0080], 0.0082), 0.009); d = smin(d, egg(x, y, z, [0.0112, -0.0290, 0.0010], [0.0066, 0.0060, 0.0082]), 0.0055); // tip, wings
+  d = smax(d, -egg(x, y, z, [0.0056, -0.0352, -0.0030], [0.0027, 0.0034, 0.0048]), 0.0022); // nostrils
+  d = smax(d, -cone(x, y, z, [0, -0.0385, -0.0068], [0, -0.0480, -0.0060], 0.0020, 0.0027), 0.005); // groove above the lip
+  const up = -0.0515 - 1.1 * max(0, x - 0.004) ** 1.55 * 6 + 0.0011 * gauss(x - 0.0045, 0.003); // upper lip's edge
+  d = smin(d, egg(x, y, z, [0, -0.0538, 0.0015], [0.0212, 0.0046, 0.0092]), 0.0045); d = smin(d, egg(x, y, z, [0, -0.0632, 0.0022], [0.0175, 0.0060, 0.0092]), 0.0045);
+  d += 0.0013 * gauss(y + 0.0583 - 5 * x * x, 0.0008) * (1 - step(0.021, 0.0245, x)) * (1 - step(0.012, 0.02, z)); // lips just closed
+  d = smax(d, -egg(x, y, z, [0, -0.0735, -0.0055], [0.016, 0.0036, 0.0045]), 0.007); void up;
+  let ear = egg(x, y, z, [0.0755, -0.006, 0.098], [0.0066, 0.0295, 0.0172]); ear = smax(ear, -egg(x, y, z, [0.0815, -0.002, 0.0955], [0.0052, 0.0195, 0.0098]), 0.003); ear = smin(ear, cone(x, y, z, [0.0775, -0.014, 0.0885], [0.0775, 0.004, 0.0865], 0.0022, 0.0018), 0.003); ear = smin(ear, egg(x, y, z, [0.0735, -0.034, 0.0935], [0.0042, 0.0075, 0.0070]), 0.005); d = smin(d, ear, 0.006);
+  d = smin(d, cone(x, y, z, [0, -0.24, 0.105], [0, -0.06, 0.095], 0.049, 0.0465), 0.032); // neck, with its two cords
+  d = smin(d, cone(x, y, z, [0.047, -0.030, 0.108], [0.012, -0.220, 0.062], 0.007, 0.006), 0.022);
+  return d - 0.00016 * N(X * 140, y * 140, z * 140) - 0.0005 * N(X * 22 + e, y * 22, z * 22);
+}
+const meiHair = (X, y, z) => { const x = abs(X), line = 0.066 - 6 * x * x + 0.004 * N(X * 90, 3, 1) - max(0, z - 0.035) * (x > 0.045 ? 2.1 : 0.2), behind = step(0.112, 0.124, z); return max(step(-0.004, 0.006, y - line) * step(0.004, 0.02, z), behind * step(-0.092, -0.078, y + 0.003 * N(X * 120, 1, 5))) * (x > 0.066 && hypot((y + 0.006) / 0.036, (z - 0.097) / 0.022) < 1 ? 0 : 1); };
+function meiCol(X, y, z) {
+  const x = abs(X), c = [1.02, 1.03, 1.02], tint = (r, g, b, a) => { c[0] *= mix(1, r, a); c[1] *= mix(1, g, a); c[2] *= mix(1, b, a); };
+  tint(0.93, 0.84, 0.86, gauss(hypot(x - 0.0318, y - 0.001), 0.014) * 0.45); tint(0.95, 0.80, 0.78, gauss(hypot(x, y + 0.029), 0.012) * 0.35 + gauss(hypot(x - 0.078, y + 0.006), 0.03) * (z > 0.07 ? 0.5 : 0));
+  const lip = (1 - step(0.75, 1.1, hypot(x / 0.0225, (y + 0.0585) / 0.0100))) * (1 - step(0.010, 0.016, z)); tint(0.72, 0.52, 0.55, lip * 0.8); tint(0.4, 0.3, 0.32, gauss(y + 0.0583 - 5 * x * x, 0.0010) * (x < 0.0225 && z < 0.014 ? 0.75 : 0));
+  { const t = (x - 0.014) / 0.034, mid = 0.0235 + 0.0052 * t - 0.0070 * t * t, w = 0.0030 * (1 - 0.6 * t), hair = 0.55 + 0.45 * N(X * 700, y * 260, z * 300); tint(0.13, 0.12, 0.12, gauss((y - mid) / w, 1) * step(0, 0.10, t) * (1 - step(0.85, 1.05, t)) * (z < 0.04 ? 0.85 * clamp(hair + 0.25) : 0)); }
+  tint(0.12, 0.1, 0.1, gauss(y + 0.0058 - 9.5 * (x - 0.0318) ** 2, 0.0010) * (abs(x - 0.0318) < 0.0148 && z < 0.026 ? 0.95 : 0)); // lashes
+  const m = 1 + 0.035 * N(X * 60, y * 60, z * 60); tint(m, m, m, 1); const h = meiHair(X, y, z); return c.map((v) => mix(v, 0.028, h));
+}
+
 // ---------------------------------------------------------------- meshing (surface nets on a grid with free spacing)
 function mesh(sdf, xs, ys, zs) {
   const nx = xs.length, ny = ys.length, nzz = zs.length, V = new Float32Array(nx * ny * nzz);
@@ -331,6 +369,9 @@ if (want('trousers')) part('trousers', [range(-0.235, 0.235, 0.0056), range(-1.6
 if (want('trousers')) for (const vy of [-1.0, -1.17]) part('trousers', [range(0.04, 0.156, 0.0012), range(vy - 0.018, vy + 0.018, 0.0012), range(-0.012, 0.085, 0.0012)], stripSdf(vy), stripCol(vy), (n) => /^(pelvis|thigh|shin)/.test(n), { eps: 0.0006, mirror: true });
 if (want('socks')) part('socks', [range(-0.17, 0.17, 0.004), range(-1.79, -1.50, 0.004), range(-0.12, 0.19, 0.004)], footSdf, footCol, (n) => /^(shin|foot|toe)/.test(n), { cloth: { pin: (p) => (p[1] > -1.53 ? 1 : 0), lo: () => 0.0008, hi: () => 0.0042, bend: 0.6, broad: 1, steps: [180, 40], levels: 1, grow: (p) => ({ all: 0.006, along: 0.015 + 0.09 * gauss(hypot(p[1] + 1.70, p[2] - 0.075), 0.035) + 0.05 * step(-1.68, -1.6, p[1]), axis: [0, 1, 0] }) } });
 if (want('head')) part('head', [range(-0.105, 0.105, 0.0026), range(-0.285, 0.11, 0.0026), range(-0.045, 0.21, 0.0026)], (x, y, z) => max(headSdf(x, y + HEAD_DROP, z), -0.27 - y), (x, y, z) => headCol(x, y + HEAD_DROP, z), (n) => /^(neck|head|chest)$/.test(n), { eps: 0.0012, extra: (x, y, z) => hairMask(x, y + HEAD_DROP, z) });
+
+if (want('mei')) { const zs = range(-0.03, 0.05, 0.0013); for (let z = 0.05, h = 0.0013; z < 0.205;) { h = min(0.0028, h * 1.05); z += h; zs.push(z); }
+  part('mei', [range(-0.092, 0.092, 0.0014), [...range(-0.285, -0.10, 0.003), ...range(-0.0986, 0.045, 0.0014).slice(0), ...range(0.0478, 0.142, 0.0028)], zs], (x, y, z) => max(meiSdf(x, y + HEAD_DROP, z), -0.255 - y), (x, y, z) => meiCol(x, y + HEAD_DROP, z), (n) => /^(neck|head|chest)$/.test(n), { eps: 0.0007, extra: (x, y, z) => meiHair(x, y + HEAD_DROP, z) }); }
 
 // ---------------------------------------------------------------- the spacesuit (its own file, same skeleton)
 const wrS = J('handR'), cuffAt = along(el, wrS, 0.62); // the sleeve ends inside the glove's gauntlet
@@ -480,8 +521,8 @@ for (let i = parts.length - 1; i > 0; i--) { // pieces with the same name become
   const a = parts.find((p) => p.name === parts[i].name), b = parts[i]; if (a === b) continue;
   const n = a.pos.length / 3; for (const k of ['pos', 'nor', 'color', 'bi', 'bw', 'aux']) a[k] = a[k].concat(b[k]); a.idx = a.idx.concat(b.idx.map((v) => v + n)); parts.splice(i, 1);
 }
-const packAll = parts.slice(), file = (n) => (['suit', 'gloves', 'helmet'].includes(n) ? 'suit' : 'body');
-for (const out of ['body', 'suit']) { const list = packAll.filter((p) => file(p.name) === out); if (list.length) writePack(list, out); }
+const packAll = parts.slice(), file = (n) => (['suit', 'gloves', 'helmet'].includes(n) ? 'suit' : n === 'mei' ? 'crew' : 'body');
+for (const out of ['body', 'suit', 'crew']) { const list = packAll.filter((p) => file(p.name) === out); if (list.length) writePack(list, out); }
 function writePack(parts, name) {
 const head = { parts: [] }, bufs = []; let off = 0;
 const put = (arr) => { const b = Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength), pad = (4 - (b.length % 4)) % 4, o = off; bufs.push(b, Buffer.alloc(pad)); off += b.length + pad; return o; };

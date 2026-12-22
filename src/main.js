@@ -35,6 +35,7 @@ import { StoryHost, saved } from './story/host.js';
 import { buildHarmonyStory, medicalItems } from './story/harmonyProps.js';
 import { buildBurst } from './story/burst.js';
 import { buildLabStory } from './story/labProps.js';
+import { createMei } from './story/mei.js';
 import { ReflectionProbes, LightState } from './render/reflections.js';
 import { createDust } from './render/dust.js';
 import { treeOf } from './render/raytrace.js';
@@ -138,7 +139,7 @@ async function main() {
   const audio = new AudioEngine(station, { preload: !params.has('capture') });
   const interaction = new Interaction({ camera: R.camera, player, station, floating, hud: document.getElementById('hud'), clock, sys, audio });
   player.onRelease = (charge) => interaction.throwHeld(charge);
-  const [suitData, bodyData] = await Promise.all([loadBodyData('models/suit.bin'), loadBodyData()]);
+  const [suitData, bodyData, crewData] = await Promise.all([loadBodyData('models/suit.bin'), loadBodyData(), loadBodyData('models/crew.bin')]); const mei = createMei(bodyData, crewData, mats); labProps.root.add(mei.group); storyProps.materials.push(...mei.materials);
   R.scene.add(createPortGloves(station.props.find((p) => p.type === 'glovebox'), bodyData.skin, mats.props.rubber));
   const hanging = createHangingSuits(station.props.filter((p) => p.type === 'suit'), suitData, bodyMats, mats.props); R.scene.add(...hanging.suits); api.hanging = hanging;
   const body = params.has('nobody') ? null : new Body({ ...bodyData, ...suitData }, bodyMats, { player, camera: R.camera, floating });
@@ -245,7 +246,7 @@ async function main() {
   // two lights the story borrows, always in the scene so nothing has to be compiled again: the fire's glow and the Sun through a porthole
   const fire = new THREE.PointLight(0xff6a1c, 0, 6, 2), beam = new THREE.SpotLight(0xfff1dd, 0, 9, 0.12, 0.12, 0); fire.name = 'fire'; beam.name = 'beam'; R.scene.add(fire, beam, beam.target);
   if (body) { const solid = api.solid; body.fig.bone.twistR.add(labProps.watch); labProps.watch.position.copy(body.fig.bone.handR.position); /* on the forearm, so that bending the wrist leaves it in place */ solid.addMeshes(labProps.root, { on: () => story?.active }); solid.addMeshes(burst.root, { on: () => story?.active && burst.root.visible, skip: (o) => /fire|sparks|drops|crumbs|lights/.test(o.name) }); }
-  story = new StoryHost({ labProps, burst, fire, beam, hud: document.getElementById('hud'), props: storyProps, floating, interaction, station, colliders: [...station.colliders, hatchBox], player, body, audio, clock, camera: R.camera, grade: R.grade, lamp: spacewalk.lamp, lampLent: () => spacewalk.walk.suited,
+  story = new StoryHost({ labProps, mei, burst, fire, beam, hud: document.getElementById('hud'), props: storyProps, floating, interaction, station, colliders: [...station.colliders, hatchBox], player, body, audio, clock, camera: R.camera, grade: R.grade, lamp: spacewalk.lamp, lampLent: () => spacewalk.walk.suited,
     setTime: (t) => { clock.setTime(t); envDirty = true; }, resetExposure: () => { if (R.taa) R.taa.reset = true; R.exposure.reset = true; } });
 
   // ---- HUD (minimal for now)
