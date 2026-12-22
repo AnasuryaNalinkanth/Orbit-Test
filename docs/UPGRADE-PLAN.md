@@ -244,19 +244,27 @@ the mission as a small, tested state machine; a scripted run that plays the miss
 
 **Core: built first, in this order**
 
-**8a. The opening (about two minutes).**
-- You wake in your sleeping bag in the dark, with only fans and a few status lights. Subtle prompts teach looking, letting go, gripping and pushing off, one at a time.
-- Light and sound lead you through the station to the Cupola. You open the shutters by hand as the orbital sunrise begins.
-- It can be skipped, and is skipped by default after the first time.
-- **Done when** a scripted run gets from bed to sunrise, and you can play it without opening the help text.
+**8a and 8b. The story** (written by the user on 2026-12-22; replaces the earlier calm relief-ship draft).
+Full script and storyboard: https://claude.ai/artifact/LSgD5hDGYVNZXoTWfvvAdu (the user may edit or comment there, so read it again before each step).
 
-**8b. The story.** Draft premise, yours to change: two crewmates went home early with a medical emergency, your relief flight is delayed,
-and you are keeping the station alive alone. It stays calm and hopeful, with no villain.
-- About 20 finds across every module: notes, photographs, voice logs with subtitles, a half-finished experiment, a chess game played by radio.
-- Each crewmate has a recognisable corner, handwriting and habits. Finds are remembered in a small logbook.
-- The spacewalk repair becomes its turning point, and the relief ship's arrival its ending. You can keep exploring afterwards.
+Dev wakes to alarms, finds his three crewmates dead and the station falling. He takes what he needs from the station and the crew,
+finds the escape pod held by one jammed docking hook, frees it on a spacewalk with minutes left, rides it down, and learns
+on an empty plain that 2,000 years have passed and nobody is left.
+
+| Step | What gets built | Needs | Done when |
+|---|---|---|---|
+| A | Goals, checkpoints, subtitled logs, alarms, failing lights | 7 | Scene 1 plays from waking to the open cabin door |
+| B | Three crew bodies, how they float, searching them, covering them | 4B | Scenes 2, 3 and 7 play |
+| C | Lopsided falling orbit, first pass (drag, drifting gear, glow), Earth without city lights | 5 | Scenes 4 and 5 play |
+| D | Power, air and course jobs; pod interior and undocking panel | 4 | Scenes 6 and 8 play |
+| E | Hook 7, unclipping the tether, the side hatch, the station burning | 6 | Scenes 9 and 10 play |
+| F | Re-entry, parachutes, the plain, the memorial, the star-dated ending | C, D | The whole story plays from start to finish |
+
+- **Facts to keep:** first pass at 103 km, second about 88 minutes later. Sky precessed to the year 4031, so Polaris is about 11 degrees from the pole and Errai about 2 degrees.
+- **Rules:** checkpoint before every danger; a countdown only during the pass, the walk and the gap; free exploration stays a separate mode with city lights.
+- **Tone:** no gore. Peaceful faces, one meaningful item each, and a setting that covers the bodies from the start.
+- **Hardest part:** the ground. It is a separate small scene, and flames and cloud hide the change.
 - All characters, writing and pictures are original, with no real astronauts and nothing borrowed from *Project Hail Mary*.
-- **Done when** every find can be reached, progress survives a page reload, and nothing essential can be missed.
 
 **8c. Photo mode.**
 - Freeze the moment, then move the camera within a short range. Controls for lens, focus, exposure, roll and time of orbit.
