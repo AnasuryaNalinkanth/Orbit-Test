@@ -1,0 +1,10 @@
+// Close-ups of chapter 4: node dev/node-close.mjs outDir [names]
+import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+const out = process.argv[2] ?? 'captures/nodec', only = process.argv[3]?.split(','); fs.mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500))); await p.goto('http://localhost:5173/?capture&nohud'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 45000 }).catch(() => {});
+if (!(await p.evaluate(() => window.__iss?.ready))) { console.log(await p.evaluate(() => String(window.__iss?.error?.stack ?? 'not ready'))); process.exit(1); }
+const lit = process.argv[4] === 'lit'; await p.evaluate((l) => { window.process_bright = l; }, lit); await p.evaluate(() => { const a = __iss; a.manual = true; a.story.start('4.1'); window.shot = (pos, look, fov, bright) => { a.player.pos.set(...pos); a.setPose(pos, look, fov); a.player.quat.copy(a.R.camera.quaternion); a.story.ambient = process_bright ? 9 : 1; a.body.fig.root.visible = false; a.renderFrames(110, 1 / 60); }; });
+const files = [], S = { room: [[-7.2, 0.1, -1.9], [-7.2, -0.1, -6], 78], frame: [[-7.2, 0.15, -3.05], [-8.2, 0.1, -3.05], 60], frames: [[-7.5, 0.2, -4.7], [-6.3, 0.1, -4.7], 80], shut: [[-7.2, -1.95, -4.3], [-7.2, -2.6, -5.5], 85], crank: [[-7.2, -2.25, -5.0], [-7.2, -2.52, -5.5], 50], console: [[-7.2, -2.30, -4.02], [-7.2, -2.46, -3.6], 45], back: [[-7.2, 0.2, -7.0], [-7.2, 0.3, -2], 75] };
+for (const [n, a] of Object.entries(S)) { if (only && !only.includes(n)) continue; await p.evaluate((a) => window.shot(...a), a); files.push(`${n}.png`); await p.screenshot({ path: `${out}/${n}.png` }); }
+await b.close(); process.chdir(out); execFileSync('node', ['../../tools/sheet.mjs', `../${out.split('/').pop()}.png`, '2', ...files]);

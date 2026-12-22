@@ -147,6 +147,13 @@ export function openLine(sr, seconds = 6) {
   const n = Math.floor(sr * seconds), x = Math.floor(sr * 0.5), s = filter(noise(new RNG(83), n + x), sr, 'band', 1500, 0.5), d = make(sr, seconds);
   for (let i = 0; i < n; i++) { const k = Math.min(1, i / x); d[i] = s[i] * Math.sqrt(k) + (i < x ? s[n + i] * Math.sqrt(1 - k) : 0); } return peak(d, 0.6);
 }
+/** Three kinds of nothing on a radio: a wide roar, a thin hiss that swells, and slow crackle over a whistle. No voice in any of them. Loops. */
+export function radioStatic(sr, kind, seconds = 7) {
+  const rng = new RNG(200 + kind), n = Math.floor(sr * seconds), x = Math.floor(sr * 0.4), s = filter(noise(rng, n + x), sr, 'band', [1100, 2900, 1700][kind - 1], [0.4, 1.2, 0.8][kind - 1]), d = make(sr, seconds);
+  for (let i = 0; i < n; i++) { const k = Math.min(1, i / x), t = i / sr, w = TAU * t / seconds, g = kind === 1 ? 0.9 + 0.1 * Math.sin(5 * w) : kind === 2 ? 0.45 + 0.4 * Math.sin(2 * w) * Math.sin(3 * w) : 0.28; d[i] = g * (s[i] * Math.sqrt(k) + (i < x ? s[n + i] * Math.sqrt(1 - k) : 0)) + (kind === 3 ? 0.05 * Math.sin(TAU * 910 * t + 2.2 * Math.sin(3 * w)) : 0); }
+  if (kind === 3) for (let c = 0; c < 120; c++) { const at = Math.floor(rng.next() * (n - 900)), g = 0.3 + rng.next(); for (let i = 0; i < 800; i++) d[at + i] += g * 0.5 * (rng.next() * 2 - 1) * Math.exp(-i / 90); }
+  return peak(d, 0.6);
+}
 /** An empty room, recorded badly: tape hiss, one fan, and something dripping. Loops. */
 export function tapeRoom(sr, seconds = 11) {
   const rng = new RNG(97), n = Math.floor(sr * seconds), x = Math.floor(sr * 0.5), hiss = filter(noise(rng, n + x), sr, 'band', 2300, 0.4), air = filter(noise(rng, n + x), sr, 'band', 640, 1.1), d = make(sr, seconds);

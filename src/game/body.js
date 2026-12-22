@@ -281,10 +281,10 @@ export class Body {
   #elbow(h, S, pole, stretch, dt) {
     const W = this.touch, axis = h.p.clone().sub(S).normalize(), r = this.suit ? 0.085 : 0.058, at = (a) => solveArm(h.s, S, h.p, pole.clone().applyAxisAngle(axis, a), stretch), ray = (a, b) => { const d = b.clone().sub(a), l = d.length(); const t = W.raycast(a.toArray(), d.divideScalar(l).toArray(), l)?.t; return t === undefined || t >= l - 0.012 ? 0 : l - t; };
     const eyes = this.camera.quaternion.clone().invert(); let best = null, low = Infinity, now = 0; for (const a of [h.swing, 0, 0.4, -0.4, 0.85, -0.85, 1.4, -1.4, 1.9]) {
-      const p = at(a * h.e), on = (k) => p.elbow.clone().lerp(p.wrist, k); let c = ray(S, p.elbow) + ray(p.elbow, p.wrist); if (c < 1e-3) for (const [q, w] of [[S.clone().lerp(p.elbow, 0.6), 1], [p.elbow, 1], [on(0.35), 0.95], [on(0.75), 0.75]]) { const R = r * w, d = W.nearestSurface(q.toArray(), R).dist; if (d < R) c += (R - d) * 0.6; }
+      const p = at(a * h.e), drop = h.mode === 'act' && this.act.low ? Math.max(0, p.elbow.clone().sub(this.camera.position).applyQuaternion(eyes).y + this.act.low) * 5 : 0, on = (k) => p.elbow.clone().lerp(p.wrist, k); let c = ray(S, p.elbow) + ray(p.elbow, p.wrist); if (c < 1e-3) for (const [q, w] of [[S.clone().lerp(p.elbow, 0.6), 1], [p.elbow, 1], [on(0.35), 0.95], [on(0.75), 0.75]]) { const R = r * w, d = W.nearestSurface(q.toArray(), R).dist; if (d < R) c += (R - d) * 0.6; }
       if (best === null) now = c;
       const e = p.elbow.clone().sub(this.camera.position).applyQuaternion(eyes), face = e.z < 0.06 ? Math.max(0, 0.34 - e.length()) * 14 + (e.z < -0.05 && Math.abs(e.x) < -e.z && Math.abs(e.y) < -e.z ? 0.8 : 0) : 0; // not across the eyes
-      const score = c * 60 + face + 0.35 * Math.abs(a) + 0.3 * Math.abs(a - h.swing); if (score < low) { low = score; best = a; } if (a === 0 && c < 1e-3 && Math.abs(h.swing) < 0.05) break; // the easy pose is free
+      const score = c * (drop ? 20 : 60) + face + drop * 3 + 0.35 * Math.abs(a) + 0.3 * Math.abs(a - h.swing); if (score < low) { low = score; best = a; } if (a === 0 && c < 1e-3 && drop === 0 && Math.abs(h.swing) < 0.05) break; // the easy pose is free
     }
     h.swing += (best - h.swing) * damp(now > 0.004 ? 28 : 9, dt); if (Math.abs(h.swing) < 1e-3) h.swing = 0; return at(h.swing * h.e);
   }

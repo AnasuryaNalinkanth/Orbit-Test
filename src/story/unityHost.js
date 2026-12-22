@@ -23,7 +23,7 @@ export class UnityHost {
     const g = document.createElement('canvas'); g.width = g.height = 128; const c = g.getContext('2d'), f = c.createRadialGradient(64, 64, 0, 64, 64, 64); f.addColorStop(0, 'rgba(255,255,255,0.8)'); f.addColorStop(0.5, 'rgba(255,255,255,0.28)'); f.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = f; c.fillRect(0, 0, 128, 128);
     this.breath = Array.from({ length: 3 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(g), transparent: true, opacity: 0, depthWrite: false, color: new THREE.Color(0.10, 0.11, 0.125) })); m.visible = false; props.root.add(m); return { m, t: 9, v: V() }; }); this.puff = 1.5;
   }
-  begin(at = '3.1') { this.ch = new Chapter3(at); this.on = true; this.recorded = 4326; this.ines.reset(this.ch.has.size === 2); this.drain(); }
+  begin(at = '3.1') { this.ch = new Chapter3(at); if (at === 'end') { this.ch.events.length = 0; this.ch.stopped = true; } this.on = true; this.recorded = 4326; this.ines.reset(this.ch.has.size === 2); this.drain(); }
   end() { this.on = false; this.ch = null; this.hand = null; }
   use(id) { if (this.ch.act(id)) this.drain(); }
   drain() { for (const e of this.ch.events.splice(0)) this.event(e); }

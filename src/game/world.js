@@ -13,6 +13,7 @@ export class OrbitClock {
     this.el = elements || O.chooseOpeningElements(epochMs);
     this.t = 0;
     this.timeScale = 1;
+    this.sunHeight = null; // degrees above the station's horizon, behind it; set by the story to bring evening on without hurrying the ground
     this.out = {
       eciToBody: new THREE.Quaternion(), earthQuat: new THREE.Quaternion(), earthCenter: new THREE.Vector3(),
       sunDir: new THREE.Vector3(), moonDir: new THREE.Vector3(), sunColor: new THREE.Color(), sunVisible: 1,
@@ -39,7 +40,8 @@ export class OrbitClock {
     const qEarth = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), th); // ECEF -> ECI
     o.earthQuat.copy(o.eciToBody).multiply(qEarth);
     o.earthCenter.set(0, -Math.hypot(...s.r), 0);
-    const sun = O.sunDirectionECI(s.jd);
+    let sun = O.sunDirectionECI(s.jd);
+    if (this.sunHeight !== null) { const e = this.sunHeight * O.DEG, b = [-Math.cos(e) * 0.94, Math.sin(e), Math.cos(e) * 0.34], l = Math.hypot(...b); sun = [0, 1, 2].map((i) => (m[i][0] * b[0] + m[i][1] * b[1] + m[i][2] * b[2]) / l); }
     o.sunDir.set(...O.eciToBody(m, sun)).normalize();
     const L = O.sunlightAtStation(s, sun);
     o.sunVisible = L.visible;
