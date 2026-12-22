@@ -203,6 +203,7 @@ export function createStationMaterials(tex, lightmap) {
     rim: std('bulkhead', { vertexColors: true }), // hatch rims: darker and barer towards the edge hands grab
     rack: std('rackwall'),
     fabric: std('fabric', { vertexColors: true, sheen: 0.6, sheenRoughness: 0.55, sheenColor: new THREE.Color(0.5, 0.48, 0.42) }),
+    anodised: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.4 }), // dark machined metal
     cloth: std('fabric', { map: null, vertexColors: true, sheen: 0.4, sheenRoughness: 0.6, sheenColor: new THREE.Color(0.4, 0.4, 0.42) }), // white suit fabric, coloured per part
     metal: std('metal'),
     darkMetal: std('metal', { color: new THREE.Color(0.18, 0.18, 0.2) }),

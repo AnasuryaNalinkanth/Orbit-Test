@@ -18,7 +18,7 @@ describe('lighting', () => {
 
   it('no equipment covers a lamp', () => {
     const mat = () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-    const names = ['white', 'rack', 'fabric', 'metal', 'darkMetal', 'blueRail', 'plastic', 'cable', 'glassDark', 'cloth', 'visor'];
+    const names = ['white', 'rack', 'fabric', 'metal', 'darkMetal', 'blueRail', 'plastic', 'cable', 'glassDark', 'cloth', 'visor', 'anodised'];
     const props0 = Object.fromEntries(names.map((n) => [n, mat()]));
     const { sockets } = buildRackFronts(station, buildSurfaceMeshes(station), { props: props0, surfaces: {} });
     const props = buildProps(station, { props: props0 }, { slotRect: () => ({ x: 0, y: 0, w: 1, h: 1 }), material: mat() }, sockets);

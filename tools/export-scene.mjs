@@ -13,7 +13,7 @@ export const SPACING = 0.35;
 
 const occ = (v, extra = {}) => ({ type: 'occluder', albedo: [v, v, v], ...extra });
 const OCCLUDERS = { white: occ(0.66), rack: occ(0.55), fabric: occ(0.6, { vertexColors: true }), metal: occ(0.5), darkMetal: occ(0.1), blueRail: occ(0.2),
-  cloth: occ(1, { vertexColors: true }), plastic: occ(1, { vertexColors: true, userData: { base: new Color(0x1a1b1e) } }), cable: occ(1, { vertexColors: true }), glassDark: occ(0.02), visor: occ(0.5) };
+  cloth: occ(1, { vertexColors: true }), anodised: occ(1, { vertexColors: true }), plastic: occ(1, { vertexColors: true, userData: { base: new Color(0x1a1b1e) } }), cable: occ(1, { vertexColors: true }), glassDark: occ(0.02), visor: occ(0.5) };
 
 export function exportScene(file = path.join(ROOT, 'baker', 'build', 'scene.bin')) {
   const station = buildStation();

@@ -25,7 +25,7 @@ export const MATERIAL_TILING = {
 /** Albedo used by the baker for each material (linear RGB, measured average of the generated textures). */
 export const BAKE_ALBEDO = {
   rackwall: [0.55, 0.55, 0.53], deck: [0.45, 0.46, 0.45], overhead: [0.58, 0.58, 0.56], standoff: [0.33, 0.35, 0.37],
-  bulkhead: [0.66, 0.66, 0.64], tunnel: [0.6, 0.6, 0.58], cupolaFrame: [0.05, 0.05, 0.055], cq: [0.62, 0.58, 0.5],
+  bulkhead: [0.66, 0.66, 0.64], tunnel: [0.6, 0.6, 0.58], cupolaFrame: [0.10, 0.10, 0.11], cq: [0.62, 0.58, 0.5],
   vehiclehatch: [0.6, 0.6, 0.6], occluder: [0.4, 0.4, 0.4],
 };
 

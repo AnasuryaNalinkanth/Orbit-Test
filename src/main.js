@@ -171,6 +171,7 @@ async function main() {
   built.root.traverse((o) => { if (o.material === glass) { glassMeshes.push(o); o.layers.set(GLASS_LAYER); } });
   const probes = new ReflectionProbes(R.gl, { scene: R.scene, spaceScene: R.spaceScene, zones: station.zones, size: quality.probeSize, hideInCapture: [...glassMeshes, sky.sun] });
   glass.uniforms.uEnv.value = probes.cupolaCube.texture;
+  { const z = station.zones.find((q) => q.id === 'cupola'); glass.uniforms.uBoxMin.value.set(...z.min); glass.uniforms.uBoxMax.value.set(...z.max); glass.uniforms.uBoxPos.value.set(...z.center); }
   for (const m of [mats.surfaces, mats.props, mats.exterior].flatMap(Object.values)) m.envMap = probes.exterior.texture;
   dropMat.envMap = probes.exterior.texture;
   const light = new LightState();

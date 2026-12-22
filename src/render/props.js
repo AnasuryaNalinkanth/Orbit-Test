@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { Kit } from './kit.js';
+import { dressCupola } from './cupola.js';
 import { RNG } from '../core/rng.js';
 import { MODULES } from '../scene/stationDef.js';
 
@@ -100,19 +101,18 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
     },
     roboticsWorkstation(p) {
       kit.frame(p.p, p.facing);
-      kit.box([0, 0, -0.04], [0.5, 0.4, 0.08], P.darkMetal);
-      for (const x of [-0.16, 0.16]) {
-        kit.push(new THREE.Matrix4().makeTranslation(x, 0.12, 0.05));
-        kit.box([0, 0, 0], [0.18, 0.012, 0.13], P.plastic);
-        screen(0.17, 0.11, x < 0 ? 'robotics0' : 'robotics1', new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, 0.0065, 0));
-        kit.pop();
+      kit.soft([0, 0, -0.03], [0.52, 0.34, 0.07], P.plastic, 0.014, C(0.13, 0.135, 0.15));
+      for (const x of [-0.125, 0.125]) { kit.box([x, 0.055, 0.008], [0.235, 0.17, 0.016], P.plastic); screen(0.205, 0.138, x < 0 ? 'robotics0' : 'robotics1', new THREE.Matrix4().makeTranslation(x, 0.055, 0.0166)); }
+      for (let i = 0; i < 10; i++) kit.box([-0.09 + (i % 5) * 0.045, -0.075 - Math.floor(i / 5) * 0.036, 0.008], [0.034, 0.026, 0.012], P.plastic, null, i === 9 ? C(0.6, 0.09, 0.06) : GREY);
+      for (const x of [-0.19, 0.19]) { // hand controllers with rubber boots: one twists, one moves
+        kit.cyl([x, -0.1, 0.0], [x, -0.1, 0.016], 0.05, P.metal, 30); kit.sleeve([[x, -0.1, 0.012], [x, -0.1, 0.03], [x, -0.1, 0.05]], (t) => 0.036 - 0.02 * t + 0.003 * Math.sin(t * 22), P.plastic, RUBBER, 24, 30);
+        kit.cyl([x, -0.1, 0.05], [x, -0.095, 0.085], 0.01, P.metal, 14);
+        if (x > 0) kit.sleeve([[x, -0.095, 0.08], [x, -0.09, 0.12], [x, -0.075, 0.165], [x, -0.06, 0.185]], (t, q) => 0.0175 + 0.0035 * Math.sin(t * 7) + 0.002 * Math.sin(q * 4), P.plastic, BLACK, 18, 24);
+        else { kit.torus([x, -0.093, 0.105], 0.032, 0.0095, P.plastic, [0, 0.1, 1], BLACK, 28); kit.cyl([x - 0.032, -0.093, 0.105], [x + 0.032, -0.093, 0.105], 0.007, P.metal, 12); }
       }
-      // hand controllers
-      for (const x of [-0.17, 0.17]) {
-        kit.cyl([x, -0.12, 0], [x, -0.12, 0.08], 0.03, P.darkMetal, 10);
-        kit.cyl([x, -0.12, 0.08], [x, -0.04, 0.12], 0.016, P.plastic, 8);
-      }
-      panelLEDs(0.4, 0.06, 6, 0.001);
+      for (const x of [-0.24, 0.24]) kit.cyl([x * 0.7, 0.13, -0.06], [x * 0.5, 0.2, -0.2], 0.013, P.metal, 14);
+      kit.tube([[0.2, 0.1, -0.06], [0.3, 0.12, -0.1], [0.32, 0.22, -0.16]], 0.007, P.cable, BLACK, 8);
+      for (let i = 0; i < 6; i++) lights.push([kit.M.clone(), [-0.1 + i * 0.04, -0.142, 0.0062], i === 4 ? C(1, 0.55, 0.05) : C(0.1, 1, 0.25)]);
       kit.pop();
     },
     cupolaBag(p) {
@@ -445,6 +445,8 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
   };
   for (const p of station.props) (B[p.type] || (() => {}))(p);
 
+  dressCupola(kit, station, P, rng.fork('cupola'), { laptop, lights });
+
   // ---- dressing per module
   for (const mod of MODULES) {
     const F = station.frames[mod.id];
@@ -490,7 +492,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       for (let t = 0; t < 40; t++) {
         const [sv, sw] = r.pick([[0, 1], [0, -1], [1, 0], [-1, 0]]), u = r.range(-L + 0.4, L - 0.4), c = r.range(-reach, reach);
         const face = sv ? (sv > 0 ? '+v' : '-v') : sw > 0 ? '+w' : '-w';
-        if (mod.openings.some((o) => o.face === face && Math.abs(u - o.u) < (o.size[0] + along) / 2 + 0.06 && Math.abs(c) < (o.size[1] + across) / 2 + 0.06)) continue;
+        if (mod.openings.some((o) => o.face === face && Math.abs(u - o.u) < (o.size[0] + along) / 2 + (o.kind === 'cupola' || face === '-v' ? 0.3 : 0.06) && Math.abs(c) < (o.size[1] + across) / 2 + 0.06)) continue;
         const pos = F.p(u, sv * (W - depth / 2 - 0.03) + (sv ? 0 : c), sw * (W - depth / 2 - 0.03) + (sw ? 0 : c)), P0 = new THREE.Vector3(...pos);
         if (taken.some(([q, d]) => q.distanceTo(P0) < d + along / 2)) continue;
         taken.push([P0, along / 2 + 0.05]);

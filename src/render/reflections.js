@@ -14,7 +14,7 @@ export class ReflectionProbes {
     Object.assign(this, { gl, scene, spaceScene, zones, hideInCapture });
     const opts = { type: THREE.HalfFloatType };
     this.cube = new THREE.WebGLCubeRenderTarget(size, opts);
-    this.cupolaCube = new THREE.WebGLCubeRenderTarget(size, { ...opts, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); // also feeds the window glass
+    this.cupolaCube = new THREE.WebGLCubeRenderTarget(size * 2, { ...opts, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); // also feeds the window glass
     this.near = new THREE.CubeCamera(0.05, 200, this.cube);
     this.far = new THREE.CubeCamera(8, 1.2e6, this.cube);
     for (const c of [this.near, this.far]) { c.coordinateSystem = gl.coordinateSystem; c.updateCoordinateSystem(); }

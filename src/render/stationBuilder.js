@@ -306,7 +306,7 @@ function cupolaShell(cx, cz, cu) {
 /** Window glass: Fresnel reflection of the cabin (cube capture), faint smudges, slight blue-green tint. */
 export function createGlassMaterial(smudgeTex) {
   return new THREE.ShaderMaterial({
-    uniforms: { uEnv: { value: null }, uSmudge: { value: smudgeTex }, uReflect: { value: 1.0 }, uSunDir: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Vector3() } },
+    uniforms: { uEnv: { value: null }, uBoxMin: { value: new THREE.Vector3() }, uBoxMax: { value: new THREE.Vector3() }, uBoxPos: { value: new THREE.Vector3() }, uSmudge: { value: smudgeTex }, uReflect: { value: 1.0 }, uSunDir: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Vector3() } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */ `
@@ -314,6 +314,13 @@ export function createGlassMaterial(smudgeTex) {
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = position.xy; gl_Position = projectionMatrix * viewMatrix * w; }
     `,
     fragmentShader: /* glsl */ `
+      uniform vec3 uBoxMin, uBoxMax, uBoxPos;
+      // the capture was taken from the middle of the Cupola: follow the ray to the cabin wall it really meets
+      vec3 boxed(vec3 p, vec3 r) {
+        if (any(lessThan(p, uBoxMin - 0.3)) || any(greaterThan(p, uBoxMax + 0.3))) return r;
+        vec3 far = max((uBoxMin - p) / r, (uBoxMax - p) / r);
+        return p + r * max(min(far.x, min(far.y, far.z)), 0.0) - uBoxPos;
+      }
       uniform samplerCube uEnv; uniform sampler2D uSmudge; uniform float uReflect; uniform vec3 uSunDir, uSunCol;
       varying vec3 vW; varying vec3 vN; varying vec2 vUv;
       void main() {
@@ -323,7 +330,10 @@ export function createGlassMaterial(smudgeTex) {
         float F = 0.04 + 0.96 * pow(1.0 - c, 5.0);
         float sm = texture2D(uSmudge, vUv * 1.7).r;
         vec3 R = reflect(-V, N);
-        vec3 env = textureCube(uEnv, R).rgb;
+        vec3 Q = normalize(boxed(vW, R)), T = normalize(cross(Q, vec3(0.31, 0.87, 0.38))), B = cross(Q, T), env = vec3(0.0);
+        // a small soft kernel; bright lamps are held back so their edges stay smooth
+        for (int i = 0; i < 6; i++) { float a = float(i) * 1.047; env += min(textureLod(uEnv, Q + (T * cos(a) + B * sin(a)) * 0.0045, 1.0).rgb, vec3(5.0)); }
+        env /= 6.0;
         vec3 refl = env * F * uReflect;
         // smudges scatter a little light toward the viewer (visible when sunlit)
         float sunGlow = pow(max(dot(-V, uSunDir), 0.0), 4.0);

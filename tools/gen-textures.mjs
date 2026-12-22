@@ -608,14 +608,18 @@ function rail() {
 }
 
 function cupolaFrame() {
-  const N = FAST ? 512 : 1024, s = N / 1024; // 1 m tile
+  const N = FAST ? 512 : 1024, s = N / 1024; // 1 m tile: machined dark anodised metal; bolts and labels are separate parts
   const rng = new RNG(SEED + 71), nz = new Noise3(SEED + 72);
-  const p = new Paint(N, N, { albedo: lin(0.25, 0.255, 0.27), rough: 0.42, metal: 0.35 });
-  // machined bolt rows (the cupola interior is dense with silver fasteners)
-  for (let y = 40; y < N; y += 120 * s) for (let x = 30; x < N; x += 72 * s) { p.disc(x, y, 9 * s, { albedo: lin(0.55, 0.56, 0.58), metal: 1, rough: 0.28 }, 2.4); p.disc(x, y, 4 * s, { albedo: lin(0.1, 0.1, 0.1) }, -1); }
-  for (let i = 0; i < 26; i++) { const x = rng.range(0, N), y = rng.range(0, N), v = rng.range(16, 34) * s; p.rect(x, y, v, v * rng.range(0.6, 1.5), { albedo: lin(0.9, 0.9, 0.88), rough: 0.95, metal: 0, dh: 0.8 }); }
-  for (let i = 0; i < 5; i++) { const x = rng.range(0, N), y = rng.range(0, N); p.rect(x, y, 40 * s, 10 * s, { albedo: lin(0.85, 0.45, 0.08), metal: 0, rough: 0.6, dh: 0.4 }); } // orange tape tabs
-  for (let i = 0; i < 6; i++) { const x = rng.range(0, N), y = rng.range(0, N); p.rect(x, y, 70 * s, 18 * s, { albedo: lin(0.9, 0.9, 0.9), metal: 0 }); textLines(p, rng, x, y, 70 * s, 18 * s, lin(0.05, 0.05, 0.05)); }
+  const p = new Paint(N, N, { albedo: lin(0.33, 0.34, 0.36), rough: 0.46, metal: 0.4 });
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { // fine milling marks
+    const k = y * N + x, m = nz.tile2(x / N, y / N, 5, 2) * 0.5 + Math.sin((x + 6 * nz.tile2(x / N, y / N, 3, 2)) * 0.9 / s) * 0.12;
+    p.hgt[k] += m * 0.25; p.rough[k] += m * 0.05;
+  }
+  for (const off of [0, N / 2]) { p.rect(off, 0, 3 * s, N, { albedo: lin(0.05, 0.05, 0.055), dh: -2 }); p.rect(0, off, N, 3 * s, { albedo: lin(0.05, 0.05, 0.055), dh: -2 }); } // panel joints
+  for (let q = 0; q < 70; q++) { // light scuffs where gear has rubbed
+    const x = rng.range(0, N), y = rng.range(0, N), a = rng.range(0, 3.14), l = rng.range(8, 60) * s;
+    for (let t = 0; t < l; t++) p.disc(x + Math.cos(a) * t, y + Math.sin(a) * t, 0.7 * s, { albedo: lin(0.5, 0.51, 0.53), rough: 0.32 }, 0);
+  }
   p.roughNoise(nz, 10, 0.1);
   p.noiseTint(nz, 9, 0.12);
   p.save('cupolaframe', 1.0);
@@ -724,7 +728,7 @@ function hull() {
   p.noiseTint(nz, 3, 0.10); p.noiseTint(nz, 24, 0.05); p.roughNoise(nz, 10, 0.12);
   p.save('hull', 1.0);
 }
-const jobs = { hull, mli, earth, moon, rackwall: rackWall, station: () => { rackWall(); deck(); standoff(); bulkhead(); cupolaFrame(); mli(); hull(); fabric(); metal(); solar(); detailMaps(); rail(); }, surfaces: () => { deck(); standoff(); bulkhead(); rail(); }, rail };
+const jobs = { hull, mli, cupolaframe: cupolaFrame, earth, moon, rackwall: rackWall, station: () => { rackWall(); deck(); standoff(); bulkhead(); cupolaFrame(); mli(); hull(); fabric(); metal(); solar(); detailMaps(); rail(); }, surfaces: () => { deck(); standoff(); bulkhead(); rail(); }, rail };
 for (const [name, fn] of Object.entries(jobs)) {
   if (ONLY ? !ONLY.includes(name) : ['earth', 'rackwall', 'surfaces', 'rail', 'hull', 'mli'].includes(name)) continue; // the Earth now comes from make-earth.mjs; // parts of 'station', for quick partial runs
   log(`== ${name}`);
