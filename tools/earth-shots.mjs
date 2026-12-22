@@ -3,9 +3,10 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
 const DOWN = { p: [-7.2, -20, -4.5], look: [-7.2, -100, -10], fov: 50 }, AHEAD = { p: [-7.2, -20, -4.5], look: [100, -62, -4.5], fov: 55 };
+const NORTH = { p: [-7.2, -20, -4.5], look: [60, -52, -104], fov: 60 }, SOUTH = { p: [-7.2, -20, -4.5], look: [60, -52, 95], fov: 60 };
 const PLACES = [ // name, lat, lon, view, wanted sun height in degrees [min, max]
   ['himalaya', 29, 86, DOWN, [15, 45]], ['himalaya_ahead', 27, 80, AHEAD, [15, 60]], ['sahara', 25, 10, DOWN, [30, 90]], ['nile', 27, 31.5, AHEAD, [25, 90]], ['bahamas', 24.3, -77, DOWN, [30, 90]],
-  ['amazon', -3, -60, DOWN, [25, 90]], ['andes', -22, -67, DOWN, [12, 45]], ['italy', 42, 11, AHEAD, [20, 90]], ['terminator', 20, 0, AHEAD, [2, 8]], ['europe_night', 48, 4, AHEAD, [-60, -14]], ['nile_night', 26, 31, AHEAD, [-70, -14]],
+  ['amazon', -3, -60, DOWN, [25, 90]], ['andes', -22, -67, DOWN, [12, 45]], ['italy', 42, 11, AHEAD, [20, 90]], ['terminator', 20, 0, AHEAD, [2, 8]], ['europe_night', 48, 4, AHEAD, [-60, -14]], ['nile_night', 26, 31, AHEAD, [-70, -14]], ['aurora_canada', 51, -95, NORTH, [-70, -22]], ['aurora_south', -51, 125, SOUTH, [-70, -22]],
 ];
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11'] });
 const p = await b.newPage({ viewport: { width: 320, height: 180 } });

@@ -44,7 +44,7 @@ await p.evaluate(async (FILES) => {
   // deep sea from the depth map; shallow seas, reefs and lakes from their colour (almost no red, or nearly black)
   const water = (r, g, bl, bath, elev) => {
     const m = Math.max(g, bl), low = ss(6, 2, elev);
-    const tinted = ss(0.5, 0.25, r / (m + 2)) * ss(0.35, 0.6, bl / (g + 1)), black = ss(40, 24, r + g + bl);
+    const tinted = ss(0.5, 0.25, r / (m + 2)) * ss(0.35, 0.6, bl / (g + 1)), black = ss(40, 24, r + g + bl) * ss(0.28, 0.5, bl / (g + 1)); // dark rainforest is green, dark sea is not
     const lake = ss(4, 14, bl - Math.max(r, g * 0.92)) * ss(75, 45, r + g);
     return Math.max(ss(254.8, 252, bath) * ss(14, 4, elev), low * Math.max(tinted, black), lake);
   };

@@ -111,6 +111,18 @@ export function createEarth({ textures, noise, quality, gl }) {
         vec3 oceanAlb = alb * 1.25 + mix(vec3(0.004, 0.014, 0.034), vec3(0.006, 0.045, 0.055), shallow);
         vec3 landAlb = alb * (1.0 + 0.30 * d1 + 0.22 * d2);
         landAlb = mix(landAlb, landAlb * vec3(1.08, 0.98, 0.88), clamp(d2 * 2.0, 0.0, 1.0) * 0.35 * (1.0 - ice));
+        // the map shows dense forest almost black; lift it to the deep green seen from orbit
+        float lum = dot(alb, vec3(0.3, 0.6, 0.1));
+        float forest = smoothstep(1.15, 1.6, alb.g / max(alb.r, 1e-3)) * smoothstep(0.06, 0.02, lum);
+        landAlb = mix(landAlb, vec3(0.055, 0.066, 0.018) * (1.0 + 0.9 * d2 + 0.5 * d1), forest * 0.6);
+        // deserts: long dune ridges a few km apart, lined up with a slowly turning wind
+        float sand = smoothstep(1.25, 1.7, alb.r / max(alb.b, 1e-3)) * smoothstep(0.10, 0.22, lum) * land;
+        float turnW = vnoise(P / (64.0 * 260.0)) * 2.4;
+        float across = dot(P, east * cos(turnW) + north * sin(turnW)), alongW = dot(P, north * cos(turnW) - east * sin(turnW));
+        vec3 dq = vec3(across / (64.0 * 2.6), alongW / (64.0 * 15.0), 0.37) + vec3(d1 * 0.006);
+        float dunes = sand * smoothstep(0.1, 0.45, vnoise(P / (64.0 * 70.0)) + 0.35) * (1.0 - smoothstep(0.6, 1.6, fp));
+        float ridge = vnoise(dq);
+        landAlb *= 1.0 + dunes * ridge * 0.22;
         alb = mix(landAlb, oceanAlb, water);
         // relief from the height map: 6.4 km per unit, slopes exaggerated so ranges read from orbit
         float stepKm = max(2.0, fp);
@@ -121,6 +133,9 @@ export function createEarth({ textures, noise, quality, gl }) {
         vec3 Nr = normalize(N - (east * (hE.r - elev) + north * (hN.r - elev)) * land * 6.4 / stepKm * 2.2);
         float e1 = fbmAA(q + east * 0.005, 4, fp / 3.0), n1 = fbmAA(q + north * 0.005, 4, fp / 3.0);
         Nr = normalize(Nr - (east * (e1 - d1) + north * (n1 - d1)) * land * (0.25 + 1.6 * rough));
+
+        float slope = vnoise(dq + vec3(0.25 / 64.0, 0.0, 0.0)) - ridge;
+        Nr = normalize(Nr - (east * cos(turnW) + north * sin(turnW)) * slope * dunes * 0.55);
 
         vec3 Tsun = sunTransmittance(P * (1.0 + 0.3 / R_PLANET), L);
         float NoL = dot(Nr, L);
@@ -249,12 +264,60 @@ export function createEarth({ textures, noise, quality, gl }) {
         if (t1 <= t0) discard;
         vec3 tr;
         vec3 col = atmosphere(uCamObj, rd, t0, t1, uSunObj, uSunE, uSteps + 6, tr);
-        // green oxygen airglow (~95 km) seen edge-on along the night limb
-        float tca = -dot(uCamObj, rd);
-        vec3 tp = uCamObj + rd * tca;
-        float ht = length(tp) - R_PLANET;
-        float nightT = smoothstep(0.1, -0.25, dot(normalize(tp), uSunObj));
-        col += vec3(0.18, 0.85, 0.32) * 0.0022 * exp(-pow((ht - 95.0) / 6.0, 2.0)) * nightT * length(uSunE);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+
+  // ---------------------------------------------------------------- aurora and airglow (night side, 90 to 260 km)
+  const NIGHT_R = EARTH_R + 260;
+  const nightMat = new THREE.ShaderMaterial({
+    uniforms: { ...shared, uAurora: { value: 1 }, uNightSteps: { value: quality.auroraSteps ?? 16 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: surfaceMat.vertexShader,
+    fragmentShader: /* glsl */ `
+      ${common}
+      uniform float uAurora; uniform int uNightSteps;
+      varying vec3 vObj;
+      const float R_TOP = R_PLANET + 260.0;
+      const vec3 MAG = vec3(0.0480, -0.1543, 0.9869); // geomagnetic pole, 80.7 N 72.7 W
+      // length of the ray inside a sphere, stopping at the ground
+      float inside(vec3 rd, float r, float ground) { vec2 h = raySphere(uCamObj, rd, r); return max(min(h.y, ground) - max(h.x, 0.0), 0.0); }
+      void main() {
+        vec3 rd = normalize(vObj - uCamObj);
+        vec2 g = raySphere(uCamObj, rd, R_PLANET);
+        float ground = g.x > 0.0 && g.y > 0.0 ? g.x : 1e9;
+        vec2 top = raySphere(uCamObj, rd, R_TOP);
+        float t0 = max(top.x, 0.0), t1 = min(top.y, ground);
+        if (t1 <= t0) discard;
+        vec3 col = vec3(0.0);
+        // airglow: a thin shell, brightest edge-on just above the horizon
+        float shell = inside(rd, R_PLANET + 100.0, ground) - inside(rd, R_PLANET + 90.0, ground);
+        vec3 mid = normalize(uCamObj + rd * (t0 + t1) * 0.5);
+        col += vec3(0.20, 0.80, 0.30) * 9.0e-6 * shell * smoothstep(-0.05, -0.3, dot(mid, uSunObj));
+        // aurora: curtains hanging along an oval round the magnetic pole, wider on the midnight side
+        float stepKm = (t1 - t0) / float(uNightSteps);
+        float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFrame * 0.618034);
+        for (int i = 0; i < 32; i++) {
+          if (i >= uNightSteps) break;
+          vec3 p = uCamObj + rd * (t0 + (float(i) + jitter) * stepKm);
+          float r = length(p), h = r - R_PLANET; vec3 n = p / r;
+          float dark = smoothstep(-0.02, -0.22, dot(n, uSunObj));
+          float m = dot(n, MAG);
+          float away = degrees(acos(min(abs(m), 1.0))); // degrees from the nearer magnetic pole
+          if (h < 92.0 || dark <= 0.0 || away > 34.0 || away < 12.0) continue;
+          vec3 flat3 = n * 18.0;
+          float bend = vnoise(flat3 / 64.0 * 1.7 + uTime * 2e-5) * 3.2 + vnoise(flat3 / 64.0 * 9.0 + uTime * 9e-5) * 0.7;
+          float c = away - 23.0 - bend; // two sheets a few degrees apart
+          float sheet = exp(-c * c * 9.0) + 0.55 * exp(-(c - 2.1) * (c - 2.1) * 14.0) + 0.05 * exp(-c * c * 0.12);
+          float rays = 0.45 + 0.9 * clamp(vnoise(n * 6.0 + uTime * 2.2e-4) + 0.35, 0.0, 1.0);
+          float patchy = smoothstep(-0.7, 0.2, vnoise(n * 0.16 + uTime * 3e-5));
+          float rise = smoothstep(92.0, 108.0, h);
+          float green = rise * exp(-max(h - 108.0, 0.0) / 28.0), red = smoothstep(130.0, 200.0, h) * exp(-max(h - 200.0, 0.0) / 45.0);
+          float hem = smoothstep(92.0, 97.0, h) * smoothstep(106.0, 98.0, h);
+          col += (vec3(0.16, 1.0, 0.38) * green + vec3(0.75, 0.10, 0.16) * red * 0.16 + vec3(0.65, 0.18, 0.6) * hem * 0.3)
+            * sheet * rays * patchy * dark * min(stepKm, 80.0) * 9.0e-4 * uAurora;
+        }
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -264,10 +327,11 @@ export function createEarth({ textures, noise, quality, gl }) {
   const surface = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, seg, seg / 2), surfaceMat);
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(CLOUD_R, seg, seg / 2), cloudMat);
   const atmo = new THREE.Mesh(new THREE.SphereGeometry(ATMO_R, 192, 96), atmoMat);
-  surface.renderOrder = 0; clouds.renderOrder = 1; atmo.renderOrder = 2;
-  for (const m of [surface, clouds, atmo]) m.frustumCulled = false;
+  const night = new THREE.Mesh(new THREE.SphereGeometry(NIGHT_R, 192, 96), nightMat);
+  surface.renderOrder = 0; clouds.renderOrder = 1; atmo.renderOrder = 2; night.renderOrder = 3;
+  for (const m of [surface, clouds, atmo, night]) m.frustumCulled = false;
   const group = new THREE.Group();
-  group.add(surface, clouds, atmo);
+  group.add(surface, clouds, atmo, night);
   group.name = 'Earth';
 
   const inv = new THREE.Matrix4();

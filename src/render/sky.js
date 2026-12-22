@@ -65,7 +65,7 @@ export function createSky({ noise, quality }) {
   sg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   sg.setAttribute('mag', new THREE.Float32BufferAttribute(mag, 1));
   const starMat = new THREE.ShaderMaterial({
-    uniforms: { uScale: { value: 1.0 }, uPixelRatio: { value: 1 } },
+    uniforms: { uScale: { value: 5.0 }, uPixelRatio: { value: 1 } },
     vertexShader: /* glsl */ `
       attribute float mag; attribute vec3 color;
       uniform float uScale, uPixelRatio;
@@ -103,7 +103,7 @@ export function createSky({ noise, quality }) {
     uniforms: {
       uNoise: { value: noise },
       uEq2Gal: { value: new THREE.Matrix3().set(...EQ2GAL.flat()) },
-      uIntensity: { value: 1.0 },
+      uIntensity: { value: 5.0 },
       uDso: { value: dsoUniform }, uDsoKind: { value: dsoKind },
     },
     side: THREE.BackSide, depthWrite: false,

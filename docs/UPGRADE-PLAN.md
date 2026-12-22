@@ -184,7 +184,11 @@ toward the horizon, and no clipping to white at sunset.
 
 **5g. Night.** Street-grid city lights that glow through thin cloud, lightning lighting storms from inside, aurora curtains, green airglow, moonlit cloud tops.
 
-**5h. Sky.** Exposure decides what you see. No stars beside a sunlit station, and a dense sky in shadow.
+**5h. Stars, Sun and Moon** (asked for by the user, same care as the Earth). Exposure decides what you see: no stars beside a sunlit station, a dense sky in shadow.
+- *Stars:* a real star catalogue so every constellation is right, true colours and brightness, steady points without twinkle (there is no air), dimming and reddening as they set through the Earth's air. Milky Way with believable dust lanes, visible once eyes adapt in orbital night.
+- *Sun:* true size with an intense white core, glare and lens effects that depend on what blocks it, flattened and reddened as it sets through the air, and a corona only when the disc is hidden.
+- *Moon:* real surface map and heights so the seas and craters are the right ones, correct phase, tilt and near side, shadows along the day/night line, earthshine on the dark part, rising and setting squashed behind the air, and moonlight on clouds, sea and station at night.
+- *Checks:* constellation positions against known coordinates, Moon phase and position against published values for set dates, pictures of the Sun, full and crescent Moon and dark sky, all within the frame budget.
 
 **Budget:** the Cupola is already the slowest view at 9.4 ms, so Earth gets at most 6 ms at 1080p high. Clouds render at reduced resolution and are rebuilt over time using stage 2.
 
@@ -313,5 +317,5 @@ One agent changes one area at a time, with a separate check of each stage's test
 |---|---|
 | 0 Baseline | done: 16 viewpoints, docs/LOOK.md, docs/perf/stage0.json |
 | 1 Correct light | done: per-module reflections, exterior lit by Earth and sun, lamps uncovered, light leaks closed, 40 texels/m bake with equipment (768 spp, 5 bounces) |
-| 5 Earth | in progress: NASA maps as 1.85 km tiles (24 MB), real relief, seas, city lights, air above the horizon, steadier clouds. Left: orbit photo set and matching test, cloud height, land-type detail, aurora, stars |
+| 5 Earth | in progress: NASA maps as 1.85 km tiles (24 MB), real relief, seas, city lights, air above the horizon, steadier clouds. Left: orbit photo set and matching test, cloud height, aurora, stars, Sun and Moon (5h) |
 | 2 Clean image | done: 1080p high worst view 9.4 ms (unchanged), 4K high 12.0 ms (was 31.7), lab shimmer 7.2 to 2.2 (docs/perf, tools/shimmer.mjs). Fast objects (3 m/s) keep a few-pixel smear on the trailing edge. Not done: reflections in screen space, focus blur (optional) |
