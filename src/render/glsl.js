@@ -30,7 +30,7 @@ export function createNoiseVolume(size = 64, seed = 4242) {
 
 export const NOISE_GLSL = /* glsl */ `
 uniform highp sampler3D uNoise;
-float vnoise(vec3 p) { return texture(uNoise, p).r * 2.0 - 1.0; }
+float vnoise(vec3 p) { return textureLod(uNoise, p, 0.0).r * 2.0 - 1.0; }
 float fbm3(vec3 p, int oct) {
   float a = 0.5, s = 0.0, n = 0.0;
   for (int i = 0; i < 8; i++) { if (i >= oct) break; s += a * vnoise(p); n += a; p = p * 2.03 + vec3(0.131, 0.217, 0.173); a *= 0.5; }

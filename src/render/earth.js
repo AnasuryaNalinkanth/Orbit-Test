@@ -8,7 +8,7 @@ import { EarthTiles, TILES_GLSL } from './earthTiles.js';
 import { NOISE_GLSL, ATMOSPHERE_GLSL, EQUIRECT_GLSL } from './glsl.js';
 
 export const EARTH_R = 6371.0;
-export const CLOUD_R = 6377.0;
+export const CLOUD_R = 6384.0; // top of the cloud layer
 export const ATMO_R = 6451.0;
 
 export function createEarth({ textures, noise, quality, gl }) {
@@ -24,7 +24,7 @@ export function createEarth({ textures, noise, quality, gl }) {
     uSunE: { value: new THREE.Vector3(20, 20, 20) },
     uTilesOn: { value: tiles ? 1 : 0 }, uTileIndex: { value: tiles?.index ?? null }, uTileColour: { value: tiles?.colour ?? none }, uTileData: { value: tiles?.data ?? none },
     uTime: { value: 0 },
-    uCloudRot: { value: 0 },
+    uCloudRot: { value: 0 }, uCloudSteps: { value: quality.cloudSteps ?? 1 }, uFrame: { value: 0 },
     uCityLight: { value: 0.11 },
     uFlash: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
     uSteps: { value: quality.atmoSteps ?? 10 },
@@ -37,7 +37,9 @@ export function createEarth({ textures, noise, quality, gl }) {
     uniform sampler2D uAlbedo, uAux, uClouds;
     uniform vec3 uCamObj, uSunObj, uSunE;
     uniform float uTime, uCloudRot, uCityLight;
-    uniform int uSteps;
+    uniform int uSteps, uCloudSteps; uniform float uFrame;
+    // km per pixel; the geometric mean of a stretched pixel's sides keeps detail towards the horizon
+    float footprintOf(vec3 p) { return sqrt(length(dFdx(p)) * length(dFdy(p))); }
     uniform vec4 uFlash[4];
     vec3 spinZ(vec3 n, float w) { float c = cos(w), s = sin(w); return vec3(c * n.x - s * n.y, s * n.x + c * n.y, n.z); }
     // domain warp at texel scale hides the bilinear staircase of magnified masks
@@ -48,21 +50,25 @@ export function createEarth({ textures, noise, quality, gl }) {
     }
     // The whole deck drifts together. Winds that differ with latitude (easterlies in the tropics, westerlies
     // further out) shear it only for a while: two copies half a cycle apart take turns, so nothing smears.
-    float cloudCover(vec3 f) {
+    float coverAt(vec3 n, float lod) { return textureLod(uClouds, dirToEquirect(n), lod).r; }
+    float cloudCover(vec3 f, float lod) {
       float lat = asin(clamp(f.z, -1.0, 1.0));
       float wind = (cos(lat * 3.0) * -0.6 + smoothstep(0.35, 0.9, abs(lat))) * 0.12;
       float cycle = uCloudRot / 0.12, a = fract(cycle), b = fract(cycle + 0.5);
       vec3 w = texelWarp(f, 0.0035);
-      return mix(sampleEquirect(uClouds, spinZ(w, wind * (b - 0.5))).r, sampleEquirect(uClouds, spinZ(w, wind * (a - 0.5))).r, 1.0 - abs(2.0 * a - 1.0));
+      return mix(coverAt(spinZ(w, wind * (b - 0.5)), lod), coverAt(spinZ(w, wind * (a - 0.5)), lod), 1.0 - abs(2.0 * a - 1.0));
     }
     // noise cells are 1/64 of the volume, so P / (64 * size) gives features of that size in km
     float cloudDensity(vec3 n, float footprint) {
       vec3 f = spinZ(n, uCloudRot * 0.5);
-      float cov = cloudCover(f);
+      float cov = cloudCover(f, max(0.0, log2(footprint / 9.8)));
       if (cov < 0.02) return 0.0; // clear sky stays clear
       vec3 q = f * R_PLANET / (64.0 * 34.0) + vec3(uTime * 2e-6);
       float d = fbmAA(q, 4, footprint / 34.0);
-      float k = fbmAA(q * 11.0 + d * 0.02, 4, footprint / 3.1);
+      // turned and bent by the larger noise so the grid behind it never lines up into cobbles
+      const mat3 TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6);
+      vec3 bend = vec3(vnoise(q * 3.1 + 0.37), vnoise(q * 3.1 + 0.71), d) * 0.045;
+      float k = fbmAA(TURN * q * 7.0 + bend, 5, footprint / 4.9);
       float ragged = smoothstep(0.02, 0.3, cov) * (1.0 - 0.7 * smoothstep(0.55, 1.0, cov));
       return smoothstep(0.10, 0.85, cov + (d * 0.75 + k * 0.38) * ragged - 0.04);
     }
@@ -84,7 +90,7 @@ export function createEarth({ textures, noise, quality, gl }) {
         vec3 P = vObj; vec3 N = normalize(P);
         vec3 V = normalize(uCamObj - P);
         vec3 L = uSunObj;
-        float fp = length(fwidth(P)); // km per pixel
+        float fp = footprintOf(P); // km per pixel
         // tangent frame for relief
         vec3 east = normalize(cross(vec3(0.0, 0.0, 1.0), N) + vec3(1e-5, 0.0, 0.0));
         vec3 north = cross(N, east);
@@ -174,21 +180,39 @@ export function createEarth({ textures, noise, quality, gl }) {
       void main() {
         vec3 P = vObj; vec3 N = normalize(P);
         vec3 L = uSunObj;
-        float fp = length(fwidth(P));
-        float dens = cloudDensity(N, fp);
-        if (dens < 0.004) discard;
-        // self-shadowing: density a few km toward the sun
-        float mu = max(dot(N, L), 0.05);
-        float toward = cloudDensity(normalize(N + L * (5.0 / R_PLANET) / mu), fp);
-        float selfShadow = 1.0 - 0.45 * toward * (1.0 - dens * 0.4);
-        vec3 Tsun = sunTransmittance(P, L);
-        float NoL = dot(N, L);
-        float wrap = clamp((NoL + 0.15) / 1.15, 0.0, 1.0);
+        float fp = footprintOf(P);
         vec3 V = normalize(uCamObj - P);
+        // Step down through the layer until the ray drops below a cloud top. Tops rise with density, 5 to 13 km.
+        // Each frame starts at a different depth and temporal anti-aliasing blends them into a smooth surface.
+        float dens = 0.0, steps = float(uCloudSteps);
+        if (uCloudSteps <= 1) dens = cloudDensity(N, fp);
+        else {
+          float stepKm = min(8.0 / max(dot(V, N), 0.02), 90.0) / steps;
+          float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFrame * 0.618034);
+          for (int i = 0; i < 12; i++) {
+            if (i >= uCloudSteps) break;
+            vec3 p = vObj - V * stepKm * (float(i) + jitter);
+            float r = length(p), h = r - R_PLANET;
+            if (h < 5.0) break;
+            float d = cloudDensity(p / r, fp);
+            if (d > dens) { dens = d; P = p; }
+            if (d > 0.004 && h < 5.0 + 8.0 * d * d) break; // small puffs stay low, only thick cloud towers
+          }
+        }
+        if (dens < 0.004) discard;
+        N = normalize(P);
+        float NoL = dot(N, L);
+        // slopes facing the sun are bright, slopes behind a higher top fall into shadow, more so at low sun
+        vec3 along = normalize(L - N * NoL + vec3(1e-5));
+        float near = cloudDensity(normalize(P + along * 3.0), fp), far = cloudDensity(normalize(P + along * 9.0), fp);
+        float low = 1.0 - smoothstep(0.1, 0.8, NoL);
+        float selfShadow = clamp(0.86 + (dens - near) * 0.7 - max(far - dens, 0.0) * mix(0.35, 1.1, low), 0.25, 1.15);
+        vec3 Tsun = sunTransmittance(P, L);
+        float wrap = clamp((NoL + 0.15) / 1.15, 0.0, 1.0);
         float silver = pow(max(dot(-V, L), 0.0), 8.0) * 0.6; // forward scattering at thin edges
-        float alb = mix(0.78, 0.98, dens);
+        float alb = mix(0.70, 0.92, dens);
         vec3 col = uSunE * Tsun * (alb * wrap / PI_A * selfShadow + silver * (1.0 - dens) * 0.2);
-        col += uSunE * vec3(0.010, 0.016, 0.03) * smoothstep(-0.2, 0.3, NoL) * dens; // skylight
+        col += uSunE * vec3(0.014, 0.022, 0.038) * smoothstep(-0.2, 0.3, NoL) * dens; // skylight fills the shadows blue
         // lightning inside storm clouds on the night side
         for (int i = 0; i < 4; i++) {
           if (uFlash[i].w <= 0.0) continue;
@@ -266,6 +290,7 @@ export function createEarth({ textures, noise, quality, gl }) {
       shared.uSunE.value.copy(sunE);
       shared.uTime.value = time;
       shared.uCloudRot.value = cloudRot;
+      shared.uFrame.value = (shared.uFrame.value + 1) % 64;
       // occasional lightning on the night side near the sub-station point
       for (const f of flashes) f.life -= dt;
       while (flashes.length && flashes[0].life <= 0) flashes.shift();
