@@ -229,6 +229,13 @@ Technical work: collision for the arrays, arm and exterior boxes; a rope model f
 the mission as a small, tested state machine; a scripted run that plays the mission from start to finish.
 - **Done when** that scripted run passes, and you can finish the mission without reading instructions elsewhere.
 
+**Built (2026-12-22).** The whole repair plays from suiting up to back inside; `dev/eva-play.mjs` plays it by script in the real game and photographs each step. Measured at 1080p high (`dev/eva-bench.mjs`): median 5 to 8 ms of GPU time and p95 under 9 ms in every view.
+
+- *Based on real spacewalks:* foot restraints for power work on the truss (NASA photo captions), an 85 ft safety tether (US EVA 22 timeline, seen only in a search summary).
+- *My own design choices, not checked against real hardware:* four bolts, the 34 kPa suit check, chest controls, lamps, rail colour, and the size and place of the power unit.
+- *Found on the way:* all station screens were uploaded together twice a second, a 35 ms hitch everywhere in the game. They now update one at a time and the hitch is gone.
+- *Still open:* readings on the chest display, and sound through the suit (stage 7).
+
 ### Stage 7. Sound
 - **Touch:** separate synthesised impacts for metal, plastic, fabric and glass, shaped by speed and mass. Every grab, latch, switch, drawer and tool gets its own sound, and repeats never sound identical.
 - **Place:** each module gets a recognisable voice (Lab pumps, a quiet Cupola, a treadmill rattle, crew quarters close and soft). Sound from another module is muffled by walls and passes through open hatches.

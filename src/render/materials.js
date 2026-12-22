@@ -11,6 +11,8 @@ export const MAX_ZONES = 10;
 const vecs = () => Array.from({ length: MAX_ZONES }, () => new THREE.Vector3());
 
 export const lighting = {
+  uShadowSpin: { value: 0 }, // turns the soft-shadow sampling pattern each frame so TAA blends it away
+  uSuitFill: { value: 0 },   // sunlight the white suit throws back onto itself
   uEnvArray: { value: null }, uZoneN: { value: 0 }, uZoneMin: { value: vecs() }, uZoneMax: { value: vecs() }, uZonePos: { value: vecs() },
   uEarthshine: { value: new THREE.Vector3(0, 0, 0) },
   uProbe0: { value: null }, uProbe1: { value: null }, uProbe2: { value: null }, uProbe3: { value: null },
@@ -56,6 +58,12 @@ const SUN_LIGHTS = (() => {
     #endif`);
 })();
 
+const SHADOW_PARS = (() => {
+  const src = THREE.ShaderChunk.shadowmap_pars_fragment, a = 'interleavedGradientNoise( gl_FragCoord.xy ) * PI2';
+  if (!src.includes(a)) throw new Error('three.js shadow filter changed: update SHADOW_PARS');
+  return 'uniform float uShadowSpin;\n' + src.replaceAll(a, `( interleavedGradientNoise( gl_FragCoord.xy ) + uShadowSpin ) * PI2`);
+})();
+
 /**
  * @param mat    a MeshStandardMaterial / MeshPhysicalMaterial
  * @param opts   { probes, detailScale, detailStrength, smudge, lightmapped }
@@ -67,6 +75,7 @@ export function patchMaterial(mat, opts = {}) {
     Object.assign(shader.uniforms, lighting, {
       uDetailScale: { value: new THREE.Vector2(...detailScale) }, uDetailStrength: { value: detailStrength }, uSmudgeAmt: { value: smudge },
     });
+    shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', SHADOW_PARS);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorldP;\nvarying vec2 vDetailUv;\nvarying vec3 vLocalP;')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
@@ -162,7 +171,7 @@ export function patchMaterial(mat, opts = {}) {
         .replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '/* diffuse IBL disabled: indirect diffuse comes from the bake */')
         .replace('irradiance += lightMapIrradiance;', 'irradiance += lightMapIrradiance * uLightScale + lightMapTexel.a * uEarthshine;')
         .replace('#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )', `#ifdef EXTERIOR
-          { vec3 wn = inverseTransformDirection( normal, viewMatrix ); irradiance += uEarthshine * (2.77 * pow(0.5 * (1.0 - wn.y), 1.62) + 0.12); } // Earth fills a 70 degree cone below; the constant is light bounced off the station
+          { vec3 wn = inverseTransformDirection( normal, viewMatrix ); irradiance += uEarthshine * (2.77 * pow(max(0.5 * (1.0 - wn.y), 0.0), 1.62) + 0.12); } // Earth fills a 70 degree cone below; the constant is light bounced off the station
         #elif !defined( USE_LIGHTMAP )
           { float ev; vec3 wn = inverseTransformDirection( normal, viewMatrix );
             irradiance += probeIrradiance( vWorldP, wn, ev ) * uLightScale + ev * uEarthshine; }

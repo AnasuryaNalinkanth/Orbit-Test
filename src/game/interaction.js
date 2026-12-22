@@ -52,6 +52,7 @@ export class Interaction {
       return;
     }
     if (this.mode === 'arm') { this.updateArm(dt); return; }
+    if (this.isBusy?.()) { this.prompt.textContent = ''; this.focus = null; this.focusFloat = -1; return; }
     // focus: nearest interactable roughly under the crosshair
     let best = null, bs = 0.0;
     for (const it of this.items) {
@@ -106,6 +107,7 @@ export class Interaction {
     if (e.code === 'KeyG') { this.identifyEarth(); return; }
     if (e.code !== 'KeyE') return;
     if (this.mode === 'arm') { this.mode = null; this.player.enabled = true; this.hide(); this.notify('Robotics workstation released.'); return; }
+    if (this.isBusy?.()) return; // holding E works on a spacewalk task
     const it = this.focus;
     if (!it) { this.identifyEarth(); return; }
     this.audio?.play('click'); this.onUse?.(it.v);
@@ -114,7 +116,7 @@ export class Interaction {
       case 'terminal': this.show(it.label, `${it.text || ''}<br><br>Cabin ${s.pressure.toFixed(1)} kPa · O₂ ${s.ppO2.toFixed(1)} kPa · CO₂ ${s.ppCO2.toFixed(2)} kPa · ${s.cabinTemp.toFixed(1)} °C<br>Power ${s.powerKw.toFixed(0)} kW · battery ${s.soc.toFixed(0)} %<br>Altitude ${o.altitudeKm.toFixed(1)} km · ${(o.speed * 1000).toFixed(0)} m/s · β ${o.beta.toFixed(1)}°`, 9000); break;
       case 'camera': this.mode = null; this.identifyEarth(true); break;
       case 'robotics': this.mode = 'arm'; this.player.enabled = false; this.show('Robotic arm', 'W/S shoulder pitch · A/D shoulder yaw · R/F elbow · Q/E wrist · Esc or E to release. Watch the arm through the Cupola windows.'); break;
-      case 'airlock': this.startEva(); break;
+      case 'airlock': this.onAirlock?.(); break;
       case 'comms': this.audio?.play('radio'); this.show(it.label, `${it.text || ''}<br><br>${o.subLat.toFixed(1)}°, ${o.subLon.toFixed(1)}° — ${this.sys && this.clock ? 'listening on the downlink frequency…' : ''}`, 8000); break;
       default: this.show(it.label, it.text || '', 8000);
     }
@@ -147,19 +149,6 @@ export class Interaction {
       this.show(best.name, `${capital(best.kind)} · ${coord} · ${Math.round(t)} km away${night ? ' · night side' : ''}${first ? `<br><br>Logged (${this.discovered.size} of ${FEATURES.length} features observed).` : ''}`, 7000);
       this.audio?.play(first ? 'chime' : 'click');
     } else this.show('Open ocean / unnamed terrain', `${coord} · ${Math.round(t)} km away`, 5000);
-  }
-
-  startEva() {
-    const s = this.sys;
-    if (s.airlockTarget > 50) {
-      s.airlockTarget = 0;
-      this.notify('Crew lock depressurising… outer hatch unlocks below 1 kPa. Float to the hatch at the end of the lock.', 6000);
-      this.audio?.play('depress');
-    } else {
-      s.airlockTarget = 101.3;
-      this.notify('Crew lock repressurising.', 4000);
-      this.audio?.play('repress');
-    }
   }
 
   updateArm(dt) {

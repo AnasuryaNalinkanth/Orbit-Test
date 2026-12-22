@@ -26,6 +26,8 @@ import { ExteriorWorld } from './sim/exteriorWorld.js';
 import { Kit } from './render/kit.js';
 import { RNG } from './core/rng.js';
 import { TRUSS } from './render/exterior.js';
+import { SpacewalkHost } from './game/spacewalkHost.js';
+import { ROUTE_BOXES } from './scene/evaRoute.js';
 import { ReflectionProbes, LightState } from './render/reflections.js';
 import { Screens } from './game/screens.js';
 import { createSystems, stepSystems, commsCoverage } from './sim/systems.js';
@@ -55,7 +57,7 @@ async function main() {
   const worldClosed = new StaticWorld([...station.colliders, hatchBox]);
   const worldOpen = new StaticWorld(station.colliders);
   const world = worldClosed;
-  const exteriorWorld = new ExteriorWorld([{ min: [-TRUSS.half, TRUSS.y - TRUSS.half, TRUSS.z0], max: [TRUSS.half, TRUSS.y + TRUSS.half, TRUSS.z1] }]);
+  const exteriorWorld = new ExteriorWorld([{ min: [-TRUSS.half, TRUSS.y - TRUSS.half, TRUSS.z0], max: [TRUSS.half, TRUSS.y + TRUSS.half, TRUSS.z1] }, ...ROUTE_BOXES]);
   const surfaces = buildSurfaceMeshes(station);
   const bake = await loadBake(surfaces.atlas, sceneHash(station, surfaces));
   loadingBar.style.width = '80%';
@@ -64,7 +66,7 @@ async function main() {
   const glass = createGlassMaterial(tex.smudge);
   const built = buildStationMeshes(station, mats, { glassMaterial: glass });
   R.scene.add(built.root);
-  const screens = new Screens();
+  const screens = new Screens(R.gl);
   const fronts = buildRackFronts(station, surfaces, mats);
   R.scene.add(fronts.root);
   const props = buildProps(station, mats, screens, fronts.sockets);
@@ -102,6 +104,7 @@ async function main() {
     const c = sunNear.shadow.camera;
     if (c.right !== half) { c.left = c.bottom = -half; c.right = c.top = half; c.near = 0.5; c.far = 100; c.updateProjectionMatrix(); }
     // move in whole shadow texels so edges don't shimmer as the player drifts
+    sunNear.shadow.normalBias = half > NEAR_HALF ? 0.032 : 0.012; // a bigger area means bigger shadow texels
     toLight.lookAt(sunDir, ZERO, UP);
     const texel = (2 * half) / 2048;
     nearC.copy(R.camera.position).applyMatrix4(toLight.clone().transpose());
@@ -124,19 +127,25 @@ async function main() {
   const audio = new AudioEngine(station);
   const interaction = new Interaction({ camera: R.camera, player, station, floating, hud: document.getElementById('hud'), clock, sys, audio });
   player.onRelease = (charge) => interaction.throwHeld(charge);
-  const body = params.has('nobody') ? null : new Body(await loadBodyData(), bodyMats, { player, camera: R.camera, floating });
+  const body = params.has('nobody') ? null : new Body(Object.assign({}, ...(await Promise.all([loadBodyData(), loadBodyData('models/suit.bin')]))), bodyMats, { player, camera: R.camera, floating });
   if (body) { R.scene.add(body.root); interaction.onUse = (p) => body.use(p); }
   let eva = false;
   const setEva = (on) => {
     eva = on; player.eva = on;
-    player.world = on ? exteriorWorld : (sys.airlock < 1 ? worldOpen : worldClosed);
-    player.setRails(on ? station.evaRails.map(([a, b]) => { const alongX = Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]); const n = alongX ? [0, a[1], a[2]] : [a[0] + 7.2, a[1], 0]; const l = Math.hypot(...n) || 1; return { a, b, n: n.map((v) => v / l), module: 'exterior' }; }) : station.rails);
+    player.world = on ? exteriorWorld : (spacewalk.walk.hatchOpen ? worldOpen : worldClosed);
+    player.setRails(on ? station.evaRails : station.rails);
     R.camera.near = on ? 0.05 : 0.03; R.camera.updateProjectionMatrix();
     const sc = sun.shadow.camera; const e = on ? 40 : 17; sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.far = on ? 120 : 60; sc.updateProjectionMatrix();
-    interaction.notify(on ? 'Outside. Suit pressure 29.6 kPa. Use the yellow handrails (right mouse); WASD fires the backpack thrusters. Return to the hatch to go back in.' : 'Back inside the crew lock.', 6000);
+    interaction.notify(on ? 'Outside. Hold the right mouse button to grip the yellow rails and climb with W A S D.' : 'Back inside the crew lock.', 6000);
     audio.play('suitbeep');
   };
   api.setEva = setEva;
+  const suitProp = station.props.find((p) => p.id === 'suit-a'), cordMat = new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.6 });
+  patchMaterial(cordMat, { probes: true, exterior: true });
+  const spacewalk = new SpacewalkHost({ scene: R.scene, camera: R.camera, grade: R.grade, player, sys, clock, audio, hud: document.getElementById('hud'), site: exterior.site, body, interaction, hangSuit: props.hangSuit, cordMaterial: cordMat,
+    places: { suit: suitProp.p, panel: station.interactables.find((i) => i.id === 'depress').p, hatch: station.evaHatch.p }, setTime: (t) => { clock.setTime(t); envDirty = true; } });
+  interaction.isBusy = () => spacewalk.busy;
+  interaction.onAirlock = () => { if (spacewalk.walk.step === 'done') spacewalk.walk.again(); };
   // ---- cursor lock: play only while the game holds the cursor; Esc lets go of it and pauses
   const gate = document.createElement('div');
   gate.id = 'gate';
@@ -177,7 +186,7 @@ async function main() {
   const probes = new ReflectionProbes(R.gl, { scene: R.scene, spaceScene: R.spaceScene, zones: station.zones, size: quality.probeSize, hideInCapture: [...glassMeshes, sky.sun, ...(body ? [body.root] : [])] });
   glass.uniforms.uEnv.value = probes.cupolaCube.texture;
   { const z = station.zones.find((q) => q.id === 'cupola'); glass.uniforms.uBoxMin.value.set(...z.min); glass.uniforms.uBoxMax.value.set(...z.max); glass.uniforms.uBoxPos.value.set(...z.center); }
-  for (const m of [mats.surfaces, mats.props, mats.exterior, bodyMats].flatMap(Object.values)) m.envMap = probes.exterior.texture;
+  for (const m of [mats.surfaces, mats.props, mats.exterior, bodyMats, { cordMat }].flatMap(Object.values)) m.envMap = probes.exterior.texture;
   dropMat.envMap = probes.exterior.texture;
   const light = new LightState();
   const captureEnv = (passes = 1) => { R.gl.shadowMap.needsUpdate = true; probes.captureAll(light, passes); };
@@ -207,6 +216,8 @@ async function main() {
     sun.position.copy(stationCenter).addScaledVector(o.sunDir, 30);
     sun.visible = o.sunVisible > 0.001;
     if (sunNear) sunNear.visible = sun.visible;
+    if (R.taa) lighting.uShadowSpin.value = (frame * 0.618034) % 1;
+    lighting.uSuitFill.value = 0.014 * SUN_E * o.sunVisible;
     lighting.uEarthshine.value.copy(o.earthshine);
     light.set(o.earthshine, o.sunVisible, o.sunDir);
     const sdt = dt * clock.timeScale;
@@ -227,7 +238,8 @@ async function main() {
     if (!api.manual && player.enabled) player.update(dt);
     else if (!api.manual) { player.mouse.dx = player.mouse.dy = 0; }
     // EVA hatch state and crossing the threshold
-    const open = sys.airlock < 1;
+    spacewalk.update(dt);
+    const open = spacewalk.walk.hatchOpen;
     hatchDoor.visible = !open;
     if (!eva) player.world = open ? worldOpen : worldClosed;
     const hp = station.evaHatch.p, P = player.pos;
@@ -295,7 +307,7 @@ async function main() {
 
   // ---- automation / debugging API (used by capture, benchmark and trailer tools)
   Object.assign(api, {
-    ready: true, R, clock, sys, screens, props, exterior, floating, interaction, body, audio, player, station, world, earth, sky, built, bake: bake.baked, quality,
+    ready: true, R, clock, sys, screens, props, exterior, floating, interaction, body, spacewalk, audio, player, station, world, earth, sky, built, bake: bake.baked, quality,
     setPose(p, lookAt, fov) {
       player.pos.set(...p); player.vel.set(0, 0, 0);
       R.camera.position.set(...p);

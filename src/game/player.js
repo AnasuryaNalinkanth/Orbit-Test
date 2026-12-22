@@ -4,12 +4,13 @@
 //  - Momentum carries you; collisions are soft and slightly bouncy.
 //  - Rotation: mouse turns the head/body; impacts and push-offs add residual
 //    spin that only decays when you hold onto something (rotational inertia).
-//  - EVA: a backpack thruster unit with limited propellant.
+//  - Outside, the same hands and rails, plus an emergency jetpack with little propellant.
 
 import * as THREE from 'three';
 
 const REACH = 1.15;           // centre-of-body to a surface that a hand can touch (m)
 const RAIL_REACH = 0.85;
+const JET_ACC = 0.3, JET_DV = 3;
 const RAIL_HOLD = 0.47;       // eyes to rail while gripping it
 const BODY_R = 0.26;
 const HAND_SPEED = 1.0;       // m/s comfortable hand-over-hand pace
@@ -41,7 +42,7 @@ export class Player {
     this._tmp = new THREE.Vector3();
   }
 
-  setRails(rails) { this.rails = rails.map((r) => ({ a: new THREE.Vector3(...r.a), b: new THREE.Vector3(...r.b), n: new THREE.Vector3(...r.n), module: r.module })); this.rail = null; }
+  setRails(rails) { this.rails = rails.map((r) => ({ a: new THREE.Vector3(...r.a), b: new THREE.Vector3(...r.b), n: new THREE.Vector3(...r.n), module: r.module, out: r.out })); this.rail = null; }
 
   spawn(p, lookAt) {
     this.pos.set(...p); this.vel.set(0, 0, 0); this.spin.set(0, 0, 0);
@@ -62,6 +63,21 @@ export class Player {
     addEventListener('mousemove', (e) => { if (document.pointerLockElement === element) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; } });
   }
 
+  /** Nearest rail in reach, preferring the one being looked at; with `toward`, only rails lying in the direction of push. */
+  #findRail(input, except = null, toward = -2) {
+    let best = null, bs = Infinity; const gaze = this.forward(), max = this.eva ? 1.15 : RAIL_REACH, way = input.lengthSq() > 0 ? input : gaze;
+    for (const r of this.rails) {
+      if (r === except) continue;
+      const t = closestT(r.a, r.b, this.pos), d3 = r.a.clone().lerp(r.b, t).sub(this.pos), d = d3.length(); if (d > max) continue;
+      const c = Math.max(d3.dot(way), r.a.clone().sub(this.pos).dot(way), r.b.clone().sub(this.pos).dot(way)) / 0.3 + (RAIL_HOLD / 0.3) * r.n.dot(way); // how far that way it can take the body
+      if (toward > -2 && c < toward) continue;
+      const s = d - 0.45 * r.a.clone().lerp(r.b, t).sub(this.pos).dot(gaze) / Math.max(d, 1e-3) - (toward > -2 ? 0.4 * Math.min(c, 1.5) : 0);
+      if (s < bs) { bs = s; best = { r, t }; }
+    }
+    return best;
+  }
+  #take(found) { if (!found) return false; this.rail = found.r; this.railT = found.t; this.events.push({ type: 'grab' }); return true; }
+
   forward() { return new THREE.Vector3(0, 0, -1).applyQuaternion(this.quat); }
   up() { return new THREE.Vector3(0, 1, 0).applyQuaternion(this.quat); }
   right() { return new THREE.Vector3(1, 0, 0).applyQuaternion(this.quat); }
@@ -74,7 +90,7 @@ export class Player {
       const yaw = -this.mouse.dx * this.sensitivity, pitch = -this.mouse.dy * this.sensitivity;
       let roll = 0;
       if (k.has('KeyQ')) roll += 1.4 * dt;
-      if (k.has('KeyE')) roll -= 1.4 * dt;
+      if (k.has('KeyE') && !this.noRoll) roll -= 1.4 * dt;
       const q = new THREE.Quaternion();
       q.setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ'));
       this.quat.multiply(q);
@@ -105,16 +121,6 @@ export class Player {
 
     // ---- rails
     const wantGrip = this.mouse.right || k.has('KeyF');
-    if (wantGrip && !this.rail) {
-      let best = null, bs = Infinity; const gaze = this.forward();
-      for (const r of this.rails) {
-        const t = closestT(r.a, r.b, this.pos);
-        const p = r.a.clone().lerp(r.b, t);
-        const d = p.distanceTo(this.pos), s = d - 0.45 * p.sub(this.pos).dot(gaze) / Math.max(d, 1e-3); // near, and preferably where the eyes are
-        if (d < RAIL_REACH && s < bs) { bs = s; best = { r, t }; }
-      }
-      if (best) { this.rail = best.r; this.railT = best.t; this.events.push({ type: 'grab' }); }
-    }
     if (!wantGrip && this.rail) { this.rail = null; this.events.push({ type: 'release' }); }
 
     const fwd = this.forward(), right = this.right(), upv = this.up();
@@ -126,12 +132,20 @@ export class Player {
     if (k.has('KeyR')) input.add(upv);
     if (k.has('ControlLeft') || k.has('KeyC')) input.sub(upv);
     if (input.lengthSq() > 0) input.normalize();
+    if (!wantGrip) this.leftRail = null;
+    else if (!this.rail) this.#take(this.#findRail(input, this.leftRail));
+    else if (input.lengthSq() > 0) { // pushing across the rail: hand over to one that lies that way
+      const along = Math.abs(this._tmp.copy(this.rail.b).sub(this.rail.a).normalize().dot(input));
+      if (along < 0.6) this.#take(this.#findRail(input, this.rail, 0.35));
+    }
 
-    if (this.eva) {
-      // backpack thrusters: small accelerations, finite propellant, automatic attitude hold when idle
+    if (this.locked) { // boots in a foot plate
+      this.vel.set(0, 0, 0); this.spin.set(0, 0, 0); this.rail = null; this.pos.lerp(this._tmp.set(...this.locked), 1 - Math.exp(-dt * 4));
+    } else if (this.eva && this.jet && !this.rail) {
+      // emergency jetpack: gentle nitrogen thrust, 3 m/s of speed change in all, and it stops any tumble
       if (input.lengthSq() > 0 && this.propellant > 0) {
-        this.vel.addScaledVector(input, 0.18 * dt);
-        this.propellant = Math.max(0, this.propellant - dt * 0.004);
+        this.vel.addScaledVector(input, JET_ACC * dt);
+        this.propellant = Math.max(0, this.propellant - (dt * JET_ACC) / JET_DV);
         this.events.push({ type: 'thrust' });
       }
       this.spin.multiplyScalar(Math.exp(-dt * 2.0));
@@ -149,7 +163,10 @@ export class Player {
       const perp = toAnchor.clone().addScaledVector(dir, -toAnchor.dot(dir));
       this.vel.copy(dir.multiplyScalar(va)).addScaledVector(perp, 4.0); // spring the body to arm's length
       // leaving the end of a rail lets go naturally
-      if ((this.railT <= 0.001 && along < 0) || (this.railT >= 0.999 && along > 0)) { this.rail = null; this.events.push({ type: 'release' }); }
+      if ((this.railT <= 0.001 && along < 0) || (this.railT >= 0.999 && along > 0)) {
+        // the end of a rail: on to the next one that way, or drift off it
+        this.leftRail = r; if (!this.#take(this.#findRail(input, r, 0.2))) { this.rail = null; this.events.push({ type: 'release' }); }
+      }
       this.spin.multiplyScalar(Math.exp(-dt * 8));
     } else if (canTouch) {
       // hand-over-hand along nearby surfaces
@@ -165,9 +182,10 @@ export class Player {
     }
     // push-off: hold Space to brace, release to push along the view direction
     if (this.charging) this.charge = Math.min(1, this.charge + dt / 0.9);
+    if (this.locked) { this.release = false; this.charge = 0; }
     if (this.release && this.onRelease && this.onRelease(this.charge)) { this.release = false; this.charge = 0; }
     if (this.release) {
-      if (canTouch && !this.eva) {
+      if (canTouch && !this.locked) {
         const sp = PUSH_MIN + (PUSH_MAX - PUSH_MIN) * this.charge;
         this.vel.copy(fwd.clone().multiplyScalar(sp)).addScaledVector(this.vel, 0.15);
         // a slightly off-centre push imparts a little tumble

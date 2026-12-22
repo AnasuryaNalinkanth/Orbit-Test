@@ -1,5 +1,6 @@
 // Sculpts the crew member: smooth blended shapes (signed distances) -> mesh -> bone weights.
-// Original work, no scans or downloaded models. Usage: node tools/make-body.mjs -> public/models/body.bin
+// Original work, no scans or downloaded models. Usage: node tools/make-body.mjs [--only suit]
+// -> public/models/body.bin (station clothes) and suit.bin (spacesuit)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -267,13 +268,14 @@ function weights(p, allow) {
 
 // ---------------------------------------------------------------- build all parts
 const parts = [], only = process.argv[2] === '--only' ? process.argv[3].split(',') : null;
-function part(name, grid, sdf, col, allow, { eps = 0.002, toModel = null, mirror = false, extra = null } = {}) {
+function part(name, grid, sdf, col, allow, { eps = 0.002, toModel = null, mirror = false, extra = null, rigid = null } = {}) {
   const t0 = Date.now(), m = mesh(sdf, ...grid), pos = [], nor = [], color = [], bi = [], bw = [], idx = m.tri.slice(), aux = [];
   for (const p of m.pos) {
     for (let i = 0; i < 2; i++) { const g = grad(sdf, p, eps), d = sdf(...p); for (let k = 0; k < 3; k++) p[k] -= g[k] * clamp(d, -0.002, 0.002); }
     const g = grad(sdf, p, eps), q = toModel ? toModel(p) : p, n = toModel ? toModel(g, true) : g;
     pos.push(...q); nor.push(...n); color.push(...col(...p)); aux.push(extra ? extra(...p) : 0);
-    for (const [i, v] of weights(q, allow)) { bi.push(i); bw.push(v); }
+    const solid = rigid?.(q); // hard equipment follows one bone
+    for (const [i, v] of solid ? [[BONE_INDEX[solid], 1], [0, 0], [0, 0], [0, 0]] : weights(q, allow)) { bi.push(i); bw.push(v); }
   }
   if (mirror) {
     const n = pos.length / 3, swap = (i) => { const b = BONES[i].name; return BONE_INDEX[b.endsWith('R') ? b.slice(0, -1) + 'L' : b]; };
@@ -297,7 +299,102 @@ if (want('trousers')) part('trousers', [range(-0.235, 0.235, 0.0056), range(-1.6
 if (want('socks')) part('socks', [range(-0.17, 0.17, 0.004), range(-1.79, -1.50, 0.004), range(-0.12, 0.19, 0.004)], footSdf, footCol, (n) => /^(shin|foot|toe)/.test(n));
 if (want('head')) part('head', [range(-0.105, 0.105, 0.0026), range(-0.285, 0.11, 0.0026), range(-0.045, 0.21, 0.0026)], (x, y, z) => max(headSdf(x, y + HEAD_DROP, z), -0.27 - y), (x, y, z) => headCol(x, y + HEAD_DROP, z), (n) => /^(neck|head|chest)$/.test(n), { eps: 0.0012, extra: (x, y, z) => hairMask(x, y + HEAD_DROP, z) });
 
+// ---------------------------------------------------------------- the spacesuit (its own file, same skeleton)
+const wrS = J('handR'), cuffAt = along(el, wrS, 0.53); // the sleeve ends where the glove's metal ring starts
+const suitA = curve([[-0.98, 0.19], [-0.86, 0.205], [-0.74, 0.200], [-0.70, 0.205], [-0.5, 0.232], [-0.34, 0.228], [-0.25, 0.165], [-0.19, 0.138]]);
+const suitB = curve([[-0.98, 0.165], [-0.86, 0.175], [-0.74, 0.165], [-0.5, 0.182], [-0.34, 0.172], [-0.25, 0.145], [-0.19, 0.138]]);
+const suitLeg = curve([[-1.75, 0.082], [-1.62, 0.082], [-1.45, 0.090], [-1.285, 0.088], [-1.1, 0.102], [-0.92, 0.116]]);
+const pleat = (t, n) => { const q = (t * n) % 1; return abs(sin(Math.PI * q)); };
+const DCM = [0, -0.43, -0.120];
+const legLine = (y) => (y > -1.285 ? [mix(knee[0] + 0.012, hip[0] + 0.012, step(-1.285, -0.86, y)), mix(knee[2], hip[2], step(-1.285, -0.86, y))] : [mix(ank[0] + 0.012, knee[0] + 0.012, step(-1.69, -1.285, y)), mix(ank[2], knee[2], step(-1.69, -1.285, y))]);
+function suitSdf(X, y, z) {
+  const x = abs(X), a = suitA(y), b = suitB(y), cz = 0.105;
+  let d = (hypot(x / a, (z - cz) / b) - 1) * min(a, b) * 0.95; d = smax(d, y + 0.185, 0.02); d = smax(d, -0.985 - y, 0.05);
+  d -= 0.010 * gauss(y + 0.725, 0.014); // waist ring
+  d -= 0.012 * gauss(y + 0.200, 0.012); // neck ring
+  d += 0.006 * (1 - pleat((y + 0.95) / 0.2, 5)) * step(-0.75, -0.77, y);
+  // arms: shoulder bearing, pleated upper arm, elbow, forearm
+  const [t, r] = seg(x, y, z, sh, el), [t2, r2] = seg(x, y, z, el, cuffAt);
+  let arm = r - mix(0.098, 0.080, t) - 0.007 * pleat(t, 6) * step(0.25, 0.35, t);
+  arm = smin(arm, r2 - mix(0.080, 0.064, t2) - 0.006 * pleat(t2, 5) * (1 - step(0.55, 0.65, t2)), 0.02);
+  arm = max(arm, ((x - cuffAt[0]) - (y - cuffAt[1])) * Math.SQRT1_2);
+  arm = smin(arm, ball(x, y, z, along(sh, el, 0.02), 0.108), 0.03); arm -= 0.007 * gauss(t - 0.27, 0.025);
+  d = smin(d, arm, 0.028);
+  const [lx, lz] = legLine(y), sole = -1.775;
+  let leg = hypot(x - lx, (z - lz) * 0.97) - suitLeg(y) - 0.006 * pleat((y + 1.6) / 0.7, 8) * step(-1.62, -1.5, y); leg = max(leg, y + 0.86, -1.70 - y);
+  d = smin(d, leg, 0.035); d -= folds(X, y, z, 0.0026);
+  // boots with a stiff sole
+  let boot = footSdf(X, y, z) - 0.020; boot = smin(boot, cone(x, y, z, [0.105, -1.74, 0.13], [0.112, -1.745, -0.07], 0.052, 0.050), 0.02); boot = max(boot, sole - y); boot = max(boot, y + 1.56);
+  boot = min(boot, max(rbox(x, y, z, [0.108, sole + 0.004, 0.03], [0.054, 0.014, 0.145], 0.012), -1));
+  d = min(d, smax(boot, y + 1.565, 0.01));
+  // backpack and chest controls
+  d = min(d, rbox(X, y, z, [0, -0.44, 0.375], [0.272, 0.375, 0.135], 0.035) - 0.003 * (1 - step(0, 0.002, abs(abs(X) - 0.19) - 0.002)));
+  let box = rbox(X, y, z, DCM, [0.135, 0.085, 0.062], 0.010);
+  box = min(box, rbox(X, y, z, [0, -0.37, -0.07], [0.115, 0.03, 0.05], 0.01));
+  for (const [kx, kz, kr] of [[-0.10, -0.125, 0.017], [-0.055, -0.13, 0.012], [0.062, -0.13, 0.012], [0.102, -0.125, 0.017]]) box = min(box, max(hypot(X - kx, z - kz) - kr - 0.0016 * sin(Math.atan2(z - kz, X - kx) * 12), abs(y + 0.337) - 0.014)); // knobs on the top edge, where the wearer can see them
+  box = max(box, -rbox(X, y, z, [0.003, -0.345, -0.142], [0.032, 0.0035, 0.016], 0.002)); // recessed display
+  box = min(box, cone(X, y, z, [0.125, -0.46, -0.12], [0.17, -0.52, -0.02], 0.014, 0.014));
+  return min(d, box);
+}
+function suitCol(X, y, z) {
+  const x = abs(X), k = 1 + 0.025 * N(X * 22, y * 22, z * 22) - 0.05 * clamp(N(X * 5, y * 4, z * 5)), w = [k, k, k];
+  if (rbox(X, y, z, DCM, [0.137, 0.094, 0.064], 0.01) < 0.004 || (y > -0.365 && y < -0.318 && z < -0.105 && x < 0.13)) {
+    if (abs(X - 0.003) < 0.033 && abs(z + 0.142) < 0.017 && y > -0.36) return [0.10, 0.5, 0.34]; // display glass
+    for (const [kx, kz, kr, c] of [[-0.10, -0.125, 0.021, [0.10, 0.10, 0.11]], [-0.055, -0.13, 0.016, [0.9, 0.12, 0.08]], [0.062, -0.13, 0.016, [0.10, 0.10, 0.11]], [0.102, -0.125, 0.021, [0.95, 0.72, 0.1]]]) if (y > -0.349 && hypot(X - kx, z - kz) < kr) return c;
+    if (y > -0.352 && abs(z + 0.158) < 0.0016 && x < 0.12) return [0.15, 0.15, 0.15]; // printed scale
+    return [0.62, 0.63, 0.65];
+  }
+  const [t, r] = seg(x, y, z, sh, el); if (abs(t - 0.60) < 0.05 && r < 0.12 && r > 0.05) return [0.72 * k, 0.09, 0.07]; // red stripe: the lead spacewalker
+  if (y < -1.12 && y > -1.17) return [0.72 * k, 0.09, 0.07];
+  if (y < -1.757) return [0.34, 0.35, 0.37];
+  return w;
+}
+const suitMetal = (X, y, z) => max(gauss(y + 0.725, 0.012), gauss(y + 0.200, 0.012)) > 0.45 && z < 0.25 && abs(X) < 0.24 ? 1 : 0;
+const GLOVE = 0.0030;
+const cuff = curve([[0.0, 0.034], [0.03, 0.040], [0.075, 0.053], [0.092, 0.058]]);
+function glovePalm(x, y, z) {
+  let d = 1e9;
+  for (const f of ['index', 'middle', 'ring', 'pinky']) { const b = HAND[f].base, w = WRISTS[f]; d = smin(d, cone(x, y, z, w, [b[0], b[1] - 0.002, b[2] + 0.004], 0.0195, 0.0160), 0.014); }
+  d = smin(d, cone(x, y, z, [-0.011, -0.011, -0.012], [-0.034, -0.015, -0.050], 0.0185, 0.0165), 0.016); d = smin(d, cone(x, y, z, [0.017, -0.009, -0.010], [0.031, -0.0095, -0.058], 0.016, 0.0135), 0.014);
+  const r = hypot(x, y); let g = max(r - cuff(z) - 0.0028 * pleat((z + 0.01) / 0.08, 4) * (1 - step(0.066, 0.074, z)), -0.03 - z, z - 0.094);
+  d = smin(d, g, 0.018); d = min(d, max(abs(r - 0.060) - 0.0065, abs(z - 0.103) - 0.0125)); // metal wrist ring
+  d = min(d, max(r - 0.056, abs(z - 0.108) - 0.018)); d = min(d, rbox(x, y, z, [0, 0.068, 0.103], [0.016, 0.006, 0.010], 0.003)); // latch
+  const bar = rbox(x, y, z, [0.004, -0.0285 - 0.01 * abs(x), -0.066], [0.034, 0.003, 0.0075], 0.003); d = smin(d, bar, 0.003); // palm bar
+  d += 0.0004 * sin(x * 800) * sin(z * 800) * step(-0.006, -0.014, y) * (1 - step(-0.02, 0, z));
+  return d - 0.0009 * N(x * 70, y * 70, z * 70);
+}
+const gloveFinger = (f) => (x, y, z) => {
+  const s = fingerSegs[f]; let q = 1e9;
+  for (let i = 0; i < 3; i++) q = smin(q, cone(x, y, z, s.pts[i], s.pts[i + 1], s.r[i] + GLOVE, s.r[i + 1] + GLOVE + (i === 2 ? 0.0006 : 0)), 0.003);
+  const p = s.pts[0], a = (x - p[0]) * s.d[0] + (y - p[1]) * s.d[1] + (z - p[2]) * s.d[2], u = (x - p[0]) * s.up[0] + (y - p[1]) * s.up[1] + (z - p[2]) * s.up[2], L = HAND[f].len;
+  for (const j of [L[0], L[0] + L[1]]) q += 0.0013 * sin((a - j) * 1350) * gauss(a - j, 0.0085) * step(-0.004, 0.004, u); // knuckle pleats
+  return q - 0.0005 * N(x * 120, y * 120, z * 120) - 0.0007 * gauss(a - L[0] - L[1] - 0.004, 0.0015); // edge of the rubber tip
+};
+const gloveCol = (f) => (x, y, z) => {
+  const k = 1 + 0.03 * N(x * 90, y * 90, z * 90), rub = [0.36 * k, 0.40 * k, 0.45 * k], cl = [k, k, 0.985 * k];
+  if (!f) { if (z > 0.088) return [0.95, 0.96, 1]; const m = step(-0.004, -0.010, y) * (1 - step(-0.006, 0.004, z)); return cl.map((v, i) => mix(v, rub[i], m)); }
+  const s = fingerSegs[f], p = s.pts[0], a = (x - p[0]) * s.d[0] + (y - p[1]) * s.d[1] + (z - p[2]) * s.d[2], u = (x - p[0]) * s.up[0] + (y - p[1]) * s.up[1] + (z - p[2]) * s.up[2], L = HAND[f].len, m = max(step(-0.0005, -0.0035, u), step(L[0] + L[1] + 0.002, L[0] + L[1] + 0.004, a));
+  return cl.map((v, i) => mix(v, rub[i], m));
+};
+if (want('suit')) {
+  part('suit', [range(-0.47, 0.47, 0.0065), range(-1.80, -0.17, 0.0065), range(-0.20, 0.53, 0.0065)], suitSdf, suitCol, (n) => /^(pelvis|spine|chest|clav|upper|fore|twist|thigh|shin|foot|toe)/.test(n), { eps: 0.0025, extra: suitMetal, rigid: (p) => (rbox(p[0], p[1], p[2], DCM, [0.16, 0.13, 0.09], 0.01) < 0 || p[2] > 0.27) && p[1] > -0.85 ? 'chest' : null });
+  const gl = { eps: 0.0008, mirror: true, toModel: (p, dir) => (dir ? [0, 1, 2].map((i) => HAND_REST.x[i] * p[0] + HAND_REST.y[i] * p[1] + HAND_REST.z[i] * p[2]) : handToModel(p, W0)) };
+  part('gloves', [range(-0.078, 0.078, 0.0019), range(-0.078, 0.078, 0.0019), range(-0.125, 0.130, 0.0019)], glovePalm, gloveCol(null), (n) => /^(twist|hand|index0|middle0|ring0|pinky0|thumb0)/.test(n) && !n.endsWith('L'), { ...gl, extra: (x, y, z) => (z > 0.0885 ? 1 : 0)  });
+  for (const f of FINGERS) {
+    const P = fingerSegs[f].pts, lo = [0, 1, 2].map((k) => min(...P.map((q) => q[k])) - 0.022), hi = [0, 1, 2].map((k) => max(...P.map((q) => q[k])) + 0.022);
+    part('gloves', [0, 1, 2].map((k) => range(lo[k], hi[k], 0.0014)), gloveFinger(f), gloveCol(f), (n) => (n.startsWith(f) || n === 'handR') && !n.endsWith('L'), gl);
+  }
+  part('helmet', [range(-0.19, 0.19, 0.012), range(-0.24, 0.17, 0.012), range(-0.12, 0.28, 0.012)], (x, y, z) => ball(x, y, z, [0, -0.045, 0.08], 0.165), () => [1, 1, 1], (n) => n === 'chest');
+}
+
 // ---------------------------------------------------------------- pack
+for (let i = parts.length - 1; i > 0; i--) { // pieces with the same name become one part
+  const a = parts.find((p) => p.name === parts[i].name), b = parts[i]; if (a === b) continue;
+  const n = a.pos.length / 3; for (const k of ['pos', 'nor', 'color', 'bi', 'bw', 'aux']) a[k] = a[k].concat(b[k]); a.idx = a.idx.concat(b.idx.map((v) => v + n)); parts.splice(i, 1);
+}
+const packAll = parts.slice(), file = (n) => (['suit', 'gloves', 'helmet'].includes(n) ? 'suit' : 'body');
+for (const out of ['body', 'suit']) { const list = packAll.filter((p) => file(p.name) === out); if (list.length) writePack(list, out); }
+function writePack(parts, name) {
 const head = { parts: [] }, bufs = []; let off = 0;
 const put = (arr) => { const b = Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength), pad = (4 - (b.length % 4)) % 4, o = off; bufs.push(b, Buffer.alloc(pad)); off += b.length + pad; return o; };
 for (const p of parts) {
@@ -306,6 +403,7 @@ for (const p of parts) {
   head.parts.push({ name: p.name, vertices: n, indices: p.idx.length, position: put(Float32Array.from(p.pos)), normal: put(Int16Array.from(p.nor.flatMap((v, i) => (i % 3 === 2 ? [Math.round(v * 32767), 0] : [Math.round(v * 32767)])))), color: put(c), skinIndex: put(Uint8Array.from(p.bi)), skinWeight: put(w), index: put(Uint32Array.from(p.idx)) });
 }
 const json = Buffer.from(JSON.stringify(head)), hp = (4 - ((json.length + 4) % 4)) % 4, len = Buffer.alloc(4); len.writeUInt32LE(json.length + hp);
-const out = path.join(ROOT, 'public', 'models', only ? 'body-test.bin' : 'body.bin'); fs.mkdirSync(path.dirname(out), { recursive: true });
+const out = path.join(ROOT, 'public', 'models', name + '.bin'); fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, Buffer.concat([len, json, Buffer.alloc(hp, 32), ...bufs]));
 console.log('wrote', out, (fs.statSync(out).size / 1e6).toFixed(1), 'MB');
+}

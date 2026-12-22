@@ -1,5 +1,5 @@
-// All in-world displays draw into one canvas atlas (one texture upload, one
-// material). Each slot is a small UI rendered from live simulation data.
+// All in-world displays share one texture atlas and one material. Each slot is a small UI rendered from
+// live simulation data; slots redraw in turn, because uploading the whole atlas at once costs a 35 ms frame.
 
 import * as THREE from 'three';
 
@@ -7,7 +7,9 @@ const SLOT_W = 512, SLOT_H = 320, COLS = 4;
 const SLOTS = ['lab0', 'lab1', 'robotics0', 'robotics1', 'glovebox', 'fluids', 'bike', 'comms', 'treadmill', 'eclss', 'airlock', 'cq0', 'cq1', 'cq2', 'cq3', 'map'];
 
 export class Screens {
-  constructor() {
+  /** @param gl the THREE.WebGLRenderer, for updating one slot of the atlas */
+  constructor(gl) {
+    this.gl = gl;
     const rows = Math.ceil(SLOTS.length / COLS);
     this.canvas = document.createElement('canvas');
     this.canvas.width = SLOT_W * COLS; this.canvas.height = SLOT_H * rows;
@@ -18,7 +20,10 @@ export class Screens {
     this.tex.anisotropy = 4;
     this.material = new THREE.MeshBasicMaterial({ map: this.tex, color: new THREE.Color(2.2, 2.2, 2.2), toneMapped: false });
     this.rows = rows;
-    this.t = 0; this.history = { alt: [], ppo2: [], temp: [] };
+    const slot = document.createElement('canvas'); slot.width = SLOT_W; slot.height = SLOT_H;
+    this.slot = slot.getContext('2d', { willReadFrequently: true }); // kept in main memory, so the upload never waits for the GPU
+    this.slotTex = new THREE.CanvasTexture(slot); this.slotTex.colorSpace = THREE.SRGBColorSpace; this.at = new THREE.Vector2();
+    this.i = 0; this.first = true; this.t = 0; this.history = { alt: [], ppo2: [], temp: [] };
   }
   slotRect(name) {
     const i = Math.max(0, SLOTS.indexOf(name));
@@ -26,21 +31,20 @@ export class Screens {
     // UV origin bottom-left (flipY)
     return { x: cx / COLS, y: 1 - (cy + 1) / this.rows, w: 1 / COLS, h: 1 / this.rows };
   }
-  update(dt, d, force = false) {
+  update(dt, d) {
+    const H = this.history, draw = (c, name) => { c.save(); c.beginPath(); c.rect(0, 0, SLOT_W, SLOT_H); c.clip(); (DRAW[name.replace(/\d$/, '')] || DRAW.lab)(c, d, name, H); c.restore(); };
     this.t += dt;
-    if (this.t < 0.5 && !force) return;
-    this.t = 0;
-    const H = this.history;
-    H.alt.push(d.altitudeKm); H.ppo2.push(d.sys.ppO2); H.temp.push(d.sys.cabinTemp);
-    for (const k in H) if (H[k].length > 120) H[k].shift();
-    SLOTS.forEach((s, i) => {
-      const x = (i % COLS) * SLOT_W, y = Math.floor(i / COLS) * SLOT_H;
-      const c = this.ctx;
-      c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, SLOT_W, SLOT_H); c.clip();
-      (DRAW[s.replace(/\d$/, '')] || DRAW.lab)(c, d, s, H);
-      c.restore();
-    });
-    this.tex.needsUpdate = true;
+    if (this.first || this.t >= 0.5) {
+      this.t = 0; H.alt.push(d.altitudeKm); H.ppo2.push(d.sys.ppO2); H.temp.push(d.sys.cabinTemp);
+      for (const k in H) if (H[k].length > 120) H[k].shift();
+    }
+    if (this.first) { // everything once, behind the loading screen
+      SLOTS.forEach((n, i) => { this.ctx.save(); this.ctx.translate((i % COLS) * SLOT_W, Math.floor(i / COLS) * SLOT_H); draw(this.ctx, n); this.ctx.restore(); });
+      this.tex.needsUpdate = true; this.first = false; return;
+    }
+    const i = this.i; this.i = (i + 1) % SLOTS.length;
+    draw(this.slot, SLOTS[i]);
+    this.gl.copyTextureToTexture(this.slotTex, this.tex, null, this.at.set((i % COLS) * SLOT_W, (this.rows - 1 - Math.floor(i / COLS)) * SLOT_H)); // counted from the bottom (flipY)
   }
 }
 

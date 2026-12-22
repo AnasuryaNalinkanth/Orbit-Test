@@ -44,8 +44,8 @@ export function stepSystems(s, dt, ctx) {
   const capKWh = 110;
   s.soc = Math.min(100, Math.max(0, s.soc + ((gen - load) * dt) / 3600 / capKWh * 100 * (gen > load ? 0.92 : 1)));
   s.waterPct = 98.1 + 0.2 * Math.sin(ctx.time / 5000);
-  // crew lock pressure follows its target (depress/repress at ~ 1 kPa/s, slowing near vacuum)
-  const rate = s.airlockTarget < s.airlock ? Math.max(0.15, s.airlock * 0.012) : 1.2;
+  // crew lock pressure follows its target (slowing towards vacuum)
+  const rate = s.airlockTarget < s.airlock ? Math.max(0.5, s.airlock * 0.05) : 4; // about a minute to vacuum: much quicker than the real thing, for play
   const d = s.airlockTarget - s.airlock;
   s.airlock += Math.sign(d) * Math.min(Math.abs(d), rate * dt);
   // alarms

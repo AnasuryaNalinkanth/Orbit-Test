@@ -29,7 +29,7 @@ lighting bake are committed, so no extra step is needed.
 | [ ] | time warp |
 | H / F3 | help / profiler |
 
-EVA: use the depress panel in the Quest crew lock, then float out of the hatch.
+Spacewalk: go to the Quest airlock and follow the text at the top of the screen. Hold E to work on what you look at, hold the right mouse button and use W A S D to climb the yellow rails, T moves your tether hook, L is the helmet lamp, J the emergency jetpack.
 
 ## Rebuild the assets
 

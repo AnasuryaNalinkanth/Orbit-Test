@@ -48,16 +48,20 @@ export function createBodyMaterials(patch) {
   const skin = std({ color: 0xb88f7a, roughness: 0.56, sheen: 0.3, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.5, 0.26, 0.2) }, { detailStrength: 0.07 });
   // the head only casts a shadow: the camera sits inside it
   const head = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-  return { skin, shirt: cloth(0x47566d, 0x4c5a6c), trousers: cloth(0x776d58, 0x6a6457), socks: cloth(0x9a9b9c, 0x777777), head };
+  // white suit cloth, once for the cabin's light and once for sun and Earth
+  const suit = (exterior) => { const m = patch(new THREE.MeshPhysicalMaterial({ color: 0xc9c9c4, roughness: 0.82, sheen: 0.25, sheenRoughness: 0.7, sheenColor: new THREE.Color(0.35, 0.35, 0.36) }), { probes: true, exterior, smudge: 0, detailStrength: 0.16 }); m.userData.kind = 'metalMask'; return tinted(m); };
+  const suitIn = suit(false), suitOut = suit(true);
+  return { suit: suitIn, gloves: suitIn, helmet: head, suitOut, skin, shirt: cloth(0x47566d, 0x4c5a6c), trousers: cloth(0x776d58, 0x6a6457), socks: cloth(0x9a9b9c, 0x777777), head };
 }
 
+const SUIT_PARTS = ['suit', 'gloves', 'helmet'];
 // leg poses to choose from: [torso tilt, hip bend, knee bend], most relaxed first. A fourth entry marks
 // swimming poses, whose tilt is measured from the gaze: head first, legs trailing, for tunnels and hatches
 const LEGS = [[0.3, 0.5, 0.8], [0.35, 0.9, 1.5], [0.4, 1.75, 2.2], [0.5, 1.6, 2.15], [0.6, 1.5, 2.1], [0.75, 1.45, 2.0], [0.85, 1.0, 1.7], [0.9, 0.6, 1.1], [1.1, 0.4, 0.8], [1.3, 0.3, 0.55, 1], [1.5, 0.12, 0.25, 1], [1.2, 0.9, 1.9], [0.2, 1.9, 2.3], [1.0, 1.9, 2.4]];
 
 export class Body {
   constructor(parts, materials, { player, camera, floating }) {
-    Object.assign(this, { player, camera, floating });
+    Object.assign(this, { player, camera, floating, materials });
     this.fig = createFigure(parts, materials);
     this.root = this.fig.root;
     this.frame = Q(); this.tilt = 0.6; this.legs = [0.6, 0.5, 0.9]; this.want = LEGS[1]; this.pitch = 0; this.legTry = 0;
@@ -67,8 +71,12 @@ export class Body {
       s, e: s === 'R' ? 1 : -1, mode: 'idle', t: 1, dur: 0.3, from: { p: V(), q: Q() }, target: { p: V(), q: Q() }, p: V(), q: Q(), lift: V(),
       grip: { curl: {} }, gripTo: GRIPS.relaxed, age: 0, shoulder: V(),
     }]));
+    this.setSuit(false);
     for (const h of Object.values(this.hands)) mixGrip(h.grip, GRIPS.relaxed, GRIPS.relaxed, 0);
   }
+
+  /** Station clothes or the spacesuit. */
+  setSuit(on) { this.suit = on; for (const [n, m] of Object.entries(this.fig.meshes)) m.visible = SUIT_PARTS.includes(n) === on; }
 
   /** Use the right hand to press something at world position p. */
   use(p) { this.press = { p: p.clone(), t: 0 }; }
@@ -77,7 +85,8 @@ export class Body {
   settle(seconds = 2) { this.started = false; for (let i = 0; i < seconds * 30; i++) this.update(1 / 30); }
 
   update(dt) {
-    this.root.visible = !this.player.eva && !this.outside; // the spacesuit has its own body
+    this.root.visible = this.suit || (!this.player.eva && !this.outside); // no bare skin in space
+    if (this.suit) for (const n of ['suit', 'gloves']) if (this.fig.meshes[n]) this.fig.meshes[n].material = this.player.eva ? this.materials.suitOut : this.materials.suit;
     if (!this.root.visible || dt <= 0) return;
     this.time += dt;
     this.#torso(dt);
@@ -216,7 +225,12 @@ export class Body {
         const d = this.press.p.clone().sub(S), l = d.length(); d.normalize();
         const q = handFrame(UP.clone().applyQuaternion(this.camera.quaternion), d), tip = S.clone().addScaledVector(d, Math.min(l, FAR + 0.12));
         this.#go(h, 'press', tip.sub(TIP.clone().applyQuaternion(q)), q, GRIPS.point, { speed: 2.4 });
-      } else if (h.t >= 1 && h.age > h.dur + 0.12) { this.press = null; this.#go(h, 'idle', null, null, GRIPS.relaxed); }
+      } else if (!this.press.keep && h.t >= 1 && h.age > h.dur + 0.12) { this.press = null; this.#go(h, 'idle', null, null, GRIPS.relaxed); }
+      return;
+    }
+    if (this.grab) { // both hands on the handles of something big: upright bars, palms inward
+      const cam = this.camera.quaternion, q = handFrame(V(h.e * 0.9, 0, 0.45).applyQuaternion(cam), V(-h.e * 0.35, 0.05, -0.93).applyQuaternion(cam)), p = this.grab[h.s].clone().sub(BAR.clone().applyQuaternion(q));
+      if (h.mode !== 'hold') this.#go(h, 'hold', p, q, GRIPS.bar, { speed: 2.6 }); else { h.target.p.copy(p); h.target.q.copy(q); }
       return;
     }
     if (right && f?.held >= 0) {
@@ -228,7 +242,7 @@ export class Body {
     if (h.mode === 'hold' || h.mode === 'press') this.#go(h, 'idle', null, null, GRIPS.relaxed);
 
     if (pl.rail) {
-      const r = pl.rail, A = r.a.clone().addScaledVector(r.n, RAIL_OUT), ab = r.b.clone().sub(r.a), len = ab.length(), dir = ab.divideScalar(len), fwd = V(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      const r = pl.rail, A = r.a.clone().addScaledVector(r.n, r.out ?? RAIL_OUT), ab = r.b.clone().sub(r.a), len = ab.length(), dir = ab.divideScalar(len), fwd = V(0, 0, -1).applyQuaternion(this.camera.quaternion);
       // the spot to hold: where the eyes are heading, as far as the arm allows
       const near = S.clone().sub(A).dot(dir), perp = Math.sqrt(Math.max(0, S.distanceToSquared(A) - near * near)), side = fwd.dot(dir);
       const ahead = Math.min(0.6, Math.sqrt(Math.max(0, (FAR - 0.06) ** 2 - perp * perp))) * clamp(side * 1.6, -1, 1);

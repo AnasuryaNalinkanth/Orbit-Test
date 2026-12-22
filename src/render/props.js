@@ -79,6 +79,9 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
   const gauge = (x, y, r, z = 0.14) => { kit.cyl([x, y, z], [x, y, z + 0.018], r, P.metal, 28); kit.cyl([x, y, z + 0.018], [x, y, z + 0.0185], r * 0.86, P.white, 28); kit.box([x, y, z + 0.0195], [0.002, r * 0.75, 0.001], P.darkMetal, [0, 0, rng.range(-1.6, 1.6)]); };
   const pouch = (c, rot, col) => { kit.push(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).setPosition(...c)); kit.soft([0, 0, 0], [0.12, 0.16, 0.022], P.fabric, 0.009, col, c[0] * 9); kit.box([0, 0.02, 0.0125], [0.075, 0.05, 0.001], P.white); kit.pop(); };
 
+  // the suit you wear leaves its mount: remember which vertices of each merged mesh are its own
+  let worn = null;
+  const sizes = () => new Map([...kit.buckets].map(([m, l]) => [m, l.reduce((n, g) => n + g.attributes.position.count, 0)]));
   const B = {
     hatchRim() {},
     closedHatch(p) {
@@ -401,6 +404,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       const cloth = (folds, amp) => (t, a) => 1 + amp * Math.sin(t * folds + Math.sin(a * 2 + t * 9) * 0.9) * (0.7 + 0.3 * Math.sin(a + t * 5));
       for (const x of [-0.24, 0.24]) kit.cyl([x, -0.95, -0.22], [x, 0.78, -0.22], 0.018, P.metal, 14); // mount
       for (const y of [-0.3, 0.5]) kit.box([0, y, -0.2], [0.56, 0.05, 0.03], P.metal);
+      const before = p.id === 'suit-a' && sizes(), firstLight = lights.length;
       kit.soft([0, 0.19, -0.09], [0.56, 0.76, 0.2], P.cloth, 0.05, W, 1); kit.box([0, 0.19, 0.01], [0.5, 0.7, 0.03], P.plastic, null, SOFT_WHITE);
       kit.sleeve([[0, -0.16, 0.13], [0, 0.0, 0.14], [0, 0.2, 0.14], [0, 0.4, 0.13], [0, 0.47, 0.13]], (t, a) => { const w = 0.185 + 0.075 * Math.sin(Math.min(1, t * 1.15) * 2.4) - 0.1 * Math.pow(t, 8); return w * (1 + 0.24 * Math.abs(Math.cos(a)) ** 1.5) * cloth(14, 0.012)(t, a); }, P.cloth, W, 36, 40);
       kit.torus([0, 0.465, 0.13], 0.15, 0.016, P.metal, [0, 1, 0.1]); // neck ring and helmet
@@ -429,6 +433,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       for (let i = 0; i < 4; i++) knob(-0.1 + i * 0.065, 0.14, 0.018, 0.435);
       kit.tube([[0.14, 0.14, 0.38], [0.27, 0.05, 0.42], [0.3, -0.25, 0.32], [0.5, -0.4, 0.05], [0.48, -0.3, -0.24]], 0.018, P.cable, C(0.62, 0.64, 0.66), 14); // umbilical to the wall
       kit.sleeve([[-0.12, 0.24, 0.35], [-0.2, 0.33, 0.33], [-0.23, 0.42, 0.2], [-0.24, 0.42, 0.05]], (t) => 0.017 + 0.002 * Math.sin(t * 190), P.plastic, G, 14, 110);
+      if (before) worn = { before, after: sizes(), light: firstLight };
       kit.pop();
     },
     depressPanel(p) {
@@ -625,7 +630,15 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
   });
   led.name = 'leds';
   root.add(led);
-  return { root, floating, leds: led };
+  const pieces = [...worn.after].map(([mat, end]) => ({ a: root.children.find((c) => c.material === mat).geometry.attributes.position, start: (worn.before.get(mat) ?? 0) * 3, end: end * 3 })).filter((q) => q.end > q.start);
+  for (const q of pieces) q.saved = q.a.array.slice(q.start, q.end);
+  const lit = new THREE.Matrix4(), dark = new THREE.Matrix4().makeScale(0, 0, 0); led.getMatrixAt(worn.light, lit);
+  /** Hang the lead suit on its mount, or take it off (its triangles collapse to nothing). */
+  const hangSuit = (on) => {
+    for (const q of pieces) { if (on) q.a.array.set(q.saved, q.start); else q.a.array.fill(0, q.start, q.end); q.a.needsUpdate = true; }
+    led.setMatrixAt(worn.light, on ? lit : dark); led.instanceMatrix.needsUpdate = true;
+  };
+  return { root, floating, leds: led, hangSuit };
 }
 
 function mergeSimple(list) {

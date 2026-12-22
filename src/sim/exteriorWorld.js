@@ -4,8 +4,8 @@
 import { MODULES } from '../scene/stationDef.js';
 
 export class ExteriorWorld {
-  constructor(extraBoxes = []) {
-    this.cyl = MODULES.map((m) => ({ c: m.center, a: m.axis, r: m.hullR + 0.06, h: m.length / 2 + (m.kind === 'node' ? 0.3 : m.kind === 'crewlock' ? 0 : 0.15) }));
+  constructor(extraBoxes = []) { // axis-aligned boxes: truss, boom, equipment
+    this.cyl = MODULES.map((m) => ({ c: m.center, a: m.axis, r: m.hullR + 0.06, h: m.length / 2 + (m.kind === 'node' ? 0.3 : 0.15) }));
     // aft segment and visiting vehicle
     this.cyl.push({ c: [-24.8, 0, 0], a: [1, 0, 0], r: 2.1, h: 13.2 }, { c: [15.5, 0, 0], a: [1, 0, 0], r: 2.0, h: 3.7 });
     this.boxes = extraBoxes; // axis-aligned {min,max}
@@ -52,6 +52,16 @@ export class ExteriorWorld {
   }
   nearestSurface(p, maxR) {
     const res = this._closest(p, {});
-    return res.dist <= maxR ? { dist: Math.max(0, res.dist), n: null } : { dist: Infinity, n: null };
+    return res.dist <= maxR ? { dist: Math.max(0, res.dist), n: this._normal(p, res) } : { dist: Infinity, n: null };
+  }
+  _normal(p, res) { const n = [p[0] - res.q[0], p[1] - res.q[1], p[2] - res.q[2]], l = Math.hypot(...n) || 1; return n.map((v) => (res.inside ? -v : v) / l); }
+  /** Sphere tracing: step by the distance to the nearest surface. */
+  raycast(o, d, maxT = 50) {
+    for (let t = 0, i = 0; t < maxT && i < 64; i++) {
+      const p = [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t], res = this._closest(p, {});
+      if (res.dist < 0.003) return i === 0 ? null : { t, n: this._normal(p.map((v, k) => v - d[k] * 0.01), this._closest(p.map((v, k) => v - d[k] * 0.01), {})) };
+      t += Math.max(res.dist, 0.002);
+    }
+    return null;
   }
 }

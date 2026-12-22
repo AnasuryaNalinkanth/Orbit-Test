@@ -26,3 +26,13 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #gate.off { opacity: 0; pointer-events: none; }
 #gate h1 { margin: 0 0 0.4em; font-size: 2.4rem; font-weight: 500; }
 #gate p { margin: 0; font-size: 1.05rem; opacity: 0.85; }
+
+.task { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); padding: 7px 16px; background: rgba(8, 12, 18, 0.55); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; color: #eef2f6; opacity: 0; transition: opacity 0.4s; }
+.task.on { opacity: 1; }
+.task b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.hold { position: absolute; left: 50%; top: 50%; opacity: 0; transition: opacity 0.15s; }
+.hold.on { opacity: 1; }
+.hold i { position: absolute; width: 38px; height: 38px; left: -19px; top: -19px; border-radius: 50%; background: conic-gradient(#fff calc(var(--p, 0) * 360deg), rgba(255, 255, 255, 0.22) 0); mask: radial-gradient(transparent 15px, #000 16px); }
+.hold span { position: absolute; top: 28px; transform: translateX(-50%); white-space: nowrap; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #000; }
+.fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.5s; z-index: 4; }
+.fade.on { opacity: 1; }

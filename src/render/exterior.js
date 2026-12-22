@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { RNG } from '../core/rng.js';
+import { ANCHORS, BOLTS, BOOM, FOOT, PLUG, RAIL_OUT, ROUTE_RAILS, SITE, SPARE } from '../scene/evaRoute.js';
 
 export const TRUSS = { y: 3.9, half: 1.55, z0: -52, z1: 52, bay: 3.0 };
 export const ARRAYS = [-58, -43, 43, 58]; // SARJ outboard wing-pair stations along z
@@ -124,28 +125,29 @@ export function buildExterior(mats, station, seed = 1998) {
 
   // ---- hull details: EVA handrails (yellow), lights, grapple fixtures, debris shields
   {
-    const rails = [];
-    const addRail = (a, b) => rails.push([a, b]);
-    for (const [cx, R, len, axis] of [[0, 2.2, 8, 'x'], [-7.2, 2.35, 5, 'x'], [7.4, 2.35, 5.4, 'x']]) {
-      for (const ang of [0.5, 2.6, -0.6, -2.5]) for (let u = -len / 2 + 0.5; u < len / 2 - 0.6; u += 0.8) addRail([cx + u, Math.cos(ang) * R, Math.sin(ang) * R], [cx + u + 0.55, Math.cos(ang) * R, Math.sin(ang) * R]);
+    const rails = [...ROUTE_RAILS];
+    const addRail = (a, b, n) => rails.push({ a, b, n, out: RAIL_OUT });
+    for (const [cx, R, len] of [[0, 2.2, 8], [-7.2, 2.35, 5], [7.4, 2.35, 5.4]]) {
+      for (const ang of [0.5, 2.6, -0.6, -2.5]) for (let u = -len / 2 + 0.5; u < len / 2 - 0.6; u += 0.8) { const n = [0, Math.cos(ang), Math.sin(ang)]; addRail([cx + u, n[1] * R, n[2] * R], [cx + u + 0.55, n[1] * R, n[2] * R], n); }
     }
-    // Quest exterior path to the truss
-    for (let z = 3; z < 7.3; z += 0.8) for (const ang of [0.9, -0.9, 2.4]) addRail([-7.2 + Math.sin(ang) * 2.05, Math.cos(ang) * 2.05, z], [-7.2 + Math.sin(ang) * 2.05, Math.cos(ang) * 2.05, z + 0.55]);
-    const ri = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6), P.rail, rails.length);
-    rails.forEach(([a, b], i) => {
-      const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
-      m4.compose(A.clone().add(B).multiplyScalar(0.5).addScaledVector(A.clone().setX(0).normalize(), 0.08), new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()), new THREE.Vector3(1, d.length(), 1));
-      ri.setMatrixAt(i, m4);
+    for (let z = 2.2; z < 4.2; z += 0.8) for (const ang of [0.9, -0.9, 2.4]) { const n = [Math.sin(ang), Math.cos(ang), 0]; addRail([-7.2 + n[0] * 2.05, n[1] * 2.05, z], [-7.2 + n[0] * 2.05, n[1] * 2.05, z + 0.55], n); }
+    const ri = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 12), P.rail, rails.length), feet = new THREE.InstancedMesh(new THREE.BoxGeometry(0.035, 0.09, 0.05), P.rail, rails.length * 2);
+    rails.forEach((r, i) => {
+      const A = new THREE.Vector3(...r.a), B = new THREE.Vector3(...r.b), n = new THREE.Vector3(...r.n), d = B.clone().sub(A), len = d.length(); d.divideScalar(len);
+      m4.compose(A.clone().add(B).multiplyScalar(0.5).addScaledVector(n, r.out), new THREE.Quaternion().setFromUnitVectors(up, d), new THREE.Vector3(1, len, 1)); ri.setMatrixAt(i, m4);
+      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(n, d), n, d));
+      [0.06, 0.94].forEach((t, k) => { m4.compose(A.clone().lerp(B, t).addScaledVector(n, r.out - 0.04), q, new THREE.Vector3(1, 1, 1)); feet.setMatrixAt(i * 2 + k, m4); });
     });
-    ri.castShadow = true; ri.name = 'eva-rails';
-    root.add(ri);
+    ri.castShadow = feet.castShadow = true; ri.name = 'eva-rails';
+    root.add(ri, feet);
     station.evaRails = rails;
   }
+  const site = buildWorksite(P, kit, root);
   root.add(kit.build('truss-equipment'));
 
   const tmpV = new THREE.Vector3();
   return {
-    root, wings, radiators, arm, joints,
+    root, wings, radiators, arm, joints, site,
     /** Track the sun with the arrays (alpha about z, beta about the wing axis). */
     update(sunDir, armPose) {
       const az = Math.atan2(sunDir.x, sunDir.y); // sun direction projected on the x–y plane, from +y
@@ -157,6 +159,59 @@ export function buildExterior(mats, station, seed = 1998) {
       for (const r of radiators) r.rotation.z = Math.PI - az; // keep radiators edge-on
       if (armPose) { joints[0].rotation.set(armPose[0], armPose[1], 0); joints[1].rotation.x = armPose[2]; joints[2].rotation.set(armPose[3], 0, armPose[4]); }
       return tmpV;
+    },
+  };
+}
+
+/** The boom from the airlock to the truss, tether rings, foot plate, stowage bracket and the power unit being replaced. */
+function buildWorksite(P, kit, root) {
+  const mid = (a, b) => (a + b) / 2, [x0, y0, z0] = BOOM.min, [x1, y1, z1] = BOOM.max;
+  // boom: two chords with lacing, a wrapped cable run, and a post down to the crew lock
+  for (const z of [z0 + 0.03, z1 - 0.03]) for (const y of [y0 + 0.03, y1 - 0.03]) kit.box([mid(x0, x1), y, z], [x1 - x0, 0.045, 0.045], P.metal);
+  for (let x = x0 + 0.1, i = 0; x < x1 - 0.3; x += 0.42, i++) for (const z of [z0 + 0.03, z1 - 0.03]) kit.cyl([x, i % 2 ? y0 + 0.03 : y1 - 0.03, z], [x + 0.42, i % 2 ? y1 - 0.03 : y0 + 0.03, z], 0.013, P.metal, 8);
+  kit.box([mid(x0, x1), y1 - 0.02, mid(z0, z1)], [x1 - x0, 0.02, z1 - z0 - 0.03], P.hull);
+  for (const s of [-1, 1]) kit.cyl([x0 + 0.12 + s * 0.08, 1.5, mid(z0, z1)], [x0 + 0.12 + s * 0.08, y0 + 0.03, mid(z0, z1)], 0.04, P.metal, 14);
+  kit.tube([[x0 + 0.1, 1.6, z0 - 0.02], [x0 + 0.12, y0 - 0.04, z0 + 0.05], [-5, y0 - 0.03, z0 + 0.06], [-3, y0 - 0.045, z0 + 0.05], [x1, y0 - 0.02, z0 + 0.07]], 0.028, P.mli, null, 12);
+  // tether rings
+  for (const [x, y, z] of ANCHORS) { kit.box([x, y - 0.03, z - 0.015], [0.09, 0.05, 0.03], P.metal); kit.torus([x, y + 0.02, z + 0.01], 0.032, 0.006, P.metal, [0, 0, 1], null, 24); }
+  // mounting plate on the truss side
+  const [sx, sy, sz] = SITE.p;
+  kit.box([sx + 0.05, sy, sz + 0.3], [0.05, 1.7, 2.9], P.hull); for (const z of [-0.95, 0.35, 1.55]) kit.box([sx + 0.02, sy, sz + z], [0.03, 1.72, 0.05], P.metal);
+  for (const z of [-1, 1]) for (const y of [-1, 1]) kit.box([sx - 0.02, sy + y * (SITE.size[1] / 2 + 0.03), sz + z * 0.3], [0.1, 0.04, 0.14], P.metal); // guides
+  for (let i = 0; i < 4; i++) kit.tube([[sx, sy + 0.55, sz - 0.5 + i * 0.09], [sx - 0.04, sy + 0.72, sz - 0.5 + i * 0.09], [sx + 0.02, sy + 0.86, sz - 0.45 + i * 0.1]], 0.014, i % 2 ? P.white : P.metal, null, 8);
+  // foot plate on its arm: toe bars in front, heel clips behind
+  const [fx, fy, fz] = FOOT.p;
+  kit.cyl([-1.5, 2.45, fz + 0.36], [-1.95, 2.2, fz + 0.2], 0.03, P.metal, 14); kit.cyl([-1.95, 2.2, fz + 0.2], [fx, fy - 0.07, fz], 0.03, P.metal, 14); kit.sphere([-1.95, 2.2, fz + 0.2], 0.05, P.metal, null, 16);
+  kit.cyl([fx, fy - 0.09, fz], [fx, fy - 0.03, fz], 0.06, P.darkMetal, 20); kit.box([fx + 0.02, fy - 0.02, fz], [0.36, 0.022, 0.46], P.hull);
+  for (const s of [-1, 1]) { kit.tube([[fx + 0.1, fy - 0.01, fz + s * 0.045], [fx + 0.1, fy + 0.085, fz + s * 0.05], [fx + 0.1, fy + 0.085, fz + s * 0.18], [fx + 0.1, fy - 0.01, fz + s * 0.185]], 0.011, P.metal, null, 10); kit.box([fx - 0.15, fy + 0.02, fz + s * 0.115], [0.02, 0.06, 0.07], P.metal); }
+  // stowage bracket
+  const [bx, by, bz] = SPARE.p; kit.box([bx + 0.13, by, bz], [0.05, 0.5, 0.5], P.metal); for (const s of [-1, 1]) kit.box([bx - 0.02, by - 0.34, bz + s * 0.2], [0.3, 0.03, 0.05], P.metal);
+
+  const box = (worn) => { // origin at the middle of the unit
+    const k = new Kit(), [dx, dy, dz] = SITE.size, F = -dx / 2;
+    k.box([0, 0, 0], [dx, dy, dz], P.white); k.box([F - 0.004, 0, 0], [0.012, dy - 0.06, dz - 0.06], worn ? P.hull : P.white);
+    for (let i = 0; i < 9; i++) k.box([0.02, dy / 2 + 0.012, -dz / 2 + 0.09 + i * 0.078], [dx - 0.08, 0.026, 0.008], P.metal); // cooling fins
+    for (const z of [-1, 1]) k.tube([[F, 0.13, z * 0.2], [F - 0.075, 0.12, z * 0.2], [F - 0.075, -0.12, z * 0.2], [F, -0.13, z * 0.2]], 0.012, P.rail, null, 10); // grab handles
+    k.box([F - 0.012, 0.0, 0], [0.004, 0.11, 0.2], P.darkMetal); k.box([F - 0.015, 0.03, 0], [0.003, 0.02, 0.16], P.white); k.box([F - 0.015, -0.012, -0.02], [0.003, 0.014, 0.12], P.white);
+    const g = k.build(worn ? 'old-unit' : 'new-unit'); root.add(g); return g;
+  };
+  const bolts = BOLTS.map((p) => {
+    const g = new THREE.Group(), k = new Kit(); k.cyl([0.012, 0, 0], [0, 0, 0], 0.03, P.darkMetal, 20); k.cyl([0, 0, 0], [-0.022, 0, 0], 0.016, P.metal, 6); k.cyl([0.012, 0, 0], [0.1, 0, 0], 0.008, P.metal, 10);
+    g.add(k.build('bolt')); g.position.set(...p); root.add(g); return g;
+  });
+  const plug = (() => { const g = new THREE.Group(), k = new Kit(); k.cyl([0, 0.0, 0], [0, 0.075, 0], 0.032, P.metal, 20); k.cyl([0, -0.05, 0], [0, 0.0, 0], 0.026, P.darkMetal, 20); k.tube([[0, -0.05, 0], [-0.01, -0.14, 0], [0.06, -0.22, 0.05], [0.13, -0.2, 0.16]], 0.013, P.plastic, null, 10); g.add(k.build('plug')); g.position.set(...PLUG); root.add(g); return g; })();
+  const oldUnit = box(true), newUnit = box(false), slot = new THREE.Vector3(sx - SITE.size[0] / 2, sy, sz), rack = new THREE.Vector3(bx - 0.08, by, bz);
+  return {
+    bolts, plug, oldUnit, newUnit, slot, rack,
+    /** Place everything for a Spacewalk state; the carried unit follows `hand` (a Matrix4) when given. */
+    sync(w, hand) {
+      for (const [g, k] of [[oldUnit, 'old'], [newUnit, 'new']]) {
+        if (w.carry === k && hand) { hand.decompose(g.position, g.quaternion, new THREE.Vector3()); continue; }
+        g.quaternion.identity(); g.position.copy(w.unit === k ? slot : rack); g.visible = w.unit === k || w.bracket === k || w.carry === k;
+        if (w.unit !== k) g.scale.setScalar(1);
+      }
+      bolts.forEach((b, i) => { const turning = w.hold === 'bolt' + i ? w.progress : 0, tight = w.bolts[i] > 0, out = tight ? turning : 1 - turning; b.position.set(BOLTS[i][0] - 0.035 * out, BOLTS[i][1], BOLTS[i][2]); b.rotation.x = out * 40; b.visible = w.unit !== 'none'; });
+      const pulled = w.plug ? (w.hold === 'plug' ? w.progress : 0) : 1 - (w.hold === 'plug' ? w.progress : 0); plug.position.set(PLUG[0] - 0.03 * pulled, PLUG[1] - 0.11 * pulled, PLUG[2]);
     },
   };
 }

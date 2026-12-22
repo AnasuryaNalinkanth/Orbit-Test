@@ -2,12 +2,10 @@
 import * as THREE from 'three';
 import { BONES, BONE_INDEX } from '../scene/skeleton.js';
 
-let data = null;
 export async function loadBodyData(url = 'models/body.bin') {
-  if (data) return data;
   const buf = await (await fetch(url)).arrayBuffer(), n = new DataView(buf).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), base = 4 + n;
-  data = Object.fromEntries(head.parts.map((p) => {
+  return Object.fromEntries(head.parts.map((p) => {
     const g = new THREE.BufferGeometry(), v = p.vertices;
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, base + p.position, v * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Int16Array(buf, base + p.normal, v * 4), 4, true));
@@ -21,7 +19,6 @@ export async function loadBodyData(url = 'models/body.bin') {
     g.computeBoundingSphere();
     return [p.name, g];
   }));
-  return data;
 }
 
 /** A posable figure. materials: { skin, shirt, trousers, socks, head } */
@@ -51,7 +48,8 @@ export function tinted(material) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aTint; attribute vec3 aRest; varying vec4 vTint; varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint; vRest = aRest;')
       .replace('vLocalP = transformed;', 'vLocalP = aRest;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint; varying vec3 vRest;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 4.0 * vTint.rgb * vTint.rgb;');
-    material.userData.extend?.(s);
+    if (material.userData.kind === 'metalMask') s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n#ifdef EXTERIOR\nuniform float uSuitFill;\n#endif')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef EXTERIOR\ntotalEmissiveRadiance += diffuseColor.rgb * uSuitFill;\n#endif').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vTint.a; roughnessFactor = mix(roughnessFactor, 0.32, vTint.a);'); // bare metal rings on cloth
   };
   material.customProgramCacheKey = () => key + ':tinted:' + (material.userData.kind ?? '');
   return material;

@@ -177,10 +177,10 @@ class GradePass extends Pass {
   constructor() {
     super();
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.22 }, uGrain: { value: 0.012 }, uSat: { value: 0.96 }, uContrast: { value: 1.04 }, uRes: { value: new THREE.Vector2(1, 1) } },
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.22 }, uGrain: { value: 0.012 }, uSat: { value: 0.96 }, uContrast: { value: 1.04 }, uRes: { value: new THREE.Vector2(1, 1) }, uHelmet: { value: 0 }, uFog: { value: 0 }, uSway: { value: new THREE.Vector2() } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D tDiffuse; uniform float uTime, uVignette, uGrain, uSat, uContrast; uniform vec2 uRes; varying vec2 vUv;
+        uniform sampler2D tDiffuse; uniform float uTime, uVignette, uGrain, uSat, uContrast, uHelmet, uFog; uniform vec2 uRes, uSway; varying vec2 vUv;
         vec3 aces(vec3 x) {
           const mat3 inM = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
           const mat3 outM = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
@@ -192,6 +192,20 @@ class GradePass extends Pass {
         float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         void main() {
           vec3 c = texture2D(tDiffuse, vUv).rgb;
+          float rim = 0.0;
+          if (uHelmet > 0.0) { // looking out through a curved helmet: faint reflections, breath, and the soft edge of the opening
+            vec2 q = vUv - 0.5 + uSway; q.x *= uRes.x / uRes.y;
+            vec2 e = abs(vec2(q.x / (0.53 * uRes.x / uRes.y), (q.y + 0.035) / (q.y < -0.035 ? 0.515 : 0.585)));
+            float r = pow(pow(e.x, 3.4) + pow(e.y, 3.4), 1.0 / 3.4);
+            float ghost = smoothstep(0.55, 0.98, r) * (1.0 - smoothstep(0.98, 1.0, r));
+            vec2 m = 0.5 - (vUv - 0.5) * 0.55 / max(r, 0.2);
+            c += uHelmet * ghost * 0.035 * (texture2D(tDiffuse, m).rgb + texture2D(tDiffuse, m + vec2(0.004, 0.003)).rgb);
+            float breath = uFog * (1.0 - smoothstep(0.05, 0.42, length((q + vec2(0.0, 0.47)) * vec2(0.62, 1.0))));
+            c = mix(c, vec3(dot(c, vec3(0.333))) * 0.75 + 0.012, breath * 0.55);
+            rim = uHelmet * smoothstep(0.955, 1.02, r);
+            float lip = smoothstep(0.985, 1.0, r) * (1.0 - smoothstep(1.0, 1.03, r));
+            c = mix(c, c * 0.02 + vec3(0.010, 0.011, 0.012) * (1.0 + 3.0 * lip * max(0.0, q.y + 0.4)), rim);
+          }
           c = aces(c * 1.1);
           float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
           c = mix(vec3(l), c, uSat);
