@@ -108,7 +108,7 @@ export class Interaction {
     if (this.mode === 'arm') { this.mode = null; this.player.enabled = true; this.hide(); this.notify('Robotics workstation released.'); return; }
     const it = this.focus;
     if (!it) { this.identifyEarth(); return; }
-    this.audio?.play('click');
+    this.audio?.play('click'); this.onUse?.(it.v);
     const s = this.sys, o = this.clock.out;
     switch (it.kind) {
       case 'terminal': this.show(it.label, `${it.text || ''}<br><br>Cabin ${s.pressure.toFixed(1)} kPa · O₂ ${s.ppO2.toFixed(1)} kPa · CO₂ ${s.ppCO2.toFixed(2)} kPa · ${s.cabinTemp.toFixed(1)} °C<br>Power ${s.powerKw.toFixed(0)} kW · battery ${s.soc.toFixed(0)} %<br>Altitude ${o.altitudeKm.toFixed(1)} km · ${(o.speed * 1000).toFixed(0)} m/s · β ${o.beta.toFixed(1)}°`, 9000); break;

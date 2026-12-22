@@ -5,7 +5,7 @@ import { loadTextures } from './render/textures.js';
 import { createNoiseVolume } from './render/glsl.js';
 import { createEarth } from './render/earth.js';
 import { createSky } from './render/sky.js';
-import { createStationMaterials, lighting } from './render/materials.js';
+import { createStationMaterials, lighting, patchMaterial } from './render/materials.js';
 import { buildStationMeshes, createGlassMaterial } from './render/stationBuilder.js';
 import { loadBake } from './render/bake.js';
 import { buildStation } from './scene/stationDef.js';
@@ -19,6 +19,8 @@ import { buildRackFronts } from './render/rackFronts.js';
 import { buildExterior } from './render/exterior.js';
 import { FloatingObjects } from './game/floating.js';
 import { Interaction } from './game/interaction.js';
+import { Body, createBodyMaterials } from './game/body.js';
+import { loadBodyData } from './render/bodyMesh.js';
 import { AudioEngine } from './audio/audio.js';
 import { ExteriorWorld } from './sim/exteriorWorld.js';
 import { Kit } from './render/kit.js';
@@ -58,6 +60,7 @@ async function main() {
   const bake = await loadBake(surfaces.atlas, sceneHash(station, surfaces));
   loadingBar.style.width = '80%';
   const mats = createStationMaterials({ ...tex, detailNormal: tex.detailNormal ?? tex.detailNormal }, bake.lightmap);
+  const bodyMats = createBodyMaterials(patchMaterial);
   const glass = createGlassMaterial(tex.smudge);
   const built = buildStationMeshes(station, mats, { glassMaterial: glass });
   R.scene.add(built.root);
@@ -121,6 +124,8 @@ async function main() {
   const audio = new AudioEngine(station);
   const interaction = new Interaction({ camera: R.camera, player, station, floating, hud: document.getElementById('hud'), clock, sys, audio });
   player.onRelease = (charge) => interaction.throwHeld(charge);
+  const body = params.has('nobody') ? null : new Body(await loadBodyData(), bodyMats, { player, camera: R.camera, floating });
+  if (body) { R.scene.add(body.root); interaction.onUse = (p) => body.use(p); }
   let eva = false;
   const setEva = (on) => {
     eva = on; player.eva = on;
@@ -169,10 +174,10 @@ async function main() {
   // ---- reflections: one capture per module plus the Earth and sky for everything outside
   const glassMeshes = [];
   built.root.traverse((o) => { if (o.material === glass) { glassMeshes.push(o); o.layers.set(GLASS_LAYER); } });
-  const probes = new ReflectionProbes(R.gl, { scene: R.scene, spaceScene: R.spaceScene, zones: station.zones, size: quality.probeSize, hideInCapture: [...glassMeshes, sky.sun] });
+  const probes = new ReflectionProbes(R.gl, { scene: R.scene, spaceScene: R.spaceScene, zones: station.zones, size: quality.probeSize, hideInCapture: [...glassMeshes, sky.sun, ...(body ? [body.root] : [])] });
   glass.uniforms.uEnv.value = probes.cupolaCube.texture;
   { const z = station.zones.find((q) => q.id === 'cupola'); glass.uniforms.uBoxMin.value.set(...z.min); glass.uniforms.uBoxMax.value.set(...z.max); glass.uniforms.uBoxPos.value.set(...z.center); }
-  for (const m of [mats.surfaces, mats.props, mats.exterior].flatMap(Object.values)) m.envMap = probes.exterior.texture;
+  for (const m of [mats.surfaces, mats.props, mats.exterior, bodyMats].flatMap(Object.values)) m.envMap = probes.exterior.texture;
   dropMat.envMap = probes.exterior.texture;
   const light = new LightState();
   const captureEnv = (passes = 1) => { R.gl.shadowMap.needsUpdate = true; probes.captureAll(light, passes); };
@@ -235,6 +240,7 @@ async function main() {
     for (const ev of floating.events.splice(0)) audio.impact(ev.p, ev.impulse);
     interaction.update(dt, { earthCenter: o.earthCenter, earthQuat: o.earthQuat });
     api.armPose = interaction.armPose;
+    body?.update(dt);
     audio.update(dt, R.camera, { eva });
     if (!eva) audio.setAmbientPressure(zoneAt(R.camera.position)?.id === 'crewlock' ? sys.airlock / 101.3 : 1);
     // shadows: re-render when the sun has moved or every few frames for floating objects
@@ -288,7 +294,7 @@ async function main() {
 
   // ---- automation / debugging API (used by capture, benchmark and trailer tools)
   Object.assign(api, {
-    ready: true, R, clock, sys, screens, props, exterior, floating, interaction, audio, player, station, world, earth, sky, built, bake: bake.baked, quality,
+    ready: true, R, clock, sys, screens, props, exterior, floating, interaction, body, audio, player, station, world, earth, sky, built, bake: bake.baked, quality,
     setPose(p, lookAt, fov) {
       player.pos.set(...p); player.vel.set(0, 0, 0);
       R.camera.position.set(...p);
@@ -296,6 +302,7 @@ async function main() {
       player.quat.setFromRotationMatrix(m); R.camera.quaternion.copy(player.quat);
       if (fov) { R.camera.fov = fov; R.camera.updateProjectionMatrix(); }
       R.camera.updateMatrixWorld();
+      body?.settle();
     },
     setTime(t) { clock.setTime(t); envDirty = true; },
     /** Orbit time for a fixed viewpoint: t seconds, optionally offset from the next sunrise/sunset. */

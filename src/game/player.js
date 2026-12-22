@@ -10,6 +10,7 @@ import * as THREE from 'three';
 
 const REACH = 1.15;           // centre-of-body to a surface that a hand can touch (m)
 const RAIL_REACH = 0.85;
+const RAIL_HOLD = 0.47;       // eyes to rail while gripping it
 const BODY_R = 0.26;
 const HAND_SPEED = 1.0;       // m/s comfortable hand-over-hand pace
 const HAND_ACCEL = 1.8;
@@ -105,12 +106,12 @@ export class Player {
     // ---- rails
     const wantGrip = this.mouse.right || k.has('KeyF');
     if (wantGrip && !this.rail) {
-      let best = null, bd = RAIL_REACH;
+      let best = null, bs = Infinity; const gaze = this.forward();
       for (const r of this.rails) {
         const t = closestT(r.a, r.b, this.pos);
         const p = r.a.clone().lerp(r.b, t);
-        const d = p.distanceTo(this.pos);
-        if (d < bd) { bd = d; best = { r, t }; }
+        const d = p.distanceTo(this.pos), s = d - 0.45 * p.sub(this.pos).dot(gaze) / Math.max(d, 1e-3); // near, and preferably where the eyes are
+        if (d < RAIL_REACH && s < bs) { bs = s; best = { r, t }; }
       }
       if (best) { this.rail = best.r; this.railT = best.t; this.events.push({ type: 'grab' }); }
     }
@@ -143,7 +144,7 @@ export class Player {
       let va = this.vel.dot(dir);
       va += THREE.MathUtils.clamp(target - va, -HAND_ACCEL * dt * 2, HAND_ACCEL * dt * 2);
       this.railT = THREE.MathUtils.clamp(closestT(r.a, r.b, this.pos), 0, 1);
-      const anchor = r.a.clone().lerp(r.b, this.railT).addScaledVector(r.n, 0.55);
+      const anchor = r.a.clone().lerp(r.b, this.railT).addScaledVector(r.n, RAIL_HOLD);
       const toAnchor = anchor.sub(this.pos);
       const perp = toAnchor.clone().addScaledVector(dir, -toAnchor.dot(dir));
       this.vel.copy(dir.multiplyScalar(va)).addScaledVector(perp, 4.0); // spring the body to arm's length
