@@ -1,0 +1,54 @@
+# Orbital ISS
+
+A first-person, zero-gravity exploration of the International Space Station in the
+browser (Three.js r185, WebGL 2). All textures, sounds and geometry are generated
+by code in this repository.
+
+## Run it
+
+```
+npm install
+npm run dev
+```
+
+Open http://localhost:5173 and click to look around. Generated textures and the
+lighting bake are committed, so no extra step is needed.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| Mouse | look |
+| W A S D, R, C | move hand-over-hand (only within reach of a surface) |
+| Space (hold, release) | brace and push off |
+| Right mouse / F | grip a handrail |
+| Q E | roll |
+| E | use or inspect |
+| Left click | grab or release a floating object |
+| G | identify the Earth feature you are looking at |
+| [ ] | time warp |
+| H / F3 | help / profiler |
+
+EVA: use the depress panel in the Quest crew lock, then float out of the hatch.
+
+## Rebuild the assets
+
+| Command | What it does |
+|---|---|
+| `npm run assets` | regenerate textures (seeded, same output each run) |
+| `npm run bake` | export the scene, compile the C++ path tracer, bake lighting (768 spp, 5 bounces) |
+| `npm test` | orbit, physics, station and random-number tests |
+| `npm run test:baker` | analytic tests of the path tracer |
+| `npm run bench` | measure performance into docs/PERFORMANCE.md (dev server running) |
+| `npm run capture` | 4K stills (dev server running) |
+| `npm run trailer` | 20 s 4K60 trailer into captures/ (dev server running) |
+
+The baker needs g++ (on Windows the WinLibs package is found automatically). The
+capture tools use an installed Microsoft Edge; set `ISS_BROWSER=chrome` for Chrome.
+
+## Layout
+
+`src/sim` orbit, physics, station systems · `src/scene` station definition and
+Earth data · `src/render` renderer and shaders · `src/game` player and
+interaction · `src/audio` synthesised audio · `baker` path tracer · `tools`
+asset, bake, benchmark and capture scripts · `docs` plan, performance, status.

@@ -15,7 +15,7 @@
     "test": "vitest run",
     "test:baker": "node tools/build-baker.mjs --test",
     "bench": "node tools/benchmark.mjs",
-    "capture": "node tools/capture.mjs",
+    "capture": "node tools/shot.mjs tools/shots.json captures/stills 3840 2160",
     "trailer": "node tools/trailer.mjs"
   },
   "dependencies": {
