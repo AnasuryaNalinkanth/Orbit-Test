@@ -66,8 +66,8 @@ export function buildSurfaceMeshes(station, { density = LIGHTMAP_DENSITY, atlasW
     const faces = ShapeUtils.triangulateShape(contour, holes);
     const pts2 = [...s.outer, ...s.holes.flat()];
     const n = pts2.length;
-    // rack labels read upright: turn the texture half way round where its up axis points at the deck
-    const turn = s.mat === 'rackwall' && s.ey[1] < 0 ? -1 : 1;
+    // wall labels read upright: turn the texture half way round where its up axis points at the deck
+    const turn = (s.mat === 'rackwall' || s.mat === 'bulkhead') && s.ey[1] < 0 ? -1 : 1;
     const positions = new Float32Array(n * 3), normals = new Float32Array(n * 3), uvs = new Float32Array(n * 2), uv1s = new Float32Array(n * 2);
     const tile = MATERIAL_TILING[s.mat] || { su: 2, sv: 2, ov: 0 };
     for (let i = 0; i < n; i++) {

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 const BASE = './textures/';
-const STATION_SETS = ['rackwall', 'deck', 'standoff', 'bulkhead', 'cupolaframe', 'mli', 'fabric', 'metal', 'solar', 'detail'];
+const STATION_SETS = ['rackwall', 'deck', 'standoff', 'bulkhead', 'cupolaframe', 'mli', 'fabric', 'metal', 'solar', 'detail', 'rail'];
 
 export async function loadTextures(renderer, onProgress = () => {}) {
   const jobs = [];

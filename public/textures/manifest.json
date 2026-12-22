@@ -4,27 +4,27 @@
   "generated": [
     {
       "name": "bulkhead_albedo.png",
-      "width": 1024,
-      "height": 1024,
+      "width": 2048,
+      "height": 2048,
       "channels": 3,
-      "bytes": 39667,
-      "sha256": "9a9a74fe1ad843b8cb67500fea9a1dbb66e493f9dcdda5ffc5977e8d1005b4b6"
+      "bytes": 192981,
+      "sha256": "e7a828d9e8b17bb4d8878ac5e444d8882fcef32680fab03830f64347bb7fcb02"
     },
     {
       "name": "bulkhead_normal.png",
-      "width": 1024,
-      "height": 1024,
+      "width": 2048,
+      "height": 2048,
       "channels": 3,
-      "bytes": 13023,
-      "sha256": "7e203243c680806ff5c3439c8c9fa940a6dc4a81981cb699ab3949905e472559"
+      "bytes": 72268,
+      "sha256": "c0a6817c135ab0f633843541ef92febba75f1e65591015229d68af69cfe4ae23"
     },
     {
       "name": "bulkhead_orm.png",
-      "width": 1024,
-      "height": 1024,
+      "width": 2048,
+      "height": 2048,
       "channels": 3,
-      "bytes": 14659,
-      "sha256": "bf6756e91766d7ed3ebc80c947cd9053a3455b93b0e9d12ccda84dbf73319b45"
+      "bytes": 293555,
+      "sha256": "2c969ae1d7a3ddb47d1a99e3c26f002f76436b1bb6ef13fabd74cb7b9e5ba721"
     },
     {
       "name": "cupolaframe_albedo.png",
@@ -52,27 +52,27 @@
     },
     {
       "name": "deck_albedo.png",
-      "width": 1024,
-      "height": 1024,
+      "width": 2048,
+      "height": 2048,
       "channels": 3,
-      "bytes": 186399,
-      "sha256": "3a13edd44b93c4cae578a630672991b4897018e74a01a38794c44729558b7a9e"
+      "bytes": 265802,
+      "sha256": "a8f379de8bcb8d76842f82a5512ecc51f7d6457af6a0b1394178becc962ea808"
     },
     {
       "name": "deck_normal.png",
-      "width": 1024,
-      "height": 1024,
+      "width": 2048,
+      "height": 2048,
       "channels": 3,
-      "bytes": 12515,
-      "sha256": "e27a7d23777c920994bd449f2d84c155460b302dcf5073e4e82aa429721ebcb8"
+      "bytes": 125258,
+      "sha256": "95c4610fb5031218efc0f844ad50ae5bf16d6d6c9302976bb6991f6b4fb9b5d7"
     },
     {
       "name": "deck_orm.png",
-      "width": 1024,
-      "height": 1024,
+      "width": 2048,
+      "height": 2048,
       "channels": 3,
-      "bytes": 138640,
-      "sha256": "2e7e5278ffbeebe7e92c7161cda30c9a32b940c131bf8ecf5fae63df189d2acc"
+      "bytes": 422696,
+      "sha256": "30558e6c02009529d1b93e804895863b7623a2be4be7df081c7da592eb2ea449"
     },
     {
       "name": "detail_albedo.png",
@@ -235,6 +235,30 @@
       "sha256": "650814734141835cb70db576d683f24db9d8348087262b19960f695dd3bd580f"
     },
     {
+      "name": "rail_albedo.png",
+      "width": 256,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 79667,
+      "sha256": "155b56b455eb75603e27e4dfd4f440c2b8949540da53b1359348a51317109ed5"
+    },
+    {
+      "name": "rail_normal.png",
+      "width": 256,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 2007,
+      "sha256": "b878827c386089f29f1d704038a613d59115638f9da5fea81410cb421b0e7284"
+    },
+    {
+      "name": "rail_orm.png",
+      "width": 256,
+      "height": 1024,
+      "channels": 3,
+      "bytes": 60550,
+      "sha256": "2ab7182b71664d462a4aca8ac9229a831b7a3695ad41264fd3de88e5d50e1870"
+    },
+    {
       "name": "smudge.png",
       "width": 512,
       "height": 512,
@@ -268,27 +292,27 @@
     },
     {
       "name": "standoff_albedo.png",
-      "width": 1024,
-      "height": 1024,
+      "width": 2048,
+      "height": 2048,
       "channels": 3,
-      "bytes": 54435,
-      "sha256": "8b3db29520ce277064e3edfcaddbdd95c91de0a0ef879488e0b7fded47ef94a6"
+      "bytes": 254397,
+      "sha256": "3b17374f32154bf1a27a2586881b3bbf448c9071b2ea65676d6113f877e8eccc"
     },
     {
       "name": "standoff_normal.png",
-      "width": 1024,
-      "height": 1024,
+      "width": 2048,
+      "height": 2048,
       "channels": 3,
-      "bytes": 23429,
-      "sha256": "260c3200bc097bc1ac4a2a8c9a81c43cf1766b476c0ecbad463bd383c17c0096"
+      "bytes": 148785,
+      "sha256": "22199e5f81741ab6de1e83b3b7b8efaa28dc3c33599fc332b0cc4a16cd9222e0"
     },
     {
       "name": "standoff_orm.png",
-      "width": 1024,
-      "height": 1024,
+      "width": 2048,
+      "height": 2048,
       "channels": 3,
-      "bytes": 27577,
-      "sha256": "14e53c5e60065371b4674e4037619db385e286cc6946d2c6161376b0c5debd33"
+      "bytes": 494646,
+      "sha256": "9fd2a4782ba12af19e9257762d99aa93c70cb092ca69d396efaac0ae54bef2d9"
     }
   ],
   "tool": "tools/gen-textures.mjs"

@@ -2,7 +2,7 @@
 // with smooth-edged shapes and a small built-in stroke font for real lettering.
 import { clamp, smoothstep } from '../src/core/noise.js';
 
-const lin = (r, g, b) => [Math.pow(r, 2.2), Math.pow(g, 2.2), Math.pow(b, 2.2)];
+export const lin = (r, g, b) => [Math.pow(r, 2.2), Math.pow(g, 2.2), Math.pow(b, 2.2)];
 const INK = lin(0.09, 0.09, 0.11), WHITE = lin(0.93, 0.93, 0.90), STEEL = lin(0.66, 0.67, 0.69), DARK = lin(0.07, 0.07, 0.08);
 
 // strokes on a 4 x 6 grid, y down: "x,y x,y ..." with | between strokes
@@ -16,8 +16,8 @@ const GLYPHS = Object.fromEntries(Object.entries({
   8: '10 30 41 42 33 13 02 01 10|13 04 05 16 36 45 44 33', 9: '16 36 45 41 30 10 01 02 13 43', '-': '13 33', '/': '06 40', '.': '26 26', '+': '23 23|13 33|22 24',
 }).map(([c, s]) => [c, s.split('|').map((t) => t.split(' ').map((q) => [+q[0], +q[1]]))]));
 
-export function paintRacks(p, rng, noise) {
-  const S = p.h / 2100, BAYS = Math.round(p.w / p.h * 2);
+/** Smooth-edged shapes, lettering and station hardware, in millimetres; S is pixels per millimetre. */
+export function makeBrush(p, rng, S) {
   /** Blend a shape given its signed distance in mm (negative inside); o.bump gives raised height by depth inside. */
   const shape = (x0, y0, x1, y1, sd, o) => {
     for (let j = Math.floor(y0 * S) - 1; j <= Math.ceil(y1 * S) + 1; j++) for (let i = Math.floor(x0 * S) - 1; i <= Math.ceil(x1 * S) + 1; i++) {
@@ -84,6 +84,12 @@ export function paintRacks(p, rng, noise) {
   };
   const led = (x, y, c) => { disc(x, y, 4.6, { albedo: STEEL, metal: 1, rough: 0.3, bump: raise(0.8, 1.5) }); disc(x, y, 2.8, { albedo: c, emis: rng.chance(0.75) ? 1 : 0, rough: 0.2, metal: 0 }); };
 
+  return { shape, box, disc, line, text, widthOf, raise, screw, label, velcro, handle, connector, toggle, led };
+}
+
+export function paintRacks(p, rng, noise) {
+  const S = p.h / 2100, BAYS = Math.round(p.w / p.h * 2);
+  const { box, disc, line, text, raise, screw, label, velcro, handle, connector, toggle, led } = makeBrush(p, rng, S);
   const WORDS = ['PWR', 'DATA', 'VIDEO', 'COOL', 'FAN', 'HTR', 'AUX', 'N2', 'VAC', 'GND', 'BUS A', 'BUS B', 'TEMP'];
   const STOW = ['CREW PROVISIONS', 'FILTERS', 'TOOLS', 'SPARES', 'CLOTHING', 'FOOD - DAILY', 'WIPES', 'CABLES', 'BATTERIES', 'MEDICAL', 'OFFICE SUPPLIES', 'SAMPLE BAGS'];
   const CAUTION = [['CAUTION', 'HOT SURFACE'], ['CAUTION', 'ROTATING FAN'], ['DO NOT BLOCK', 'AIR RETURN']];
@@ -99,7 +105,6 @@ export function paintRacks(p, rng, noise) {
       box(px, -5, 20, 2110, 0, { albedo: lin(0.68, 0.69, 0.70), rough: 0.38, metal: 0.9, bump: () => 1.6 });
       for (let y = 17.5; y < 2100; y += 35) box(px + 6.5, y - 4.5, 7, 9, 3.4, { albedo: DARK, metal: 0.2, bump: () => -1.8 }); // seat-track holes
     }
-    text(`LAB1${'PSOD'[b % 4]}${b + 1}`, X + 26, 4, 9, INK, 0.0); // reserved width; printed on the first drawer below
     const kinds = plans[b % plans.length], cuts = kinds.map((k) => ({ vent: 0.55, patch: 0.9, lockers: 1.5 }[k] ?? 1) * rng.range(0.8, 1.25)), sum = cuts.reduce((q, r) => q + r, 0);
     let y = 0;
     kinds.forEach((kind, n) => {

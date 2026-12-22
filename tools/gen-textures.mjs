@@ -13,7 +13,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { writePNG } from './png.mjs';
-import { paintRacks } from './rack-paint.mjs';
+import { paintRacks, makeBrush } from './rack-paint.mjs';
 import { Noise3, clamp, smoothstep } from '../src/core/noise.js';
 import { RNG } from '../src/core/rng.js';
 import { LAND, WATER, MOUNTAINS, DESERTS, FORESTS, CITIES, POPULATED } from '../src/scene/earthData.js';
@@ -521,52 +521,89 @@ function rackWall() {
 }
 
 function deck() {
-  const N = FAST ? 512 : 1024, s = N / 1024; // 2.1 m tile
+  const N = FAST ? 1024 : 2048, S = N / 2100; // 2.1 m tile
   const rng = new RNG(SEED + 41), nz = new Noise3(SEED + 42);
   const p = new Paint(N, N, { albedo: lin(0.68, 0.69, 0.68), rough: 0.6 });
-  // panel seams
-  for (const off of [0, N / 2]) { p.rect(off, 0, 3 * s, N, { albedo: lin(0.25, 0.25, 0.25), height: -1.5 }); p.rect(0, off, N, 3 * s, { albedo: lin(0.25, 0.25, 0.25), height: -1.5 }); }
-  // seat-track rails (foot restraint attach points) along the module axis (x)
-  for (const yy of [N * 0.28, N * 0.72]) {
-    p.rect(0, yy - 14 * s, N, 28 * s, { albedo: lin(0.55, 0.56, 0.58), metal: 1, rough: 0.38, height: 2.5 });
-    for (let x = 0; x < N; x += 26 * s) p.disc(x + 13 * s, yy, 7 * s, { albedo: lin(0.08, 0.08, 0.09) }, -3);
+  const B = makeBrush(p, rng, S), seam = { albedo: lin(0.16, 0.16, 0.16), rough: 0.9, bump: () => -2.5 };
+  for (const o of [0, 1050]) { B.box(o - 2, 0, 4, 2100, 0, seam); B.box(0, o - 2, 2100, 4, 0, seam); }
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+    const x = i * 1050, y = j * 1050;
+    for (const u of [40, 360, 690, 1010]) for (const v of [40, 1010]) B.screw(x + u, y + v, 5);
+    for (const v of [360, 690]) for (const u of [40, 1010]) B.screw(x + u, y + v, 5);
+    B.label(x + rng.range(90, 500), y + rng.pick([80, 900]), [`DECK ${i * 2 + j + 1}${rng.pick(['P', 'S'])}`, `P/N ${rng.int(1000, 9999)}`], 12);
   }
-  for (let y = 24; y < N; y += 128 * s) for (let x = 24; x < N; x += 128 * s) p.screw(x, y, 4 * s);
-  for (let i = 0; i < 6; i++) { const x = rng.range(0, N), y = rng.range(0, N); p.rect(x, y, rng.range(80, 200) * s, rng.range(40, 90) * s, { albedo: lin(0.95, 0.95, 0.93), dh: 0.2 }); }
-  for (let i = 0; i < 10; i++) { const x = rng.range(0, N), y = rng.range(0, N), v = rng.range(20, 40) * s; p.rect(x, y, v, v, { albedo: lin(0.92, 0.92, 0.88), rough: 0.95, dh: 0.5 }); }
-  p.noiseTint(nz, 5, 0.08); p.noiseTint(nz, 60, 0.04);
-  // scuffs
-  for (let i = 0; i < 400; i++) { const x = rng.range(0, N), y = rng.range(0, N); p.rect(x, y, rng.range(4, 30) * s, 1.5 * s, { tint: [0.8, 0.8, 0.8] }); }
-  p.roughNoise(nz, 12, 0.12);
+  // seat-track rails (foot restraint attach points) along the module axis
+  for (const v of [588, 1512]) {
+    B.box(-10, v - 28, 2120, 56, 0, { albedo: lin(0.62, 0.63, 0.65), metal: 1, rough: 0.34, bump: () => 2.5 });
+    B.box(-10, v - 7, 2120, 14, 0, { albedo: lin(0.07, 0.07, 0.08), metal: 0.2, bump: () => -3 });
+    for (let u = 12.5; u < 2100; u += 25) B.disc(u, v, 10, { albedo: lin(0.07, 0.07, 0.08), metal: 0.2, bump: () => -3 });
+  }
+  for (let i = 0; i < 12; i++) B.velcro(rng.range(60, 1980), rng.pick([rng.range(100, 500), rng.range(660, 1400), rng.range(1600, 2000)]), rng.range(40, 90), rng.range(30, 70));
+  for (let i = 0; i < 260; i++) { // scuffs from tethers and shoes, mostly along the direction of travel
+    const x = rng.range(0, 2100), y = rng.range(0, 2100), t = rng.range(-0.35, 0.35), l = rng.range(10, 90);
+    B.line(x, y, x + Math.cos(t) * l, y + Math.sin(t) * l, rng.range(0.7, 2), { albedo: rng.chance(0.6) ? lin(0.42, 0.42, 0.42) : lin(0.8, 0.8, 0.8), alpha: rng.range(0.12, 0.4), rough: 0.45 });
+  }
+  p.noiseTint(nz, 5, 0.07); p.roughNoise(nz, 12, 0.12);
   p.save('deck', 0.8);
 }
 
 function standoff() {
-  const N = FAST ? 512 : 1024, s = N / 1024; // 2.1 m along axis × 2.1 m
+  const N = FAST ? 1024 : 2048, S = N / 2100;
   const rng = new RNG(SEED + 51), nz = new Noise3(SEED + 52);
-  const p = new Paint(N, N, { albedo: lin(0.58, 0.60, 0.62), rough: 0.5, metal: 0.2 });
-  // longitudinal utility grooves and cable trays along the axis
-  for (let y = 0; y < N; y += 64 * s) p.rect(0, y, N, 6 * s, { albedo: lin(0.3, 0.31, 0.33), height: -1 });
-  for (let i = 0; i < 30; i++) { const y = rng.range(0, N), r = rng.range(4, 12) * s; const col = rng.pick([lin(0.9, 0.9, 0.88), lin(0.2, 0.25, 0.6), lin(0.1, 0.1, 0.1), lin(0.25, 0.55, 0.3)]); for (let x = 0; x < N; x++) for (let j = -r; j <= r; j++) p.px(x, Math.round(y + j), { albedo: col, dh: 3 * Math.sqrt(Math.max(0, 1 - (j / r) ** 2)), rough: 0.6, metal: 0 }); }
-  for (let i = 0; i < 40; i++) { const x = rng.range(0, N), y = rng.range(0, N); p.rect(x, y, 22 * s, 60 * s, { albedo: lin(0.75, 0.76, 0.78), metal: 1, rough: 0.35, dh: 4 }); }
-  for (let i = 0; i < 25; i++) { const x = rng.range(0, N), y = rng.range(0, N); p.rect(x, y, rng.range(40, 90) * s, rng.range(30, 70) * s, { albedo: lin(0.85, 0.85, 0.83), height: 3, metal: 0, rough: 0.5 }); }
-  p.noiseTint(nz, 8, 0.06);
+  const p = new Paint(N, N, { albedo: lin(0.58, 0.60, 0.62), rough: 0.45, metal: 0.3 });
+  const B = makeBrush(p, rng, S), cols = [lin(0.86, 0.86, 0.84), lin(0.16, 0.24, 0.5), lin(0.09, 0.09, 0.1), lin(0.2, 0.42, 0.27), lin(0.72, 0.7, 0.62)];
+  for (let y = 0; y < 2100; y += 300) { // a tray of cables, then a panel, repeating
+    B.box(-10, y + 6, 2120, 118, 0, { albedo: lin(0.13, 0.13, 0.14), rough: 0.8, metal: 0, bump: () => -4 });
+    let v = y + 12;
+    while (v < y + 112) {
+      const r = rng.range(5, 13), c = rng.pick(cols); if (v + r * 2 > y + 122) break;
+      B.box(-10, v, 2120, r * 2, 0, { albedo: c, rough: 0.55, metal: 0, bump: (d) => 6 * Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, d / r)) ** 2)) });
+      for (let u = rng.range(80, 500); u < 2050; u += rng.range(500, 900)) B.box(u, v + 1, 34, r * 2 - 2, 1, { albedo: lin(0.93, 0.93, 0.9), rough: 0.5 }); // wire markers
+      v += r * 2 + rng.range(0.5, 3);
+    }
+    for (let u = 150; u < 2100; u += 525) { B.box(u - 16, y - 2, 32, 134, 3, { albedo: lin(0.72, 0.73, 0.75), metal: 1, rough: 0.32, bump: B.raise(7, 3) }); B.screw(u, y + 5, 4); B.screw(u, y + 125, 4); }
+    for (let u = 0; u < 2100; u += 700) {
+      B.box(u + 3, y + 136, 694, 158, 6, { bump: B.raise(3, 2.5) });
+      for (const q of [18, 350, 682]) for (const w of [150, 280]) B.screw(u + q, y + w, 4);
+      if (rng.chance(0.6)) B.label(u + rng.range(60, 360), y + 172, [rng.pick(['UTILITY RUN', 'POWER FEED', 'DATA BUS', 'AIR DUCT', 'COOLANT LOOP']), `W${rng.int(100, 999)}-${rng.int(10, 99)}`], 12);
+      if (rng.chance(0.4)) B.velcro(u + rng.range(400, 600), y + 190, rng.range(35, 70), 40);
+    }
+  }
+  p.noiseTint(nz, 8, 0.05); p.roughNoise(nz, 20, 0.08);
   p.save('standoff', 0.7);
 }
 
 function bulkhead() {
-  const N = FAST ? 512 : 1024, s = N / 1024;
+  const N = FAST ? 1024 : 2048, S = N / 2100;
   const rng = new RNG(SEED + 61), nz = new Noise3(SEED + 62);
   const p = new Paint(N, N, { albedo: lin(0.85, 0.85, 0.83), rough: 0.5 });
-  for (let i = 0; i < 9; i++) {
-    const x = rng.range(0, N), y = rng.range(0, N), w = rng.range(120, 380) * s, h = rng.range(80, 300) * s;
-    p.frame(x, y, w, h, 2 * s, { albedo: lin(0.4, 0.4, 0.4), height: -1 });
-    p.screw(x + 8 * s, y + 8 * s, 3 * s); p.screw(x + w - 8 * s, y + h - 8 * s, 3 * s);
+  const B = makeBrush(p, rng, S);
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { // removable close-out panels, some split in two
+    const split = rng.chance(0.4) ? 2 : 1;
+    for (let k = 0; k < split; k++) {
+      const w = 700 / split, x = i * 700 + k * w, y = j * 700;
+      B.box(x, y, w, 700, 0, { albedo: lin(0.2, 0.2, 0.2), rough: 0.9, bump: () => -2 });
+      B.box(x + 2, y + 2, w - 4, 696, 7, { albedo: lin(0.85, 0.85, 0.83).map((c) => c * rng.range(0.94, 1.03)), rough: 0.5, bump: B.raise(3, 2.5) });
+      for (const v of [20, 350, 680]) for (const u of [20, w - 20]) B.screw(x + u, y + v, 4.5);
+      if (rng.chance(0.55)) B.label(x + 50, y + rng.range(50, 560), [rng.pick(['CLOSEOUT', 'ACCESS PANEL', 'HANDLE WITH CARE', 'INSPECT SEAL']), `P/N ${rng.int(1000, 9999)}-${rng.int(10, 99)}`], 12);
+      if (rng.chance(0.4)) B.velcro(x + rng.range(60, w - 130), y + rng.range(200, 500), rng.range(30, 70), rng.range(30, 60));
+    }
   }
-  for (let i = 0; i < 6; i++) { const x = rng.range(0, N), y = rng.range(0, N); p.rect(x, y, 90 * s, 22 * s, { albedo: lin(0.97, 0.97, 0.95) }); textLines(p, rng, x, y, 90 * s, 22 * s, lin(0.05, 0.05, 0.08)); }
-  for (let i = 0; i < 8; i++) { const x = rng.range(0, N), y = rng.range(0, N), v = rng.range(18, 36) * s; p.rect(x, y, v, v, { albedo: lin(0.94, 0.94, 0.9), rough: 0.95, dh: 0.6 }); }
-  p.noiseTint(nz, 6, 0.05);
+  for (let i = 0; i < 60; i++) { const x = rng.range(0, 2100), y = rng.range(0, 2100), t = rng.range(0, 6.3), l = rng.range(8, 60); B.line(x, y, x + Math.cos(t) * l, y + Math.sin(t) * l, 0.9, { albedo: lin(0.55, 0.55, 0.55), alpha: 0.25 }); }
+  p.noiseTint(nz, 6, 0.04); p.roughNoise(nz, 14, 0.08);
   p.save('bulkhead', 0.8);
+}
+
+/** Anodised handrail: v runs along the bar. The grip area is rubbed towards bare metal, the ends keep their colour. */
+function rail() {
+  const W = 256, H = 1024, nz = new Noise3(SEED + 131), rng = new RNG(SEED + 132);
+  const blue = lin(0.12, 0.30, 0.58), bare = lin(0.72, 0.73, 0.75);
+  const p = new Paint(W, H, { albedo: blue, rough: 0.42, metal: 0.55 });
+  const wear = (x, y) => { const t = y / H, grip = smoothstep(0.12, 0.3, t) * (1 - smoothstep(0.7, 0.88, t)); return clamp(grip * (0.5 + 0.9 * nz.tile2(x / W, t, 5, 4))); };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const w = wear(x, y); p.px(x, y, { albedo: blue.map((c, i) => c + (bare[i] - c) * w * 0.7), rough: 0.42 - 0.2 * w, metal: 0.55 + 0.45 * w }); }
+  const B = makeBrush(p, rng, 1);
+  for (let i = 0; i < 70; i++) { const x = rng.range(0, W), y = rng.range(60, H - 60), l = rng.range(4, 34), t = rng.range(-0.5, 0.5); B.line(x, y, x + Math.cos(t) * l, y + Math.sin(t) * l, 1, { albedo: bare, metal: 1, rough: 0.3, alpha: rng.range(0.2, 0.7) }); }
+  p.save('rail', 0.5);
 }
 
 function cupolaFrame() {
@@ -659,9 +696,9 @@ function detailMaps() {
 }
 
 // ============================================================================
-const jobs = { earth, moon, rackwall: rackWall, station: () => { rackWall(); deck(); standoff(); bulkhead(); cupolaFrame(); mli(); fabric(); metal(); solar(); detailMaps(); } };
+const jobs = { earth, moon, rackwall: rackWall, station: () => { rackWall(); deck(); standoff(); bulkhead(); cupolaFrame(); mli(); fabric(); metal(); solar(); detailMaps(); rail(); }, surfaces: () => { deck(); standoff(); bulkhead(); rail(); }, rail };
 for (const [name, fn] of Object.entries(jobs)) {
-  if (ONLY ? !ONLY.includes(name) : name === 'rackwall') continue; // rackwall is also part of 'station'
+  if (ONLY ? !ONLY.includes(name) : ['rackwall', 'surfaces', 'rail'].includes(name)) continue; // parts of 'station', for quick partial runs
   log(`== ${name}`);
   fn();
 }

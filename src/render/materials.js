@@ -170,7 +170,7 @@ export function createStationMaterials(tex, lightmap) {
   lighting.uDetail.value = tex.detailNormal;
   lighting.uSmudge.value = tex.smudge;
   const std = (set, extra = {}) => {
-    const m = new THREE.MeshStandardMaterial({
+    const m = new THREE[extra.sheen ? 'MeshPhysicalMaterial' : 'MeshStandardMaterial']({
       map: tex[`${set}Albedo`], normalMap: tex[`${set}Normal`], roughnessMap: tex[`${set}Orm`], metalnessMap: tex[`${set}Orm`], aoMap: tex[`${set}Orm`],
       roughness: 1, metalness: 1, aoMapIntensity: 0.8, ...extra,
     });
@@ -178,7 +178,7 @@ export function createStationMaterials(tex, lightmap) {
   };
   const lm = (m) => { if (lightmap) { m.lightMap = lightmap; m.lightMapIntensity = 1; } return m; };
   const M = {
-    rackwall: lm(std('rackwall', { emissiveMap: tex.rackwallEmissive, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.9 })),
+    rackwall: lm(std('rackwall', { emissiveMap: tex.rackwallEmissive, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.5 })),
     overhead: lm(std('rackwall')),
     deck: lm(std('deck')),
     standoff: lm(std('standoff')),
@@ -194,10 +194,10 @@ export function createStationMaterials(tex, lightmap) {
   const P = {
     white: std('bulkhead'),
     rack: std('rackwall'),
-    fabric: std('fabric', { vertexColors: true }),
+    fabric: std('fabric', { vertexColors: true, sheen: 0.6, sheenRoughness: 0.55, sheenColor: new THREE.Color(0.5, 0.48, 0.42) }),
     metal: std('metal'),
     darkMetal: std('metal', { color: new THREE.Color(0.18, 0.18, 0.2) }),
-    blueRail: std('metal', { color: new THREE.Color(0.05, 0.2, 0.62), metalness: 0.3 }),
+    blueRail: std('rail'),
     plastic: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.0 }),
     cable: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.0 }),
     glassDark: new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 0.08, metalness: 0.0 }),
