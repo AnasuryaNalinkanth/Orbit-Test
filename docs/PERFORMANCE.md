@@ -87,3 +87,22 @@ Measured with `dev/mem-dump.mjs`: the page holds 2.2 GB (1.2 GB of it model, col
 **"Page crashed" / "Target crashed" in a test is not a game crash until proven.** Running a script under `timeout N` closes the browser when time is up, and Playwright reports that as a crash. Loading takes 20 to 35 s, so give a script at least twice its expected time, and compare how long it ran with its limit first. Several hours went into this on 2026-12-23. With longer limits every check passed, and 22 starts in a row were clean.
 
 Possible saving: release model data from the page once the graphics card has it.
+
+## Story chapters 5 to 8 (1920x1080, RTX 5060 Ti, played with real keys)
+
+Frame times in ms, from `requestAnimationFrame` during a scripted play-through (`dev/pass-bench`, `ring-bench`, `pod-play … big`, `air-play … big`). 60 FPS needs 16.7.
+
+| Where | median | 95% | worst |
+|---|---|---|---|
+| 5, the first pass | 6.5 to 8.5 | | |
+| 6, clock racing in the Lab | 8 | 14 to 16 | 40 |
+| 6, the explosion finishing | 8.5 to 10 | 14 to 15.6 | 85 once |
+| 7, pod: way in, cabin, seated, replay | 6.0 to 6.2 | 11.7 to 12.3 | 33 |
+| 8, Harmony | 10.3 | 16.3 | 40 |
+| 8, crossing the Lab | 11.6 | **21.3** | 59 |
+| 8, wind, then Unity | 11 | 17 | 49 |
+
+**Not at target:** the Lab crossing misses 16.7 ms in its slower moments, inside the ring, and adaptive resolution drops to about 0.75 to 0.85 there.
+
+- A canvas used as a texture and redrawn often must be made with `willReadFrequently: true` (it stays in memory). The pod's screen redrawn 12 times a second cost 43 ms frames without it, 12 ms with it.
+- People and parts first drawn mid-scene cost 607 ms in the Lab. `StoryHost.warm` draws them once in the first 0.4 s after a checkpoint.

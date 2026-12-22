@@ -131,3 +131,13 @@ From space, 85 to 90% of the light over open sea comes from the **air**, not the
 - **Moving wreckage** keeps the same rail objects and changes their ends, so whoever is holding one is carried. Collision boxes are rebuilt only when pieces have moved 12 mm.
 - **Pace**: the explosion runs three times faster while the player is ahead of it, and never leaves less than a fifth of the time.
 - Measured at 1080p in the Lab with the clock racing: median 8 ms, 95% 15 ms, worst single frame about 40 ms. Loudest sample 0.60.
+
+## The pod, and a room with no air (chapters 7 and 8)
+
+- Lathes and hand-made linings seen from inside need their triangles turned round, or you look straight through to space.
+- Flat pads on a curved wall sink in at the edges. `quilt()` bends each to the wall's radius and gathers its rows at the edge.
+- Straps: a flat ribbon with a chosen facing (`webbing()`), never a tube with a varying radius, which reads as rope.
+- Small glowing buttons: keep the colour under 1.0. At 2.2 the red bloomed to orange and the greens to white.
+- Starlight through holes: 40% of the holes get a thread, 0.3 of the hole's width, very faint. All of them at full width looked like a laser maze.
+- No air: colour down 72%, all cabin sound gone, only breath and the gauge left; then colour and sound return together with the wind.
+- Script lesson: `go()` must brake with S at the end, or he drifts past his mark and the test fails for the wrong reason.

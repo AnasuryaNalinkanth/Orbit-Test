@@ -20,6 +20,7 @@ if (at('1.2')) {
   await run('07-grab', () => { const a = __iss; a.player.mouse.right = true; return a.go(1.6); });
   await run('08-hand1', () => __iss.go(0.7)); await run('09-hand2', () => __iss.go(1.1)); await run('10-hand3', () => __iss.go(1.4)); await run('11-after', () => { const s = __iss.go(3); __iss.player.mouse.right = false; return s; });
 }
+await run('11b-until', () => { const a = __iss; for (let i = 0; i < 40 && a.story.ch.mission === '1.2'; i++) a.go(0.5); return a.go(0.1); }); // the drying hand takes as long as it takes
 if (at('1.3')) {
   await run('12-panel', () => { const a = __iss; a.player.pos.set(7.45, 0.35, -0.3); a.player.vel.set(0, 0, 0); a.player.spin.set(0, 0, 0); return a.go(1.5, () => a.look([7.17, 0.45, -1.1], 0.2)); });
   await run('13-mute1', () => { const a = __iss; a.go(1, () => a.look(a.story.props.keys[0].at.toArray(), 0.25)); a.key('KeyE'); return a.go(0.6); });
