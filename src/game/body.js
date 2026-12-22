@@ -152,11 +152,11 @@ export class Body {
     const cam = this.camera, f = V(0, 0, -1).applyQuaternion(cam.quaternion), u = UP.clone().applyQuaternion(cam.quaternion);
     const fwd = f.clone().addScaledVector(u, -clamp(f.y, -1, 1)); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1).applyQuaternion(this.frame).setY(0);
     { const y = Math.atan2(fwd.x, fwd.z), d = Math.atan2(Math.sin(y - (this.yaw ?? y)), Math.cos(y - (this.yaw ?? y))); this.yaw = y; this.turn += (clamp(d / dt, -3, 3) - this.turn) * damp(8, dt); }
-    const R = this.reach ?? null; this.#choosePose(); const G = R ? { q: R.q, hip: 0.5, knee: 1.0, tight: true } : this.goal; // reach: { q, foot: { p, q } }, stretched out to something with one foot
+    const R = this.reach ?? this.sit ?? null; this.#choosePose(); const G = R ? { q: R.q, hip: R.hip ?? 0.5, knee: R.knee ?? 1.0, tight: true } : this.goal; // sit: { q, hip, knee }; // reach: { q, foot: { p, q } }, stretched out to something with one foot
     if (!this.started) { this.torso.copy(G.q); this.legs = [G.hip, G.knee]; this.started = true; }
     const now = { q: this.torso.clone(), hip: this.legs[0], knee: this.legs[1] }; this.#cost(now); const quick = now.hit > 0.01 ? 15 : G.tight ? 6 : 2.8; this.torso.slerp(G.q, damp(quick + 6 * this.#strain(this.torso), dt)); // the neck gives way first, then the body follows
     const ease0 = cam.quaternion.clone().multiply(Q().setFromAxisAngle(X, -0.5)); for (let i = 0; !R && i < 14 && this.#strain(this.torso) > 0.12; i++) this.torso.slerp(ease0, 0.12); // but it only bends so far: a quick turn takes the body along
-    if (!R) this.#shove(now, dt); this.step = clamp((this.step ?? 0) + (R ? dt / 0.7 : -dt / 0.5), 0, 1); if (R) this.stepTo = R.foot;
+    if (!R) this.#shove(now, dt); this.step = clamp((this.step ?? 0) + (R?.foot ? dt / 0.7 : -dt / 0.5), 0, 1); if (R?.foot) this.stepTo = R.foot;
     this.legs[0] += (G.hip - this.legs[0]) * damp(quick, dt); this.legs[1] += (G.knee - this.legs[1]) * damp(quick, dt);
     this.frame.copy(this.torso).multiply(Q().setFromAxisAngle(X, 0.4));
     const down = Math.max(0, -f.y);

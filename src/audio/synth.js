@@ -238,3 +238,13 @@ export function blastDoor(sr) {
   for (let i = 0; i < d.length; i++) { const t = i / sr, f = 26 + 70 * Math.exp(-t / 0.06); ph += f / sr; const out = Math.max(0, 1 - Math.max(0, t - 0.5) / 7.6); d[i] = Math.tanh(1.7 * Math.min(1, t / 0.0015) * (1.6 * Math.sin(TAU * ph) * Math.exp(-t / 0.6) + 1.3 * low[i] * Math.exp(-t / 1.1))) + 0.20 * hiss[i] * Math.min(1, t / 0.3) * out ** 1.6 * (0.85 + 0.15 * Math.sin(TAU * 5.1 * t)); }
   mix(d, strike(sr, 'hull', { size: 1.8, seed: 21 }), 0.8, 0); for (let k = 0; k < 9; k++) mix(d, strike(sr, 'metal', { size: rng.range(0.7, 2), seed: 30 + k }), rng.range(0.06, 0.22), Math.floor(rng.range(0.05, 1.3) * sr)); return fade(peak(d, 1), sr, 0.6);
 }
+/** Twelve small motors turning hooks, each starting a moment after the last, until one of them has to push against something. */
+export function hooks(sr) {
+  const d = make(sr, 5.4), rng = new RNG(77); for (let k = 0; k < 12; k++) { const at = 0.45 + k * 0.27, bad = k === 6, len = bad ? 5.4 - at : 0.62, f0 = rng.range(150, 185); let ph = 0; for (let i = Math.floor(at * sr), n = 0; i < d.length && n < len * sr; i++, n++) { const t = n / sr, strain = bad ? Math.max(0, t - 0.5) : 0, f = f0 * Math.min(1, t / 0.12) * (1 - 0.42 * Math.min(1, strain / 2.6)); ph += f / sr; const e = Math.min(1, t / 0.04) * Math.min(1, (len - t) / 0.08); d[i] += e * (bad ? 0.24 : 0.16) * (Math.sin(TAU * ph) + 0.5 * Math.sin(TAU * ph * 3) + 0.35 * Math.sin(TAU * ph * 7) * (0.7 + 0.3 * Math.sin(TAU * 31 * t))); } if (!bad) mix(d, strike(sr, 'metal', { size: 0.8, seed: 60 + k }), 0.5, Math.floor((at + 0.6) * sr)); }
+  return fade(peak(filter(d, sr, 'low', 2600), 0.9), sr, 0.03);
+}
+/** Everything loose on board meeting a wall at once, as a small microphone heard it. */
+export function crash(sr) {
+  const d = make(sr, 2.6), rng = new RNG(91), kinds = ['metal', 'plastic', 'hull', 'metal', 'glass']; for (let k = 0; k < 60; k++) mix(d, strike(sr, kinds[k % kinds.length], { size: rng.range(0.3, 1.9), seed: 200 + k }), rng.range(0.15, 0.9), Math.floor(rng.next() ** 2.2 * 1.3 * sr));
+  const n = filter(noise(rng, d.length), sr, 'band', 700, 0.5); for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = Math.tanh(3.2 * (d[i] + 0.8 * n[i] * Math.exp(-t / 0.22))); } filter(filter(d, sr, 'high', 380), sr, 'low', 3400); return fade(peak(d), sr, 0.4);
+}

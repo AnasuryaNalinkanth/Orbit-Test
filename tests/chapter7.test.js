@@ -1,0 +1,11 @@
+import { describe, expect, it } from 'vitest';
+import { BAD, Chapter7, HOOKS, LINES, REPLAY } from '../src/story/chapter7.js';
+const run = (c, seconds, f = {}) => { const out = []; for (let i = 0; i < seconds * 30; i++) { c.update(1 / 30, f); out.push(...c.events.splice(0)); } return out; }, types = (e) => e.map((x) => x.type);
+describe('chapter 7', () => {
+  const seated = () => { const c = new Chapter7(); c.act('door'); c.act('sit'); c.events.length = 0; return c; };
+  it('needs the hatch shut and the straps done up before it will undock', () => { const c = new Chapter7(); expect(c.act('undock')).toBe(false); expect(c.act('sit')).toBe(false); expect(c.act('door')).toBe(true); expect(c.act('undock')).toBe(false); expect(c.act('sit')).toBe(true); expect(c.act('door')).toBe(false); expect(c.act('undock')).toBe(true); expect(c.act('undock')).toBe(false); });
+  it('turns eleven lights green and leaves the seventh red, twice', () => { const c = seated(); c.act('undock'); const e = run(c, 7); expect(e.filter((x) => x.type === 'light').map((x) => x.i)).toEqual([...Array(HOOKS).keys()].filter((i) => i !== BAD)); expect(BAD).toBe(6); expect(c.light(BAD)).toBe('red'); expect(c.light(3)).toBe('green'); expect(c.mission).toBe('7.1'); c.act('undock'); const g = types(run(c, 9)); expect(g).toContain('seven'); expect(c.mission).toBe('7.2'); });
+  it('replays nine seconds, then a crash, then says what is wrong', () => { const c = new Chapter7('7.2'); c.events.length = 0; expect(c.act('side')).toBe(false); c.act('red'); const e = run(c, REPLAY - 0.1); expect(e.filter((x) => x.type === 'line').length).toBe(LINES.length); expect(types(e)).not.toContain('crash'); expect(c.screen).toBe('replay'); expect(types(run(c, 3))).toEqual(expect.arrayContaining(['crash', 'bent', 'goal'])); expect(c.screen).toBe('bent'); });
+  it('ends when the side hatch is unlatched, which needs him out of the straps', () => { const c = new Chapter7('7.2'); c.act('red'); run(c, 13); expect(c.act('side')).toBe(false); expect(c.act('stand')).toBe(true); expect(c.act('side')).toBe(true); expect(types(run(c, 2))).toContain('unlatched'); run(c, 3); expect(c.mission).toBe('end'); });
+  it('leaves a second of nobody speaking before the crash', () => { expect(REPLAY).toBe(9); expect(LINES.at(-1)[0]).toBeLessThan(REPLAY - 2); });
+});

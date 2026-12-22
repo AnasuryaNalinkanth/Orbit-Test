@@ -1,5 +1,5 @@
 // Radio lines for the spacewalk, spoken as a wordless murmur with subtitles. Keys are the steps in eva.js.
-export const PITCH = { Control: 105, Station: 165 };
+export const PITCH = { Control: 105, Station: 165, Mei: 208, Ines: 172, Tomas: 98 };
 export const SPACEWALK = {
   vent1: [['Station', 'Suit looks good from here. Start venting when you are ready.']],
   check: [['Control', 'We see you holding at thirty-four. Check your gloves, then carry on.']],

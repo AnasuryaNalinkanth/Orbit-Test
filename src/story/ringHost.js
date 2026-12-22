@@ -51,7 +51,7 @@ export class RingHost {
     if (e.type === 'roar') h.sound('The knocks run together into a roar', RING);
     if (e.type === 'burn') { SCORCH.value = Math.min(3, e.n); a.once('sear', null, 0.5); this.hurt = 1; pl.vel.copy(pl.pos.clone().sub(this.hot ?? RING).normalize().multiplyScalar(0.7)); pl.rail = null; h.sound('His sleeve burns'); h.interaction.notify(`Burned. ${BURNS - e.n === 2 ? 'Two more' : 'One more'} and he will not make it.`, 3500); }
     if (e.type === 'slam') { h.interaction.toast.classList.remove('on'); this.shutAt = 0; this.close(); h.body?.use(V(4.5, 0.05, 0.1)); h.later(() => a.play('hatch', [4.4, 0, 0], 1.4), 0.3); h.pass.ch.left = Math.min(h.pass.ch.left, AFTER + 2); }
-    if (e.type === 'bang') { a.once('blast-door', [4.3, 0, 0], 0.95); this.kick = 1; pl.vel.set(0.22, 0.02, 0.03); h.sound('One enormous bang, then air hissing out', V(4.3, 0, 0)); }
+    if (e.type === 'bang') { h.pod.unlock(); a.once('blast-door', [4.3, 0, 0], 0.95); this.kick = 1; pl.vel.set(0.22, 0.02, 0.03); h.sound('One enormous bang, then air hissing out', V(4.3, 0, 0)); }
     if (e.type === 'fail') { this.kick = 1; this.hurt = 1; a.once('blast-door', null, 0.8); }
     if (e.type === 'again') { pl.spawn(...START['6.2']); h.body?.settle(1); h.resetExposure(); SCORCH.value = 0; this.spin = 0; this.move(0); }
   }

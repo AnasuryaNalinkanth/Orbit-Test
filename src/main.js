@@ -40,6 +40,7 @@ import { buildUnityStory } from './story/unityProps.js';
 import { createInes } from './story/ines.js';
 import { buildNodeStory } from './story/nodeProps.js';
 import { buildPass } from './story/passProps.js';
+import { buildPod } from './story/podProps.js';
 import { ReflectionProbes, LightState } from './render/reflections.js';
 import { createDust } from './render/dust.js';
 import { treeOf } from './render/raytrace.js';
@@ -92,7 +93,7 @@ async function main() {
   const hatchDoor = (() => { const k = new Kit(); k.frame(station.evaHatch.p, [0, 0, -1]); k.cyl([0, 0, -0.02], [0, 0, 0.06], 0.5, mats.props.white, 40); k.cyl([0, 0, 0.06], [0, 0, 0.09], 0.3, mats.props.metal, 32); k.cyl([-0.18, 0, 0.11], [0.18, 0, 0.11], 0.02, mats.props.metal); k.pop(); return k.build('eva-hatch'); })();
   R.scene.add(hatchDoor);
   const dropMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0.0, transparent: true, opacity: 0.45, envMapIntensity: 2.5 });
-  props.floating.push(...medicalItems(mats.props)); const storyProps = buildHarmonyStory(mats), burst = buildBurst(mats); storyProps.root.add(burst.root); storyProps.materials.push(...burst.materials); const labProps = buildLabStory(mats); labProps.root.visible = labProps.watch.visible = false; storyProps.root.add(labProps.root); storyProps.materials.push(...labProps.materials); const unityProps = buildUnityStory(mats); unityProps.root.visible = false; storyProps.root.add(unityProps.root); const nodeProps = buildNodeStory(mats, station); nodeProps.root.visible = false; storyProps.root.add(nodeProps.root); storyProps.materials.push(...nodeProps.materials); R.scene.add(storyProps.root);
+  props.floating.push(...medicalItems(mats.props)); const storyProps = buildHarmonyStory(mats), burst = buildBurst(mats); storyProps.root.add(burst.root); storyProps.materials.push(...burst.materials); const labProps = buildLabStory(mats); labProps.root.visible = labProps.watch.visible = false; storyProps.root.add(labProps.root); storyProps.materials.push(...labProps.materials); const unityProps = buildUnityStory(mats); unityProps.root.visible = false; storyProps.root.add(unityProps.root); const nodeProps = buildNodeStory(mats, station); nodeProps.root.visible = false; storyProps.root.add(nodeProps.root); storyProps.materials.push(...nodeProps.materials); const podProps = buildPod(mats); podProps.root.visible = false; R.scene.add(podProps.root); storyProps.materials.push(...podProps.materials); R.scene.add(storyProps.root);
   const floating = new FloatingObjects(R.scene, [...station.colliders, hatchBox], props.floating, { dropletMaterial: dropMat, seedRng: new RNG(77), useWorker: !params.has('noworker') });
   for (const f of props.floating) { f.object.position.set(...f.p); f.object.quaternion.fromArray(f.q); R.scene.add(f.object); }
   const sys = createSystems();
@@ -194,7 +195,7 @@ async function main() {
   const choose = (label, note, run) => { const b = document.createElement('button'); b.type = 'button'; b.append(label, Object.assign(document.createElement('span'), { textContent: note })); b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); chosen = true; run(); lockCursor(); }); menu.append(b); };
   const fillMenu = () => {
     menu.replaceChildren(); const at = saved(), going = story?.active;
-    if (!going && at && at !== '1.1') choose('Continue the story', `Chapter ${at[0]}, part ${at.slice(2)} of ${{ 1: 5, 2: 3, 3: 2, 4: 3, 5: 1, 6: 2 }[at[0]]}`, () => play(at));
+    if (!going && at && at !== '1.1') choose('Continue the story', `Chapter ${at[0]}, part ${at.slice(2)} of ${{ 1: 5, 2: 3, 3: 2, 4: 3, 5: 1, 6: 2, 7: 2 }[at[0]]}`, () => play(at));
     choose(going || (at && at !== '1.1') ? 'Start chapter 1 again' : 'Story: chapter 1', going ? 'From the beginning' : 'Wake up on the station', () => play('1.1'));
     if (!chosen || going) choose('Explore freely', 'The whole station and a spacewalk', () => { const was = story.active; story.stop(); if (was) player.spawn(station.spawn.p, station.spawn.lookAt); guide.set(true); interaction.notify('The marker leads to the Cupola, the best view of the Earth. G hides it.', 7000); });
   };
@@ -232,10 +233,11 @@ async function main() {
   const glassMeshes = [];
   built.root.traverse((o) => { if (o.material === glass) { glassMeshes.push(o); o.layers.set(GLASS_LAYER); } });
   storyProps.root.visible = false; // the live rays only know what is always there
-  const loose = (o) => o.material === glass || o.material === dropMat || floating.items.some((f) => { let p = o; while (p && p !== f.object) p = p.parent; return !!p; });
+  const vehicleHatch = built.root.getObjectByName('harmony|vehiclehatch'); // the story opens it
+  const loose = (o) => o.material === glass || o === vehicleHatch || o.material === dropMat || floating.items.some((f) => { let p = o; while (p && p !== f.object) p = p.parent; return !!p; });
   const doorShown = hatchDoor.visible; hatchDoor.visible = false; const fixed = R.rays ? R.rays.build(R.scene, loose).then(() => R.rays.tree) : treeOf(R.scene, loose); hatchDoor.visible = doorShown;
   if (body) { // what the hands feel: everything drawn, the panes, the airlock's door, and the story's furniture while it is there
-    const solid = new Solid(); for (const g of glassMeshes) solid.addMeshes(g); solid.addMeshes(hatchDoor, { on: () => hatchDoor.visible }); const S = storyProps, there = () => S.root.visible, moving = [S.door, S.beads, S.fan, ...S.turns, S.knot, burst.root, labProps.root, unityProps.root, nodeProps.root], under = (o) => { while (o) { if (moving.includes(o)) return true; o = o.parent; } return false; };
+    const solid = new Solid(); for (const g of glassMeshes) solid.addMeshes(g); solid.addMeshes(hatchDoor, { on: () => hatchDoor.visible }); solid.addMeshes(vehicleHatch, { on: () => vehicleHatch.visible }); solid.addMeshes(podProps.root, { on: () => podProps.root.visible, skip: (o) => /pod-door|pod-lever|pod-belts/.test(o.name + (o.parent?.name ?? '')) || o.material.transparent }); solid.addMeshes(podProps.door, { moving: true, on: () => podProps.root.visible }); const S = storyProps, there = () => S.root.visible, moving = [S.door, S.beads, S.fan, ...S.turns, S.knot, burst.root, labProps.root, unityProps.root, nodeProps.root], under = (o) => { while (o) { if (moving.includes(o)) return true; o = o.parent; } return false; };
     solid.addMeshes(S.root, { on: there, skip: under }); solid.addMeshes(S.door, { moving: true, on: there }); api.solid = solid; solid.ready = fixed.then((t) => { solid.add(t.T, t.N); body.solid = solid; });
   }
   const dust = createDust(); R.scene.add(dust.mesh);
@@ -250,7 +252,7 @@ async function main() {
   // two lights the story borrows, always in the scene so nothing has to be compiled again: the fire's glow and the Sun through a porthole
   const fire = new THREE.PointLight(0xff6a1c, 0, 6, 2), beam = new THREE.SpotLight(0xfff1dd, 0, 9, 0.12, 0.12, 0); fire.name = 'fire'; beam.name = 'beam'; R.scene.add(fire, beam, beam.target);
   if (body) { const solid = api.solid; body.fig.bone.twistR.add(labProps.watch); labProps.watch.position.copy(body.fig.bone.handR.position); /* on the forearm, so that bending the wrist leaves it in place */ solid.addMeshes(labProps.root, { on: () => story?.active }); solid.addMeshes(nodeProps.root, { on: () => story?.active, skip: (o) => /shutter|unit-|straps|tag|crank-handle/.test(o.name + (o.parent?.name ?? '')) }); solid.addMeshes(unityProps.root, { on: () => story?.active && unityProps.root.visible, skip: (o) => /frost/.test(o.name) }); solid.addMeshes(burst.root, { on: () => story?.active && burst.root.visible, skip: (o) => /fire|sparks|drops|crumbs|lights/.test(o.name) }); }
-  const passProps = buildPass(burst, exterior, station.cupolaCenter, mats); R.scene.add(passProps.root); story = new StoryHost({ mats, setFov: (v) => { if (Math.abs(R.camera.fov - v) > 0.01) { R.camera.fov = v; R.camera.updateProjectionMatrix(); } }, labProps, mei, unityProps, ines, nodeProps, passProps, cities: earth.uniforms.uCityLight, burst, fire, beam, hud: document.getElementById('hud'), props: storyProps, floating, interaction, station, colliders: [...station.colliders, hatchBox], player, body, audio, clock, camera: R.camera, grade: R.grade, lamp: spacewalk.lamp, lampLent: () => spacewalk.walk.suited,
+  const passProps = buildPass(burst, exterior, station.cupolaCenter, mats); R.scene.add(passProps.root); story = new StoryHost({ mats, setFov: (v) => { if (Math.abs(R.camera.fov - v) > 0.01) { R.camera.fov = v; R.camera.updateProjectionMatrix(); } }, labProps, mei, unityProps, ines, nodeProps, passProps, podProps, vehicleHatch, cities: earth.uniforms.uCityLight, burst, fire, beam, hud: document.getElementById('hud'), props: storyProps, floating, interaction, station, colliders: [...station.colliders, hatchBox], player, body, audio, clock, camera: R.camera, grade: R.grade, lamp: spacewalk.lamp, lampLent: () => spacewalk.walk.suited,
     setTime: (t) => { clock.setTime(t); envDirty = true; }, resetExposure: () => { if (R.taa) R.taa.reset = true; R.exposure.reset = true; } });
 
   // ---- HUD (minimal for now)
@@ -295,8 +297,8 @@ async function main() {
     return o;
   };
 
-  const zoneAt = (p) => station.zones.find((z) => p.x >= z.min[0] && p.x <= z.max[0] && p.y >= z.min[1] - 0.5 && p.y <= z.max[1] && p.z >= z.min[2] && p.z <= z.max[2]);
-  const nearZone = (p) => station.zones.some((z) => ['x', 'y', 'z'].every((k, i) => p[k] > z.min[i] - 0.8 && p[k] < z.max[i] + 0.8)); // doorways lie between zones
+  const zoneAt = (p) => (story?.room(p) && station.zones.find((z) => z.id === story.room(p))) || station.zones.find((z) => p.x >= z.min[0] && p.x <= z.max[0] && p.y >= z.min[1] - 0.5 && p.y <= z.max[1] && p.z >= z.min[2] && p.z <= z.max[2]);
+  const nearZone = (p) => !!story?.room(p) || station.zones.some((z) => ['x', 'y', 'z'].every((k, i) => p[k] > z.min[i] - 0.8 && p[k] < z.max[i] + 0.8)); // doorways lie between zones
   let envDirty = false, frame = 0, last = performance.now(), time = 0, fpsAvg = 60, lastSunDir = new THREE.Vector3();
   const step = (dt) => {
     time += dt;
@@ -308,7 +310,7 @@ async function main() {
     const open = spacewalk.walk.hatchOpen;
     hatchDoor.visible = !open;
     if (!eva) player.world = open ? worldOpen : worldClosed;
-    story.update(dt); if (story.active && story.world && !eva && (!story.ch.freed || (player.pos.x < 5 && player.pos.z < 1.6))) player.world = story.world; // once the way is free, the airlock works as usual
+    story.update(dt); if (story.active && story.world && !eva && (!story.ch.freed || story.whole || (player.pos.x < 5 && player.pos.z < 1.6))) player.world = story.world; // once the way is free, the airlock works as usual
     const hp = station.evaHatch.p, P = player.pos;
     const nearAxis = Math.hypot(P.x - hp[0], P.y - hp[1]) < 0.55;
     if (!eva && open && P.z > hp[2] + 0.35) setEva(true);
