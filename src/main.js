@@ -105,7 +105,7 @@ async function main() {
   };
 
   // ---- Earth and sky
-  const earth = createEarth({ textures: tex, noise, quality });
+  const earth = createEarth({ textures: tex, noise, quality, gl: R.gl });
   const sky = createSky({ noise, quality });
   sky.setTextures(tex);
   R.spaceScene.add(sky.group, earth.group);
@@ -307,6 +307,8 @@ async function main() {
     exposureInfo() { return R.exposure.readExposure(R.gl); },
     stats() { const i = R.info.render; return { fps: fpsAvg, gpuMs: R.timer.last, calls: i.calls, triangles: i.triangles, scale: R.renderScale, pixelRatio: R.pixelRatio, w: R.width, h: R.height }; },
     captureEnv, probes,
+    /** Draw until every sharp Earth tile in view has arrived. */
+    async loadEarth() { for (let i = 0; i < 400 && earth.tiles && !earth.tiles.settled(earth.uniforms.uCamObj.value); i++) { step(0); await new Promise((r) => setTimeout(r, 15)); } },
   });
 }
 

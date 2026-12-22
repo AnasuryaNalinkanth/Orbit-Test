@@ -698,7 +698,7 @@ function detailMaps() {
 // ============================================================================
 const jobs = { earth, moon, rackwall: rackWall, station: () => { rackWall(); deck(); standoff(); bulkhead(); cupolaFrame(); mli(); fabric(); metal(); solar(); detailMaps(); rail(); }, surfaces: () => { deck(); standoff(); bulkhead(); rail(); }, rail };
 for (const [name, fn] of Object.entries(jobs)) {
-  if (ONLY ? !ONLY.includes(name) : ['rackwall', 'surfaces', 'rail'].includes(name)) continue; // parts of 'station', for quick partial runs
+  if (ONLY ? !ONLY.includes(name) : ['earth', 'rackwall', 'surfaces', 'rail'].includes(name)) continue; // the Earth now comes from make-earth.mjs; // parts of 'station', for quick partial runs
   log(`== ${name}`);
   fn();
 }

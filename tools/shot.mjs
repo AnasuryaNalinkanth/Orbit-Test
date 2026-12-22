@@ -19,10 +19,11 @@ if (err) { console.log(logs.join('\n')); console.error(err); process.exit(1); }
 const gpu = await page.evaluate(() => { const gl = window.__iss.R.gl.getContext(); const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : '?'; });
 console.log('GPU:', gpu);
 for (const s of shots) {
-  await page.evaluate((s) => {
+  await page.evaluate(async (s) => {
     const a = window.__iss; a.manual = true;
     a.poseTime(s);
     a.setPose(s.p, s.look, s.fov);
+    await a.loadEarth();
     a.resetExposure();
     a.renderFrames(s.frames ?? 40, 1 / 30);
   }, s);

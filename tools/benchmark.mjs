@@ -24,7 +24,7 @@ for (const [label, w, h] of sizes) for (const q of presets) {
   for (const s of shots) {
     const r = await page.evaluate(async ({ s, n }) => {
       const a = window.__iss; a.manual = true;
-      a.poseTime(s);
+      a.poseTime(s); await a.loadEarth();
       a.setPose(s.p, s.look, s.fov);
       const raf = () => new Promise(requestAnimationFrame);
       for (let i = 0; i < 20; i++) { a.renderFrames(1, 1 / 60); await raf(); }
