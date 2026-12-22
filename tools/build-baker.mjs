@@ -23,7 +23,9 @@ export function buildBaker() {
   fs.mkdirSync(path.dirname(EXE), { recursive: true });
   const cxx = compiler();
   const env = { ...process.env, PATH: path.isAbsolute(cxx) ? path.dirname(cxx) + path.delimiter + process.env.PATH : process.env.PATH };
-  execFileSync(cxx, ['-O3', '-march=native', '-std=c++17', '-pthread', '-static', path.join(ROOT, 'baker', 'pathtracer.cpp'), '-o', EXE], { stdio: 'inherit', env });
+  execFileSync(cxx, ['-O3', '-march=native', '-std=c++17', '-pthread', '-static',
+    ...(process.platform === 'win32' ? ['-Wa,-muse-unaligned-vector-move'] : []), // GCC on Windows does not keep the stack aligned for AVX: random crashes
+    path.join(ROOT, 'baker', 'pathtracer.cpp'), '-o', EXE], { stdio: 'inherit', env });
   return EXE;
 }
 
