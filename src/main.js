@@ -232,8 +232,8 @@ async function main() {
     const now = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     fpsAvg += (1 / Math.max(dt, 1e-4) - fpsAvg) * 0.05;
+    adapt(dt); // before drawing: resizing clears the canvas
     step(dt);
-    adapt(dt);
     const zone = zoneAt(R.camera.position);
     zoneEl.textContent = eva ? 'EVA — outside the station' : zone ? zone.name : '';
     if (showProf) {

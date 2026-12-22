@@ -11,9 +11,9 @@ export const ATLAS_PAD = 2;
 
 /** Material tiling (metres per texture repeat) and texture-space offsets. */
 export const MATERIAL_TILING = {
-  rackwall: { su: 4.2, sv: 2.1, ov: 0.5 },
+  rackwall: { su: 8.4, sv: 2.1, ov: 0.5 },
   deck: { su: 2.1, sv: 2.1, ov: 0.5 },
-  overhead: { su: 4.2, sv: 2.1, ov: 0.5 },
+  overhead: { su: 8.4, sv: 2.1, ov: 0.5 },
   standoff: { su: 2.1, sv: 2.1, ov: 0 },
   bulkhead: { su: 2.1, sv: 2.1, ov: 0.5 },
   tunnel: { su: 2.1, sv: 2.1, ov: 0.5 },
@@ -66,12 +66,14 @@ export function buildSurfaceMeshes(station, { density = LIGHTMAP_DENSITY, atlasW
     const faces = ShapeUtils.triangulateShape(contour, holes);
     const pts2 = [...s.outer, ...s.holes.flat()];
     const n = pts2.length;
+    // rack labels read upright: turn the texture half way round where its up axis points at the deck
+    const turn = s.mat === 'rackwall' && s.ey[1] < 0 ? -1 : 1;
     const positions = new Float32Array(n * 3), normals = new Float32Array(n * 3), uvs = new Float32Array(n * 2), uv1s = new Float32Array(n * 2);
     const tile = MATERIAL_TILING[s.mat] || { su: 2, sv: 2, ov: 0 };
     for (let i = 0; i < n; i++) {
       const P = surfacePoint(s, pts2[i]);
       positions.set(P, i * 3); normals.set(s.n, i * 3);
-      uvs[i * 2] = pts2[i][0] / tile.su; uvs[i * 2 + 1] = pts2[i][1] / tile.sv + tile.ov;
+      uvs[i * 2] = turn * pts2[i][0] / tile.su; uvs[i * 2 + 1] = turn * pts2[i][1] / tile.sv + tile.ov;
       if (chart) {
         uv1s[i * 2] = (chart.x + ATLAS_PAD + (pts2[i][0] - chart.x0) * density) / atlas.width;
         uv1s[i * 2 + 1] = (chart.y + ATLAS_PAD + (pts2[i][1] - chart.y0) * density) / atlas.height;

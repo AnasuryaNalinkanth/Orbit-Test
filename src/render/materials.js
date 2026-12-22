@@ -61,11 +61,11 @@ const SUN_LIGHTS = (() => {
  * @param opts   { probes, detailScale, detailStrength, smudge, lightmapped }
  */
 export function patchMaterial(mat, opts = {}) {
-  const { probes = !mat.lightMap, exterior = false, detailScale = 6, detailStrength = 0.35, smudge = 0.5 } = opts;
+  const { probes = !mat.lightMap, exterior = false, detailScale = [6, 6], detailStrength = 0.12, smudge = 0.5 } = opts;
   mat.onBeforeCompile = (shader) => {
     if (exterior) shader.defines = { ...shader.defines, EXTERIOR: '' };
     Object.assign(shader.uniforms, lighting, {
-      uDetailScale: { value: detailScale }, uDetailStrength: { value: detailStrength }, uSmudgeAmt: { value: smudge },
+      uDetailScale: { value: new THREE.Vector2(...detailScale) }, uDetailStrength: { value: detailStrength }, uSmudgeAmt: { value: smudge },
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorldP;\nvarying vec2 vDetailUv;')
@@ -81,7 +81,7 @@ export function patchMaterial(mat, opts = {}) {
       .replace('#include <common>', `#include <common>
         varying vec3 vWorldP; varying vec2 vDetailUv;
         uniform vec3 uEarthshine, uProbeMin, uProbeSize, uAmbientFallback;
-        uniform float uProbeOn, uLightScale, uDetailScale, uDetailStrength, uSmudgeAmt;
+        uniform float uProbeOn, uLightScale, uDetailStrength, uSmudgeAmt; uniform vec2 uDetailScale;
         uniform highp sampler3D uProbe0, uProbe1, uProbe2, uProbe3;
         uniform sampler2D uDetail, uSmudge, uAO; uniform float uAoOn;
         #ifndef EXTERIOR
@@ -123,8 +123,9 @@ export function patchMaterial(mat, opts = {}) {
       .replace('#include <normal_fragment_maps>', `
         #ifdef USE_NORMALMAP_TANGENTSPACE
           vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
-          vec3 detN = texture2D( uDetail, vDetailUv * uDetailScale ).xyz * 2.0 - 1.0;
-          mapN.xy = mapN.xy * normalScale + detN.xy * uDetailStrength;
+          // two layers: soft unevenness, and a fine grain that mip-mapping removes with distance
+          vec2 det = ( texture2D( uDetail, vDetailUv * uDetailScale ).xy + 1.6 * texture2D( uDetail, vDetailUv.yx * uDetailScale.yx * 5.3 ).xy ) * 2.0 - 2.6;
+          mapN.xy = mapN.xy * normalScale + det * uDetailStrength;
           normal = normalize( tbn * mapN );
         #else
           #include <normal_fragment_maps>
@@ -138,6 +139,10 @@ export function patchMaterial(mat, opts = {}) {
         { vec3 du = dFdx( normal ), dv = dFdy( normal );
           float k = min( 0.5 * ( dot( du, du ) + dot( dv, dv ) ), 0.18 );
           material.roughness = sqrt( sqrt( saturate( pow4( material.roughness ) + k ) ) ); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        #ifdef USE_EMISSIVEMAP
+          totalEmissiveRadiance *= diffuseColor.rgb / max( max( diffuseColor.r, diffuseColor.g ), max( diffuseColor.b, 0.01 ) ); // lamps glow in their own colour
+        #endif`)
       .replace('#include <lights_fragment_begin>', SUN_LIGHTS)
       // occlusion dims ambient light only, never direct sun
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
@@ -173,7 +178,7 @@ export function createStationMaterials(tex, lightmap) {
   };
   const lm = (m) => { if (lightmap) { m.lightMap = lightmap; m.lightMapIntensity = 1; } return m; };
   const M = {
-    rackwall: lm(std('rackwall', { emissiveMap: tex.rackwallEmissive, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 3.0 })),
+    rackwall: lm(std('rackwall', { emissiveMap: tex.rackwallEmissive, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.9 })),
     overhead: lm(std('rackwall')),
     deck: lm(std('deck')),
     standoff: lm(std('standoff')),
@@ -183,7 +188,8 @@ export function createStationMaterials(tex, lightmap) {
     vehiclehatch: lm(std('metal', { color: new THREE.Color(0.85, 0.86, 0.88) })),
     cupolaFrame: lm(std('cupolaframe')),
   };
-  for (const [k, m] of Object.entries(M)) patchMaterial(m, { detailScale: k === 'cupolaFrame' ? 3 : 6, smudge: k === 'cupolaFrame' ? 0.8 : 0.4 });
+  const DETAIL = { rackwall: [28, 7], overhead: [28, 7], cupolaFrame: [3.3, 3.3] }; // one repeat every 30 cm
+  for (const [k, m] of Object.entries(M)) patchMaterial(m, { detailScale: DETAIL[k] ?? [7, 7], smudge: k === 'cupolaFrame' ? 0.8 : 0.4 });
   // materials for dressing/props (probe-lit)
   const P = {
     white: std('bulkhead'),

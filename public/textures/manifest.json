@@ -204,35 +204,35 @@
     },
     {
       "name": "rackwall_albedo.png",
-      "width": 2048,
-      "height": 1024,
+      "width": 8192,
+      "height": 2048,
       "channels": 3,
-      "bytes": 196824,
-      "sha256": "48248732173f4cc49aae40e2f01ac78280afa27ea1f548b217e7d574d4424f75"
+      "bytes": 1706820,
+      "sha256": "4bc89352277a78a25d74b9e9e1aa62233952e15e9b015e2152f8b6ccb2525f58"
     },
     {
       "name": "rackwall_emissive.png",
-      "width": 2048,
-      "height": 1024,
+      "width": 8192,
+      "height": 2048,
       "channels": 1,
-      "bytes": 3906,
-      "sha256": "4bfc4db7302419ad16c596f319fb36adc7bb1df256f3405beb709852e9124380"
+      "bytes": 24585,
+      "sha256": "6975fe072a66af290aec54fdfb3b25b4788b2c6d0f4de53b9344ec7e5d52fbac"
     },
     {
       "name": "rackwall_normal.png",
-      "width": 2048,
-      "height": 1024,
+      "width": 8192,
+      "height": 2048,
       "channels": 3,
-      "bytes": 119775,
-      "sha256": "f9eefd4161dea074cd97cc1834e584a6cdf94175820b5ee785009943eb5a71c4"
+      "bytes": 4656847,
+      "sha256": "c17dd33bc7c163cb83d44fe6085eed13a73b4dd6d030bbd81a2da1b828f5872a"
     },
     {
       "name": "rackwall_orm.png",
-      "width": 2048,
-      "height": 1024,
+      "width": 8192,
+      "height": 2048,
       "channels": 3,
-      "bytes": 327788,
-      "sha256": "cbd3667b08000a5627a2caf65467c363a8305e7c493bb9a28bbe11a8e6aeb6e6"
+      "bytes": 3130471,
+      "sha256": "650814734141835cb70db576d683f24db9d8348087262b19960f695dd3bd580f"
     },
     {
       "name": "smudge.png",

@@ -13,6 +13,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { writePNG } from './png.mjs';
+import { paintRacks } from './rack-paint.mjs';
 import { Noise3, clamp, smoothstep } from '../src/core/noise.js';
 import { RNG } from '../src/core/rng.js';
 import { LAND, WATER, MOUNTAINS, DESERTS, FORESTS, CITIES, POPULATED } from '../src/scene/earthData.js';
@@ -511,73 +512,11 @@ function textLines(p, rng, x, y, w, h, color) {
 }
 
 function rackWall() {
-  const BW = FAST ? 256 : 512, W = BW * 4, H = BW * 2; // 4 bays of 1.05 m × 2.1 m
-  const rng = new RNG(SEED + 31), nz = new Noise3(SEED + 32);
+  const H = FAST ? 1024 : 2048, W = H * 4; // 8 bays of 1.05 m x 2.1 m
+  const nz = new Noise3(SEED + 32);
   const p = new Paint(W, H, { albedo: lin(0.83, 0.83, 0.80), rough: 0.55 });
-  const s = BW / 512;
-  const designs = ['system', 'stowage', 'experiment', 'utility'];
-  for (let b = 0; b < 4; b++) {
-    const x0 = b * BW, design = designs[b];
-    // rack posts
-    p.rect(x0, 0, 10 * s, H, { albedo: lin(0.70, 0.71, 0.72), metal: 0.8, rough: 0.4, height: 1.5 });
-    p.rect(x0 + BW - 10 * s, 0, 10 * s, H, { albedo: lin(0.70, 0.71, 0.72), metal: 0.8, rough: 0.4, height: 1.5 });
-    for (let yy = 20; yy < H; yy += 48 * s) { p.screw(x0 + 5 * s, yy, 3 * s); p.screw(x0 + BW - 5 * s, yy, 3 * s); }
-    let y = 0;
-    while (y < H) {
-      const hts = design === 'stowage' ? [140, 200, 260] : [60, 90, 120, 180, 240];
-      let dh = Math.round(rng.pick(hts) * s); if (y + dh > H) dh = H - y;
-      const x = x0 + 12 * s, w = BW - 24 * s;
-      let kind = rng.pick(design === 'system' ? ['faceplate', 'panel', 'panel', 'vent'] : design === 'stowage' ? ['cloth', 'cloth', 'panel'] : design === 'experiment' ? ['faceplate', 'panel', 'panel', 'blue'] : ['connectors', 'panel', 'vent', 'faceplate']);
-      if (dh < 70 * s && kind === 'cloth') kind = 'panel';
-      // drawer face
-      const tone = kind === 'faceplate' ? lin(0.44, 0.45, 0.47) : kind === 'blue' ? lin(0.33, 0.43, 0.58) : kind === 'cloth' ? lin(0.80, 0.77, 0.68) : lin(0.84 + rng.range(-0.04, 0.03), 0.84, 0.81);
-      p.rect(x, y, w, dh, { albedo: tone, height: kind === 'cloth' ? 2.5 : 1, rough: kind === 'faceplate' ? 0.45 : kind === 'cloth' ? 0.9 : 0.5, metal: 0 });
-      p.frame(x, y, w, dh, 2 * s, { albedo: lin(0.3, 0.3, 0.3), height: -1 }); // seam
-      if (kind === 'cloth') {
-        for (let yy = y + 3; yy < y + dh - 3; yy += 3) for (let xx = x + 3; xx < x + w - 3; xx += 3) if (((xx + yy) >> 1) & 1) p.px(xx, yy, { dh: 0.25 });
-        p.rect(x + w * 0.1, y + dh * 0.45, w * 0.8, 10 * s, { albedo: lin(0.75, 0.73, 0.66), dh: 0.8 }); // strap
-        p.rect(x + w * 0.42, y + dh * 0.4, 30 * s, 22 * s, { albedo: lin(0.65, 0.66, 0.67), metal: 1, rough: 0.35, dh: 1.4 }); // buckle
-        p.rect(x + 10 * s, y + 8 * s, 60 * s, 26 * s, { albedo: lin(0.96, 0.96, 0.94), dh: 0.3 }); // label
-        textLines(p, rng, x + 10 * s, y + 8 * s, 60 * s, 26 * s, lin(0.1, 0.1, 0.12));
-      } else {
-        // fasteners at corners
-        for (const [fx, fy] of [[8, 8], [w - 8, 8], [8, dh - 8], [w - 8, dh - 8]]) if (dh > 30) p.screw(x + fx * s, y + fy * s, 3.2 * s);
-        if (kind === 'panel' || kind === 'blue') {
-          const hy = y + dh / 2;
-          for (const hx of [x + 26 * s, x + w - 26 * s]) {
-            p.rect(hx - 4 * s, hy - 22 * s, 8 * s, 44 * s, { albedo: lin(0.55, 0.56, 0.58), metal: 1, rough: 0.3, dh: 3 });
-          }
-          if (rng.chance(0.8)) { const lw = rng.int(50, 130) * s, lh = rng.int(14, 28) * s; const lx = x + w / 2 - lw / 2, ly = y + 10 * s; p.rect(lx, ly, lw, lh, { albedo: rng.chance(0.2) ? lin(0.95, 0.83, 0.25) : lin(0.97, 0.97, 0.95), dh: 0.2 }); textLines(p, rng, lx, ly, lw, lh, lin(0.08, 0.08, 0.1)); }
-        }
-        if (kind === 'faceplate' || kind === 'connectors') {
-          const n = rng.int(3, 10);
-          for (let i = 0; i < n; i++) {
-            const cx = x + rng.range(20, w - 20) , cy = y + rng.range(14, Math.max(15, dh - 14)), r = rng.range(5, 11) * s;
-            p.disc(cx, cy, r, { albedo: lin(0.55, 0.55, 0.57), metal: 1, rough: 0.35 }, 2);
-            p.disc(cx, cy, r * 0.55, { albedo: lin(0.05, 0.05, 0.05) }, -1);
-          }
-          // switches and LEDs
-          for (let i = 0; i < rng.int(2, 8); i++) {
-            const cx = x + rng.range(15, w - 15), cy = y + rng.range(10, Math.max(11, dh - 10));
-            if (rng.chance(0.5)) { p.rect(cx, cy, 4 * s, 10 * s, { albedo: lin(0.7, 0.7, 0.7), metal: 1, dh: 2 }); p.disc(cx + 2 * s, cy - 6 * s, 6 * s, { albedo: lin(0.3, 0.3, 0.3) }, 0.5); }
-            else { const led = rng.pick([lin(0.1, 0.9, 0.2), lin(0.95, 0.6, 0.05), lin(0.9, 0.1, 0.05), lin(0.2, 0.5, 1)]); p.disc(cx, cy, 2.4 * s, { albedo: led, emis: 1, rough: 0.2 }, 0.6); }
-          }
-          if (rng.chance(0.7)) { const lw = 70 * s, lh = 16 * s; p.rect(x + 14 * s, y + 6 * s, lw, lh, { albedo: lin(0.92, 0.92, 0.9) }); textLines(p, rng, x + 14 * s, y + 6 * s, lw, lh, lin(0.05, 0.05, 0.05)); }
-        }
-        if (kind === 'vent') {
-          for (let yy = y + 10 * s; yy < y + dh - 10 * s; yy += 6 * s) p.rect(x + 20 * s, yy, w - 40 * s, 3 * s, { albedo: lin(0.12, 0.12, 0.13), dh: -1.5 });
-        }
-      }
-      // white Velcro patches — everywhere on real station surfaces
-      for (let i = 0; i < rng.int(0, 3); i++) {
-        const vx = x + rng.range(10, w - 40), vy = y + rng.range(5, Math.max(6, dh - 30)), vs = rng.range(14, 28) * s;
-        p.rect(vx, vy, vs, vs * rng.range(0.6, 1.4), { albedo: lin(0.93, 0.93, 0.9), rough: 0.95, dh: 0.6 });
-      }
-      y += dh;
-    }
-  }
-  p.noiseTint(nz, 6, 0.05); p.noiseTint(nz, 40, 0.025);
-  p.roughNoise(nz, 20, 0.08);
+  paintRacks(p, new RNG(SEED + 31), nz);
+  p.noiseTint(nz, 8, 0.05, 3); p.roughNoise(nz, 40, 0.07);
   p.save('rackwall', 0.9, { emissive: true });
 }
 
@@ -720,9 +659,9 @@ function detailMaps() {
 }
 
 // ============================================================================
-const jobs = { earth, moon, station: () => { rackWall(); deck(); standoff(); bulkhead(); cupolaFrame(); mli(); fabric(); metal(); solar(); detailMaps(); } };
+const jobs = { earth, moon, rackwall: rackWall, station: () => { rackWall(); deck(); standoff(); bulkhead(); cupolaFrame(); mli(); fabric(); metal(); solar(); detailMaps(); } };
 for (const [name, fn] of Object.entries(jobs)) {
-  if (ONLY && !ONLY.includes(name)) continue;
+  if (ONLY ? !ONLY.includes(name) : name === 'rackwall') continue; // rackwall is also part of 'station'
   log(`== ${name}`);
   fn();
 }
