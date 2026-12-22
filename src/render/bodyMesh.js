@@ -86,6 +86,14 @@ function skinShader(s) {
   swap('reflectedLight.indirectDiffuse *= sao;', 'reflectedLight.indirectDiffuse *= pow( vec3( sao ), vec3( 0.55, 0.9, 1.0 ) ); // and creases glow red instead of going grey');
 }
 
+/** Light bounced off the white suit around it: without this, small parts in the chest's shade go black. */
+export function filled(material) {
+  const prev = material.onBeforeCompile, key = material.customProgramCacheKey?.() ?? '';
+  material.onBeforeCompile = (s, r) => { prev?.call(material, s, r); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSuitFill;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uSuitFill;'); };
+  material.customProgramCacheKey = () => key + ':filled';
+  return material;
+}
+
 /** Vertex tint is stored as sqrt(colour / 4) so it can brighten as well as darken. */
 export function tinted(material) {
   const prev = material.onBeforeCompile, key = material.customProgramCacheKey?.() ?? '';
@@ -96,7 +104,7 @@ export function tinted(material) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint; varying vec3 vRest;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 4.0 * vTint.rgb * vTint.rgb;');
     if (material.userData.kind === 'skin') skinShader(s);
     if (material.userData.kind === 'metalMask') s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n#ifdef EXTERIOR\nuniform float uSuitFill;\n#endif')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef EXTERIOR\ntotalEmissiveRadiance += diffuseColor.rgb * uSuitFill;\n#endif').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vTint.a; roughnessFactor = mix(roughnessFactor, 0.32, vTint.a);'); // bare metal rings on cloth
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef EXTERIOR\ntotalEmissiveRadiance += diffuseColor.rgb * uSuitFill;\n#endif').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nfloat gRub = 1.0 - smoothstep(0.1, 0.3, abs(vTint.a - 0.5)); metalnessFactor = smoothstep(0.78, 0.95, vTint.a); roughnessFactor = mix(mix(roughnessFactor, 0.44, gRub), 0.32, metalnessFactor);'); // 0.5 marks rubber, 1 bare metal
   };
   material.customProgramCacheKey = () => key + ':tinted:' + (material.userData.kind ?? '');
   return material;

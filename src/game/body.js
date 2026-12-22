@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { EYE, LENGTH, joint } from '../scene/skeleton.js';
 import { HAND_BASIS, GRIPS, mixGrip, poseFingers } from './pose.js';
-import { createFigure, tinted } from '../render/bodyMesh.js';
+import { createFigure, filled, tinted } from '../render/bodyMesh.js';
+import { createChestUnit } from '../render/chestUnit.js';
 import { packColour } from '../render/raytrace.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
@@ -53,7 +54,12 @@ export function createBodyMaterials(patch) {
   // white suit cloth, once for the cabin's light and once for sun and Earth
   const suit = (exterior) => { const m = patch(new THREE.MeshPhysicalMaterial({ color: 0xc9c9c4, roughness: 0.82, sheen: 0.25, sheenRoughness: 0.7, sheenColor: new THREE.Color(0.35, 0.35, 0.36) }), { probes: true, exterior, smudge: 0, detailStrength: 0.16 }); m.userData.kind = 'metalMask'; return tinted(m); };
   const suitIn = suit(false), suitOut = suit(true);
-  return { suit: suitIn, gloves: suitIn, helmet: head, suitOut, skin, shirt: cloth(0x47566d, 0x4c5a6c), trousers: cloth(0x776d58, 0x6a6457), socks: cloth(0x9a9b9c, 0x777777), head };
+  // hard parts of the chest unit, in both lights
+  const unit = (exterior) => {
+    const p = (o, opt) => { const m = patch(new THREE.MeshPhysicalMaterial(o), { probes: true, exterior, smudge: 0.2, detailStrength: 0.03, ...opt }); return exterior ? filled(m) : m; };
+    return { metal: p({ color: 0xb4b7ba, roughness: 0.4, metalness: exterior ? 0.45 : 0.9 }) /* outside there is mostly black to reflect */, dark: p({ color: 0x1b1c1f, roughness: 0.48 }), red: p({ color: 0x9c1b14, roughness: 0.42 }), printed: (map) => p({ map, roughness: 0.55 }), screen: (map) => p({ color: 0x050505, roughness: 0.12, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: exterior ? 14 : 1.6 }) };
+  };
+  return { suit: suitIn, gloves: suitIn, helmet: head, suitOut, unitIn: unit(false), unitOut: unit(true), skin, shirt: cloth(0x47566d, 0x4c5a6c), trousers: cloth(0x776d58, 0x6a6457), socks: cloth(0x9a9b9c, 0x777777), head };
 }
 
 const hex = (h) => packColour(...new THREE.Color(h).toArray()), LIMB = { suit: hex(0xc9c9c4), shirt: hex(0x47566d), skin: hex(0xc09c88), trousers: hex(0x776d58), socks: hex(0x9a9b9c) };
@@ -67,6 +73,7 @@ export class Body {
     Object.assign(this, { player, camera, floating, materials });
     this.fig = createFigure(parts, materials);
     this.root = this.fig.root;
+    if (materials.unitIn) this.unit = createChestUnit(this.fig.bone.chest, materials.unitIn, materials.unitOut);
     this.frame = Q(); this.tilt = 0.6; this.legs = [0.6, 0.5, 0.9]; this.want = LEGS[1]; this.pitch = 0; this.legTry = 0;
     this.sway = V(); this.lean = V(); this.time = 0; this.started = false;
     this.next = 'R'; this.press = null; this.fold = 0;
@@ -79,7 +86,7 @@ export class Body {
   }
 
   /** Station clothes or the spacesuit. */
-  setSuit(on) { this.suit = on; for (const [n, m] of Object.entries(this.fig.meshes)) m.visible = SUIT_PARTS.includes(n) === on; }
+  setSuit(on) { this.suit = on; for (const [n, m] of Object.entries(this.fig.meshes)) m.visible = SUIT_PARTS.includes(n) === on; if (this.unit) this.unit.group.visible = on; }
 
   /** Rounded limbs for the ray tracer: [start, end, radius, colour]. */
   limbs() {
@@ -98,6 +105,7 @@ export class Body {
   update(dt) {
     this.root.visible = this.suit || (!this.player.eva && !this.outside); // no bare skin in space
     if (this.suit) for (const n of ['suit', 'gloves']) if (this.fig.meshes[n]) this.fig.meshes[n].material = this.player.eva ? this.materials.suitOut : this.materials.suit;
+    if (this.suit) this.unit?.outside(!!this.player.eva);
     if (!this.root.visible || dt <= 0) return;
     this.time += dt;
     this.#torso(dt);
@@ -210,7 +218,8 @@ export class Body {
     const hand = h.q.clone().multiply(REST[h.s].hand), rel = inv(arm.fore).multiply(hand), r = REST[h.s].dir;
     const tw = Q().set(0, 0, 0, rel.w), dot = rel.x * r.x + rel.y * r.y + rel.z * r.z; tw.x = r.x * dot; tw.y = r.y * dot; tw.z = r.z * dot;
     if (tw.lengthSq() < 1e-8) tw.identity(); tw.normalize(); if (tw.w < 0) tw.set(-tw.x, -tw.y, -tw.z, -tw.w);
-    const half = Q().slerp(tw, 0.6);
+    // a suit turns at its wrist bearing: glove and gauntlet roll with the hand inside a sleeve that stays put
+    const half = Q().slerp(tw, this.suit ? 1 : 0.6);
     bone['twist' + h.s].quaternion.copy(half); bone['hand' + h.s].quaternion.copy(inv(half).multiply(rel));
   }
 
