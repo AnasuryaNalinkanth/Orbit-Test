@@ -425,9 +425,9 @@ export function buildStation(seed = STATION_SEED) {
   props.push({ type: 'closedHatch', module: 'tranquility', p: F.tranquility.p(3.2, 0, 0), facing: Z, label: 'PMM — STOWAGE' });
   props.push({ type: 'closedHatch', module: 'harmony', p: P('harmony', -1.3, 0, 1.1), facing: [0, 0, -1], label: 'COLUMBUS' });
   props.push({ type: 'closedHatch', module: 'harmony', p: P('harmony', -1.3, 0, -1.1), facing: [0, 0, 1], label: 'KIBO' });
-  props.push({ type: 'suit', module: 'quest', p: F.quest.p(0.2, 0.05, 0.72), facing: [-1, 0, 0], id: 'suit-a' });
-  props.push({ type: 'suit', module: 'quest', p: F.quest.p(0.2, 0.05, -0.72), facing: [1, 0, 0], id: 'suit-b' });
-  props.push({ type: 'depressPanel', module: 'crewlock', p: F.crewlock.p(0.3, 0.2, 0.74), facing: [-1, 0, 0] });
+  props.push({ type: 'suit', module: 'quest', p: F.quest.p(0.2, 0.05, 0.72), facing: [1, 0, 0], id: 'suit-a' });
+  props.push({ type: 'suit', module: 'quest', p: F.quest.p(0.2, 0.05, -0.72), facing: [-1, 0, 0], id: 'suit-b' });
+  props.push({ type: 'depressPanel', module: 'crewlock', p: F.crewlock.p(0.3, 0.2, 0.74), facing: [1, 0, 0] });
 
   interactables.push(
     { id: 'glovebox', kind: 'experiment', p: P('destiny', -1.6, 0.0, 0.55), label: 'Microgravity glovebox', text: '' },

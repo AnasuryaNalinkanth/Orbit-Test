@@ -79,6 +79,23 @@ export class Kit {
     const g = new THREE.TubeGeometry(curve, Math.max(4, points.length * 6), r, seg, false);
     return this.add(g, mat, null, color);
   }
+  /** Cloth tube whose radius varies along its length: r(t) with t from 0 to 1. */
+  sleeve(points, r, mat, color = null, seg = 16, along = 40) {
+    const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+    const g = new THREE.TubeGeometry(curve, along, 1, seg, false), p = g.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+    for (let i = 0; i <= along; i++) {
+      curve.getPointAt(i / along, c);
+      for (let j = 0; j <= seg; j++) { const k = i * (seg + 1) + j; v.fromBufferAttribute(p, k).sub(c).multiplyScalar(r(i / along, (j / seg) * Math.PI * 2)).add(c); p.setXYZ(k, v.x, v.y, v.z); }
+    }
+    g.computeVertexNormals();
+    const uv = g.attributes.uv, len = curve.getLength(), around = Math.PI * 2 * r(0.5, 0.8); // cloth weave keeps its real size
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len, uv.getY(i) * around);
+    return this.add(g, mat, null, color);
+  }
+  torus(c, r, t, mat, dir = [0, 0, 1], color = null, seg = 32) {
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...dir).normalize());
+    return this.add(new THREE.TorusGeometry(r, t, 10, seg), mat, new THREE.Matrix4().compose(new THREE.Vector3(...c), q, new THREE.Vector3(1, 1, 1)), color);
+  }
   sphere(c, r, mat, color = null, seg = 12) {
     return this.add(new THREE.SphereGeometry(r, seg, Math.max(6, seg >> 1)), mat, new THREE.Matrix4().setPosition(new THREE.Vector3(...c)), color);
   }

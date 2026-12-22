@@ -203,12 +203,14 @@ export function createStationMaterials(tex, lightmap) {
     rim: std('bulkhead', { vertexColors: true }), // hatch rims: darker and barer towards the edge hands grab
     rack: std('rackwall'),
     fabric: std('fabric', { vertexColors: true, sheen: 0.6, sheenRoughness: 0.55, sheenColor: new THREE.Color(0.5, 0.48, 0.42) }),
+    cloth: std('fabric', { map: null, vertexColors: true, sheen: 0.4, sheenRoughness: 0.6, sheenColor: new THREE.Color(0.4, 0.4, 0.42) }), // white suit fabric, coloured per part
     metal: std('metal'),
     darkMetal: std('metal', { color: new THREE.Color(0.18, 0.18, 0.2) }),
     blueRail: std('rail'),
     plastic: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.0 }),
     cable: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.0 }),
     glassDark: new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 0.08, metalness: 0.0 }),
+    visor: new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.06, metalness: 1.0 }),
   };
   P.plastic.userData.base = new THREE.Color(0x1a1b1e); // colour of parts that don't name one
   // the same looks outdoors: lit by the sun and the Earth instead of the cabin

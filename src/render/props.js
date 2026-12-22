@@ -64,15 +64,38 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
     }
   };
 
+  const SOFT_WHITE = C(0.78, 0.78, 0.75), BLACK = C(0.06, 0.06, 0.065), GREY = C(0.36, 0.37, 0.39), RUBBER = C(0.035, 0.035, 0.038);
+  const face = (y, h, dark, w = 0.82, z = 0.12) => { // a drawer with a bevelled lip, corner screws and two pulls
+    kit.box([0, y, z], [w, h, 0.03], dark ? P.darkMetal : P.metal);
+    kit.box([0, y, z + 0.017], [w - 0.04, h - 0.04, 0.006], dark ? P.plastic : P.white, null, dark ? C(0.13, 0.135, 0.15) : null);
+    for (const u of [-1, 1]) {
+      const x = u * (w / 2 - 0.035);
+      for (const v of [-1, 1]) kit.cyl([x, y + v * (h / 2 - 0.035), z + 0.02], [x, y + v * (h / 2 - 0.035), z + 0.024], 0.007, P.metal, 12);
+      kit.tube([[x - u * 0.025, y - 0.05, z + 0.02], [x - u * 0.025, y - 0.045, z + 0.048], [x - u * 0.025, y + 0.045, z + 0.048], [x - u * 0.025, y + 0.05, z + 0.02]], 0.005, P.metal, null, 8);
+    }
+  };
+  const knob = (x, y, r, z = 0.14) => { kit.cyl([x, y, z], [x, y, z + 0.018], r, P.plastic, 18, C(0.1, 0.1, 0.11), r * 0.86); kit.box([x, y + r * 0.45, z + 0.019], [0.003, r * 0.8, 0.003], P.white); };
+  const gauge = (x, y, r, z = 0.14) => { kit.cyl([x, y, z], [x, y, z + 0.018], r, P.metal, 28); kit.cyl([x, y, z + 0.018], [x, y, z + 0.0185], r * 0.86, P.white, 28); kit.box([x, y, z + 0.0195], [0.002, r * 0.75, 0.001], P.darkMetal, [0, 0, rng.range(-1.6, 1.6)]); };
+  const pouch = (c, rot, col) => { kit.push(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).setPosition(...c)); kit.soft([0, 0, 0], [0.12, 0.16, 0.022], P.fabric, 0.009, col, c[0] * 9); kit.box([0, 0.02, 0.0125], [0.075, 0.05, 0.001], P.white); kit.pop(); };
+
   const B = {
     hatchRim() {},
     closedHatch(p) {
+      // a pressure hatch: dished door with ribs, latch rods driven by a central crank, and a small porthole
       kit.frame(p.p, p.facing);
-      kit.box([0, 0, 0.03], [0.95, 0.95, 0.06], P.white);
-      kit.box([0, 0, 0.065], [0.6, 0.6, 0.02], P.metal);
-      kit.cyl([-0.2, 0, 0.08], [0.2, 0, 0.08], 0.018, P.metal, 8);
-      kit.box([0.32, 0.32, 0.07], [0.08, 0.05, 0.02], P.plastic);
-      panelLEDs(0.05, 0.02, 2, 0.08);
+      kit.soft([0, 0, 0.02], [0.98, 0.98, 0.07], P.plastic, 0.03, SOFT_WHITE);
+      kit.box([0, 0, 0.057], [0.84, 0.84, 0.01], P.white);
+      for (const a of [0, 1]) for (const o of [-0.27, 0.27]) kit.box(a ? [o, 0, 0.066] : [0, o, 0.066], a ? [0.03, 0.82, 0.016] : [0.82, 0.03, 0.016], P.metal);
+      for (let i = 0; i < 8; i++) { // rods and rollers
+        const a = i * Math.PI / 4 + Math.PI / 8, c = Math.cos(a), d = Math.sin(a), R = 0.43 / Math.max(Math.abs(c), Math.abs(d));
+        kit.cyl([c * 0.1, d * 0.1, 0.085], [c * R, d * R, 0.085], 0.009, P.metal, 12); kit.box([c * R, d * R, 0.08], [0.05, 0.05, 0.03], P.metal); kit.cyl([c * R, d * R, 0.09], [c * R, d * R, 0.105], 0.015, P.darkMetal, 16);
+      }
+      kit.cyl([0, 0, 0.06], [0, 0, 0.11], 0.12, P.metal, 40, null, 0.105); kit.cyl([0, 0, 0.11], [0, 0, 0.13], 0.035, P.darkMetal, 24);
+      kit.box([0.07, 0, 0.135], [0.2, 0.032, 0.014], P.metal); kit.cyl([0.155, 0, 0.14], [0.155, 0, 0.215], 0.016, P.plastic, 18, C(0.72, 0.1, 0.06)); // crank handle
+      kit.torus([0, 0.27, 0.075], 0.075, 0.014, P.metal); kit.cyl([0, 0.27, 0.06], [0, 0.27, 0.078], 0.07, P.glassDark, 32);
+      kit.box([-0.26, -0.33, 0.0755], [0.2, 0.07, 0.002], P.plastic, null, C(0.75, 0.55, 0.05)); kit.box([0.28, 0.35, 0.0755], [0.15, 0.06, 0.002], P.white);
+      for (const x of [-0.31, 0.31]) kit.tube([[x, -0.16, 0.06], [x, -0.15, 0.12], [x, 0.09, 0.12], [x, 0.1, 0.06]], 0.013, P.blueRail, null, 12);
+      gauge(-0.27, 0.33, 0.032, 0.062);
       kit.pop();
     },
     roboticsWorkstation(p) {
@@ -178,15 +201,6 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
     fluidsRack(p) {
       kit.frame(p.p, p.facing);
       kit.box([0, 0, 0.06], [0.9, 1.36, 0.1], P.white);
-      const face = (y, h, dark) => { // a drawer with a bevelled lip, corner screws and two pulls
-        kit.box([0, y, 0.12], [0.82, h, 0.03], dark ? P.darkMetal : P.metal);
-        kit.box([0, y, 0.137], [0.78, h - 0.04, 0.006], dark ? P.plastic : P.white, null, dark ? C(0.13, 0.135, 0.15) : null);
-        for (const u of [-1, 1]) {
-          for (const v of [-1, 1]) kit.cyl([u * 0.375, y + v * (h / 2 - 0.035), 0.14], [u * 0.375, y + v * (h / 2 - 0.035), 0.144], 0.007, P.metal, 12);
-          kit.tube([[u * 0.35, y - 0.05, 0.14], [u * 0.35, y - 0.045, 0.168], [u * 0.35, y + 0.045, 0.168], [u * 0.35, y + 0.05, 0.14]], 0.005, P.metal, null, 8);
-        }
-      };
-      const knob = (x, y, r) => { kit.cyl([x, y, 0.14], [x, y, 0.158], r, P.plastic, 18, C(0.1, 0.1, 0.11), r * 0.86); kit.box([x, y + r * 0.45, 0.159], [0.003, r * 0.8, 0.003], P.white); };
       // top: computer drawer with a bezelled display and keys
       face(0.5, 0.29, true);
       kit.box([0.18, 0.5, 0.144], [0.24, 0.16, 0.012], P.plastic);
@@ -212,13 +226,28 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       kit.pop();
     },
     bike(p) {
+      // z points away from the deck (which is at z = -0.28), y along the module
       kit.frame(p.p, p.facing, [1, 0, 0]);
-      kit.box([0, 0.12, 0], [0.5, 0.18, 0.3], P.white);
-      kit.cyl([0, 0.21, 0], [0, 0.32, 0], 0.13, P.metal, 24);
-      for (const s of [-1, 1]) { kit.cyl([0, 0.26, 0], [s * 0.18, 0.26, 0.1 * s], 0.012, P.metal); kit.box([s * 0.18, 0.26, 0.1 * s], [0.1, 0.02, 0.05], P.plastic); }
-      kit.cyl([0.3, 0.2, 0], [0.42, 0.7, 0], 0.02, P.metal);
-      kit.box([0.42, 0.72, 0], [0.04, 0.03, 0.4], P.plastic);
-      screen(0.1, 0.06, 'bike', new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(0.38, 0.76, 0));
+      for (const x of [-0.2, 0.2]) { kit.box([x, 0, -0.265], [0.05, 0.95, 0.03], P.metal); for (const y of [-0.4, 0.4]) kit.cyl([x, y, -0.25], [x, y, -0.2], 0.022, P.plastic, 14, RUBBER); }
+      kit.box([0, 0, -0.185], [0.48, 0.9, 0.025], P.metal);
+      kit.soft([0, 0.12, -0.02], [0.24, 0.5, 0.3], P.plastic, 0.05, SOFT_WHITE); // flywheel housing
+      kit.box([0, 0.12, 0.132], [0.16, 0.3, 0.01], P.plastic, null, GREY);
+      for (let i = 0; i < 9; i++) kit.box([0, 0.0 + i * 0.03, 0.138], [0.13, 0.012, 0.006], P.plastic, null, BLACK);
+      for (const s of [-1, 1]) { // cranks and strapped pedals
+        const cy = 0.2, cz = -0.01, a = s > 0 ? 0.7 : 0.7 + Math.PI, py = cy + Math.cos(a) * 0.16, pz = cz + Math.sin(a) * 0.16, X = s * 0.155;
+        kit.cyl([s * 0.11, cy, cz], [s * 0.17, cy, cz], 0.022, P.metal, 18); kit.torus([s * 0.128, cy, cz], 0.075, 0.006, P.metal, [1, 0, 0]);
+        kit.cyl([X, cy, cz], [X, py, pz], 0.013, P.metal, 12); kit.cyl([X, py, pz], [X + s * 0.11, py, pz], 0.008, P.metal, 10);
+        kit.box([X + s * 0.065, py, pz], [0.09, 0.1, 0.022], P.plastic, [0.3, 0, 0], BLACK);
+        kit.sleeve([[X + s * 0.02, py, pz + 0.01], [X + s * 0.03, py, pz + 0.075], [X + s * 0.1, py, pz + 0.075], [X + s * 0.11, py, pz + 0.01]], () => 0.012, P.fabric, GREY, 8, 14);
+      }
+      kit.cyl([0, 0.4, -0.16], [0, 0.47, 0.5], 0.02, P.metal, 16); // handlebar stem, bar, grips
+      kit.tube([[-0.24, 0.38, 0.54], [-0.2, 0.47, 0.52], [0, 0.48, 0.5], [0.2, 0.47, 0.52], [0.24, 0.38, 0.54]], 0.013, P.metal, null, 12);
+      for (const s of [-1, 1]) kit.cyl([s * 0.238, 0.385, 0.54], [s * 0.207, 0.46, 0.523], 0.018, P.plastic, 14, RUBBER);
+      kit.push(new THREE.Matrix4().makeTranslation(0, 0.47, 0.57).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2 - 0.5)).multiply(new THREE.Matrix4().makeRotationZ(0)));
+      kit.box([0, 0, 0], [0.19, 0.13, 0.022], P.plastic); screen(0.16, 0.1, 'bike', new THREE.Matrix4().makeTranslation(0, 0, 0.0115));
+      kit.pop();
+      kit.cyl([0, -0.38, -0.17], [0, -0.42, 0.42], 0.018, P.metal, 14); kit.soft([0, -0.42, 0.42], [0.34, 0.07, 0.26], P.fabric, 0.03, GREY, 4); // back rest
+      kit.tube([[0.1, -0.1, -0.1], [0.3, -0.3, -0.15], [0.42, -0.25, -0.24], [0.6, -0.4, -0.27]], 0.006, P.cable, RUBBER);
       kit.pop();
     },
     workstation(p) {
@@ -227,96 +256,190 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       kit.pop();
     },
     galleyTable(p) {
+      // z is up from the deck (at z = -0.55), y along the module
       kit.frame(p.p, p.facing, [1, 0, 0]);
-      kit.box([0, 0, 0], [0.9, 0.025, 0.55], P.metal);
-      kit.cyl([0, -0.01, 0], [0, -0.3, 0], 0.03, P.metal);
-      // food packets and utensils velcroed down
-      for (let i = 0; i < 6; i++) kit.box([rng.range(-0.38, 0.38), 0.02, rng.range(-0.22, 0.22)], [0.12, 0.012, 0.16], P.fabric, [0, rng.range(0, 3), 0], rng.pick([C(0.82, 0.72, 0.5), C(0.85, 0.85, 0.82), C(0.6, 0.3, 0.2)]));
-      for (let i = 0; i < 3; i++) kit.box([rng.range(-0.3, 0.3), 0.016, rng.range(-0.2, 0.2)], [0.16, 0.004, 0.012], P.metal, [0, rng.range(0, 3), 0]);
-      kit.box([0, 0.015, 0.26], [0.8, 0.004, 0.02], P.fabric, null, C(0.25, 0.25, 0.25)); // tape strip
+      kit.soft([0, 0, 0], [0.62, 1.0, 0.026], P.plastic, 0.011, C(0.36, 0.42, 0.48));
+      for (const s of [-1, 1]) { // edge rail for hooking feet and hands
+        kit.cyl([s * 0.345, -0.49, 0.004], [s * 0.345, 0.49, 0.004], 0.011, P.metal, 12); kit.cyl([-0.3, s * 0.535, 0.004], [0.3, s * 0.535, 0.004], 0.011, P.metal, 12);
+        for (const q of [-1, 1]) kit.tube([[s * 0.345, q * 0.49, 0.004], [s * 0.332, q * 0.522, 0.004], [s * 0.3, q * 0.535, 0.004]], 0.011, P.metal, null, 12);
+        for (const y of [-0.3, 0.3]) kit.cyl([s * 0.3, y, 0.0], [s * 0.345, y, 0.004], 0.007, P.metal, 10);
+      }
+      for (const y of [-0.38, 0.38]) { for (const x of [-0.24, 0.24]) kit.cyl([x, y, -0.012], [x * 0.7, y, -0.54], 0.014, P.metal, 12); kit.cyl([-0.18, y, -0.42], [0.18, y, -0.42], 0.012, P.blueRail, 12); }
+      for (const x of [-0.2, 0, 0.2]) kit.box([x, 0, 0.0142], [0.022, 0.92, 0.0015], P.fabric, null, C(0.85, 0.84, 0.78)); // velcro strips
+      const food = [C(0.72, 0.6, 0.38), C(0.86, 0.86, 0.82), C(0.55, 0.26, 0.15), C(0.38, 0.45, 0.25), C(0.8, 0.68, 0.3)];
+      [[-0.2, -0.33], [0.02, -0.36], [0.2, -0.08], [-0.17, 0.02], [0.18, 0.33]].forEach(([x, y], i) => pouch([x, y, 0.03], [rng.range(-0.12, 0.12), 0, rng.range(-0.5, 0.5)], food[i]));
+      kit.box([-0.05, 0.25, 0.022], [0.24, 0.32, 0.012], P.metal); // tray with magnets, cutlery and scissors
+      for (const [x, k] of [[-0.12, 0], [-0.07, 1], [-0.02, 2]]) { kit.cyl([x, 0.13, 0.034], [x, 0.29, 0.034], 0.0042, P.metal, 8); if (k === 1) for (let q = -1; q < 2; q++) kit.cyl([x + q * 0.006, 0.29, 0.034], [x + q * 0.006, 0.34, 0.034], 0.0016, P.metal, 6); else kit.soft([x, 0.32, 0.034], [0.028, 0.06, 0.006], P.metal, 0.003); }
+      for (const s of [-1, 1]) { kit.torus([0.035 + s * 0.017, 0.16, 0.034], 0.015, 0.0035, P.plastic, [0, 0, 1], C(0.75, 0.2, 0.08), 18); kit.box([0.035 - s * 0.006, 0.24, 0.034 + s * 0.001], [0.01, 0.13, 0.002], P.metal, [0, 0, s * 0.1]); }
+      for (const [x, y, col] of [[0.23, -0.32, C(0.7, 0.12, 0.08)], [0.24, 0.12, C(0.12, 0.3, 0.1)]]) { kit.cyl([x, y, 0.014], [x, y, 0.12], 0.024, P.plastic, 18, col); kit.cyl([x, y, 0.12], [x, y, 0.15], 0.011, P.plastic, 12, SOFT_WHITE, 0.006); } // sauce bottles
+      kit.soft([-0.23, 0.42, 0.05], [0.12, 0.09, 0.07], P.fabric, 0.02, C(0.55, 0.72, 0.82), 2); kit.soft([-0.23, 0.42, 0.095], [0.05, 0.03, 0.035], P.fabric, 0.012, C(0.95, 0.95, 0.95), 5); // wipes
       kit.pop();
     },
     foodWarmer(p) {
-      kit.frame(p.p, p.facing);
-      kit.box([0, 0, 0.12], [0.42, 0.3, 0.24], P.metal);
-      kit.box([0, 0.06, 0.245], [0.36, 0.12, 0.01], P.darkMetal);
-      panelLEDs(0.3, 0.05, 2, 0.25);
-      // rehydration station with hose
-      kit.box([0.35, 0, 0.08], [0.18, 0.3, 0.16], P.white);
-      kit.tube([[0.35, -0.15, 0.17], [0.4, -0.25, 0.26], [0.32, -0.32, 0.3]], 0.008, P.cable, C(0.9, 0.9, 0.9));
+      kit.frame(p.p, p.facing); // wall is 0.2 behind
+      kit.box([-0.05, 0, -0.03], [0.96, 0.44, 0.34], P.white);
+      kit.box([-0.27, 0, 0.145], [0.46, 0.38, 0.016], P.metal); // open warmer with pouches held by bungees
+      kit.box([-0.27, 0, 0.154], [0.41, 0.33, 0.004], P.plastic, null, BLACK);
+      for (let i = 0; i < 3; i++) pouch([-0.4 + i * 0.13, rng.range(-0.02, 0.03), 0.168], [0, 0, rng.range(-0.12, 0.12)], [C(0.72, 0.6, 0.38), C(0.55, 0.26, 0.15), C(0.38, 0.45, 0.25)][i]);
+      for (const y of [-0.07, 0.07]) kit.tube([[-0.46, y, 0.16], [-0.4, y, 0.187], [-0.27, y, 0.184], [-0.14, y, 0.187], [-0.08, y, 0.16]], 0.004, P.cable, C(0.1, 0.2, 0.6), 8);
+      kit.box([0.21, 0.1, 0.146], [0.4, 0.17, 0.012], P.plastic, null, GREY); // water dispenser: dial, buttons, needle
+      kit.cyl([0.1, 0.1, 0.15], [0.1, 0.1, 0.175], 0.034, P.plastic, 24, BLACK, 0.029); kit.box([0.1, 0.122, 0.176], [0.004, 0.02, 0.003], P.white);
+      for (const [x, col] of [[0.22, C(0.6, 0.09, 0.06)], [0.3, C(0.08, 0.2, 0.6)]]) kit.cyl([x, 0.1, 0.15], [x, 0.1, 0.165], 0.02, P.plastic, 20, col);
+      kit.box([0.21, -0.08, 0.17], [0.13, 0.05, 0.06], P.metal); kit.cyl([0.21, -0.105, 0.18], [0.21, -0.14, 0.18], 0.009, P.metal, 12); kit.cyl([0.21, -0.14, 0.18], [0.21, -0.165, 0.18], 0.0022, P.metal, 8);
+      kit.tube([[0.36, -0.12, 0.14], [0.45, -0.2, 0.2], [0.4, -0.34, 0.16], [0.42, -0.5, 0.0]], 0.009, P.cable, C(0.7, 0.72, 0.74), 10);
+      for (let i = 0; i < 3; i++) lights.push([kit.M.clone(), [0.36, 0.13 - i * 0.03, 0.1535], i ? C(0.1, 1, 0.25) : C(1, 0.55, 0.05)]);
       kit.pop();
     },
     commsStation(p) {
       kit.frame(p.p, p.facing);
-      kit.box([0, 0, 0.05], [0.7, 0.4, 0.1], P.white);
-      kit.box([-0.15, 0, 0.11], [0.3, 0.25, 0.02], P.darkMetal);
-      screen(0.26, 0.17, 'comms', new THREE.Matrix4().makeTranslation(-0.15, 0, 0.1205));
-      kit.box([0.22, 0.05, 0.11], [0.18, 0.2, 0.03], P.plastic);
-      for (let i = 0; i < 6; i++) kit.cyl([0.16 + (i % 3) * 0.05, 0.1 - Math.floor(i / 3) * 0.08, 0.125], [0.16 + (i % 3) * 0.05, 0.1 - Math.floor(i / 3) * 0.08, 0.14], 0.012, P.metal, 10);
-      // headset on a coiled cord
-      kit.tube([[0.25, -0.15, 0.12], [0.3, -0.25, 0.2], [0.22, -0.32, 0.28], [0.3, -0.4, 0.3]], 0.004, P.cable, C(0.1, 0.1, 0.1));
-      kit.cyl([0.27, -0.43, 0.3], [0.33, -0.43, 0.3], 0.035, P.plastic, 12);
-      panelLEDs(0.6, 0.3, 8, 0.111);
+      kit.box([0, 0, 0.03], [0.74, 0.44, 0.12], P.white);
+      kit.box([-0.16, 0, 0.1], [0.34, 0.27, 0.024], P.plastic); kit.box([-0.16, 0, 0.1125], [0.29, 0.2, 0.002], P.glassDark);
+      screen(0.27, 0.18, 'comms', new THREE.Matrix4().makeTranslation(-0.16, 0, 0.1142));
+      kit.box([0.2, 0.06, 0.1], [0.28, 0.24, 0.024], P.plastic, null, C(0.13, 0.135, 0.15));
+      kit.cyl([0.13, 0.08, 0.112], [0.13, 0.08, 0.135], 0.036, P.metal, 32, null, 0.033); kit.cyl([0.143, 0.097, 0.135], [0.143, 0.097, 0.138], 0.006, P.plastic, 10); // tuning dial
+      for (let i = 0; i < 4; i++) knob(0.205 + (i % 2) * 0.06, 0.12 - Math.floor(i / 2) * 0.065, 0.014, 0.112);
+      for (let i = 0; i < 6; i++) kit.box([0.1 + i * 0.038, -0.02, 0.114], [0.027, 0.018, 0.008], P.plastic, null, GREY);
+      kit.box([0.2, -0.135, 0.1], [0.28, 0.1, 0.024], P.plastic, null, C(0.13, 0.135, 0.15)); // loudspeaker
+      for (let i = 0; i < 50; i++) kit.cyl([0.08 + (i % 10) * 0.017, -0.105 - Math.floor(i / 10) * 0.015, 0.112], [0.08 + (i % 10) * 0.017, -0.105 - Math.floor(i / 10) * 0.015, 0.1125], 0.0045, P.plastic, 8, C(0.01, 0.01, 0.01));
+      // microphone and headset on coiled leads
+      const coil = (a, b, n) => { const pts = []; for (let i = 0; i <= n * 8; i++) { const t = i / (n * 8), w = i / 8 * Math.PI * 2; pts.push([a[0] + (b[0] - a[0]) * t + Math.cos(w) * 0.008 + Math.sin(t * 3.1) * 0.05, a[1] + (b[1] - a[1]) * t + Math.sin(w) * 0.008, a[2] + (b[2] - a[2]) * t + Math.sin(t * 3.1) * 0.05]); } const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), n * 14, 0.0026, 6, false); kit.add(g, P.cable, null, RUBBER); };
+      coil([0.31, -0.16, 0.115], [0.42, -0.02, 0.2], 14); kit.soft([0.43, 0.03, 0.21], [0.055, 0.1, 0.04], P.plastic, 0.016, BLACK); kit.box([0.402, 0.04, 0.21], [0.006, 0.04, 0.02], P.metal);
+      coil([-0.3, -0.16, 0.11], [-0.42, -0.24, 0.2], 12);
+      kit.tube([[-0.5, -0.24, 0.2], [-0.505, -0.17, 0.2], [-0.42, -0.12, 0.2], [-0.335, -0.17, 0.2], [-0.34, -0.24, 0.2]], 0.007, P.plastic, BLACK, 10);
+      for (const x of [-0.497, -0.343]) { kit.cyl([x - 0.012, -0.25, 0.2], [x + 0.012, -0.25, 0.2], 0.036, P.plastic, 24, BLACK); kit.torus([x + (x < -0.42 ? 0.016 : -0.016), -0.25, 0.2], 0.026, 0.011, P.fabric, [1, 0, 0], GREY, 24); }
+      for (let i = 0; i < 5; i++) lights.push([kit.M.clone(), [0.08 + i * 0.02, 0.165, 0.1125], i === 3 ? C(1, 0.55, 0.05) : C(0.1, 1, 0.25)]);
       kit.pop();
     },
     treadmill(p) {
+      // mounted on the wall (0.12 behind): the runner's body points into the room, along z
       kit.frame(p.p, p.facing);
-      kit.box([0, 0, 0.1], [1.9, 0.7, 0.18], P.white);
-      kit.box([0, 0, 0.2], [1.6, 0.5, 0.02], P.darkMetal);
-      for (const s of [-1, 1]) kit.cyl([s * 0.75, 0.3, 0.2], [s * 0.75, 0.3, 0.9], 0.016, P.metal);
-      kit.box([0, 0.3, 0.9], [1.5, 0.04, 0.04], P.metal);
-      kit.soft([0, -0.38, 0.6], [0.4, 0.1, 0.3], P.fabric, 0.03, C(0.25, 0.27, 0.32)); // harness
-      screen(0.14, 0.09, 'treadmill', new THREE.Matrix4().makeTranslation(0.6, 0.3, 0.925));
+      kit.box([0, 0, -0.02], [1.95, 0.78, 0.18], P.white);
+      kit.box([0, 0, 0.078], [1.66, 0.52, 0.016], P.plastic, null, RUBBER);
+      for (let i = 0; i < 41; i++) kit.box([-0.8 + i * 0.04, 0, 0.088], [0.034, 0.5, 0.006], P.metal); // aluminium belt slats
+      for (const s of [-1, 1]) {
+        kit.box([0, s * 0.31, 0.085], [1.8, 0.1, 0.022], P.plastic, null, GREY); kit.box([0, s * 0.31, 0.097], [1.6, 0.06, 0.002], P.fabric, null, RUBBER); // foot rails with grip tape
+        kit.cyl([s * 0.86, -0.27, 0.075], [s * 0.86, 0.27, 0.075], 0.03, P.metal, 20);
+        for (let i = 0; i < 6; i++) kit.cyl([-0.8 + i * 0.32, s * 0.35, 0.097], [-0.8 + i * 0.32, s * 0.35, 0.101], 0.008, P.metal, 12);
+      }
+      for (const s of [-1, 1]) kit.tube([[0.88, s * 0.36, 0.07], [0.9, s * 0.36, 0.5], [0.84, s * 0.34, 0.86], [0.66, s * 0.3, 0.92]], 0.017, P.metal, null, 12);
+      kit.cyl([0.84, -0.345, 0.86], [0.84, 0.345, 0.86], 0.016, P.metal, 14);
+      for (const s of [-1, 1]) kit.cyl([0.64, s * 0.295, 0.925], [0.77, s * 0.325, 0.885], 0.023, P.plastic, 14, RUBBER);
+      kit.push(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)).setPosition(0.85, 0, 0.95)); // console faces the runner (-x)
+      kit.box([0, 0, 0], [0.42, 0.26, 0.03], P.plastic); kit.box([0, -0.09, -0.018], [0.3, 0.04, 0.008], P.plastic, null, GREY);
+      screen(0.3, 0.16, 'treadmill', new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0.03, -0.0157));
+      kit.pop();
+      // running harness hanging loose on its bungees
+      for (const s of [-1, 1]) {
+        kit.sleeve([[-0.15, s * 0.08, 0.52], [-0.24, s * 0.1, 0.66], [-0.12, s * 0.09, 0.74], [0.0, s * 0.09, 0.66], [-0.05, s * 0.1, 0.5]], (t, a) => 0.012 + 0.014 * Math.abs(Math.cos(a)), P.fabric, C(0.12, 0.2, 0.42), 10, 24);
+        kit.tube([[-0.1, s * 0.17, 0.46], [-0.06, s * 0.24, 0.3], [0, s * 0.33, 0.1]], 0.007, P.cable, C(0.7, 0.55, 0.1), 8);
+        kit.torus([-0.1, s * 0.17, 0.46], 0.016, 0.004, P.metal, [1, 0, 0], null, 18);
+      }
+      kit.sleeve([[-0.18, -0.17, 0.46], [-0.24, 0, 0.47], [-0.18, 0.17, 0.46], [-0.02, 0.17, 0.46], [0.04, 0, 0.47], [-0.02, -0.17, 0.46], [-0.17, -0.18, 0.46]], (t, a) => 0.014 + 0.03 * Math.abs(Math.sin(a)), P.fabric, C(0.15, 0.17, 0.2), 10, 48);
       kit.pop();
     },
     resistiveDevice(p) {
+      // z is up from the deck (at z = -0.35)
       kit.frame(p.p, p.facing, [1, 0, 0]);
-      kit.box([0, 0.05, 0], [1.1, 0.1, 0.6], P.metal);
-      for (const s of [-1, 1]) { kit.cyl([s * 0.4, 0.1, 0], [s * 0.4, 0.55, 0], 0.07, P.darkMetal, 16); kit.cyl([s * 0.4, 0.55, 0], [s * 0.4, 0.62, 0], 0.025, P.metal); }
-      kit.cyl([-0.55, 0.62, 0], [0.55, 0.62, 0], 0.02, P.metal);
-      kit.box([0, 0.12, 0.2], [0.5, 0.03, 0.15], P.plastic);
+      for (const x of [-0.5, 0.5]) kit.box([x, 0, -0.32], [0.06, 0.95, 0.05], P.metal);
+      kit.box([0, 0.1, -0.285], [1.0, 0.6, 0.03], P.metal);
+      for (let i = 0; i < 14; i++) for (let j = 0; j < 8; j++) kit.box([-0.44 + i * 0.068, -0.14 + j * 0.068, -0.268], [0.034, 0.009, 0.005], P.metal, [0, 0, (i + j) % 2 ? 0.78 : -0.78]); // tread plate
+      for (const x of [-0.36, 0.36]) { // vacuum cylinders with rods, rings and hoses
+        kit.cyl([x, -0.36, -0.3], [x, -0.3, 0.2], 0.075, P.plastic, 28, SOFT_WHITE);
+        for (const t of [0.02, 0.5, 0.98]) kit.torus([x, -0.36 + 0.06 * t, -0.3 + 0.5 * t], 0.077, 0.008, P.metal, [0, 0.12, 1]);
+        kit.cyl([x, -0.3, 0.2], [x, -0.275, 0.42], 0.022, P.metal, 16); kit.sphere([x, -0.273, 0.43], 0.032, P.metal, null, 16);
+        kit.cyl([x, -0.273, 0.43], [x * 1.05, 0.16, 0.36], 0.02, P.metal, 14); kit.sphere([x * 1.05, 0.16, 0.36], 0.028, P.metal, null, 14);
+        kit.tube([[x, -0.42, -0.2], [x * 0.6, -0.5, -0.1], [x * 0.3, -0.48, -0.2], [0, -0.42, -0.24]], 0.01, P.cable, RUBBER, 10);
+      }
+      kit.cyl([-0.62, 0.16, 0.36], [0.62, 0.16, 0.36], 0.0155, P.metal, 18); // lifting bar with grips and collars
+      for (const s of [-1, 1]) { kit.cyl([s * 0.16, 0.16, 0.36], [s * 0.31, 0.16, 0.36], 0.0185, P.plastic, 16, RUBBER); kit.cyl([s * 0.44, 0.16, 0.36], [s * 0.47, 0.16, 0.36], 0.03, P.plastic, 20, C(0.6, 0.09, 0.06)); kit.soft([s * 0.09, 0.16, 0.375], [0.13, 0.08, 0.07], P.fabric, 0.03, C(0.12, 0.2, 0.42), s); }
+      kit.cyl([0.56, -0.38, -0.3], [0.56, -0.38, 0.55], 0.015, P.metal, 12);
+      kit.push(new THREE.Matrix4().makeTranslation(0.5, -0.36, 0.6).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2)).multiply(new THREE.Matrix4().makeRotationY(Math.PI)).multiply(new THREE.Matrix4().makeRotationZ(Math.PI)));
+      kit.box([0, 0, 0], [0.26, 0.18, 0.02], P.plastic); screen(0.22, 0.14, 'treadmill', new THREE.Matrix4().makeTranslation(0, 0, 0.0105));
+      kit.pop();
       kit.pop();
     },
     toilet(p) {
-      kit.frame(p.p, p.facing);
-      kit.box([0, 0, 0.15], [0.6, 1.4, 0.3], P.white);
-      kit.cyl([0, -0.2, 0.3], [0, -0.2, 0.4], 0.12, P.metal, 16);
-      kit.tube([[0.15, 0.2, 0.3], [0.25, 0.0, 0.45], [0.2, -0.25, 0.5]], 0.025, P.cable, C(0.9, 0.9, 0.88));
-      kit.soft([0, 0.55, 0.32], [0.5, 0.25, 0.06], P.fabric, 0.02, C(0.85, 0.85, 0.82));
+      kit.frame(p.p, p.facing); // wall is 0.15 behind
+      kit.box([0, 0, -0.03], [0.86, 1.5, 0.22], P.white);
+      kit.box([0, 0.45, 0.085], [0.7, 0.36, 0.02], P.plastic, null, GREY);
+      for (let i = 0; i < 3; i++) { kit.cyl([-0.22 + i * 0.12, 0.5, 0.095], [-0.22 + i * 0.12, 0.5, 0.108], 0.018, P.plastic, 18, [C(0.1, 0.4, 0.12), C(0.6, 0.09, 0.06), SOFT_WHITE][i]); lights.push([kit.M.clone(), [-0.22 + i * 0.12, 0.535, 0.0955], i === 1 ? C(1, 0.55, 0.05) : C(0.1, 1, 0.25)]); }
+      gauge(0.2, 0.48, 0.045, 0.095);
+      kit.cyl([0, -0.2, 0.08], [0, -0.2, 0.36], 0.15, P.metal, 36, null, 0.13); kit.torus([0, -0.2, 0.36], 0.125, 0.018, P.plastic, [0, 0, 1], SOFT_WHITE, 40); kit.cyl([0, -0.2, 0.355], [0, -0.2, 0.36], 0.115, P.plastic, 30, BLACK); // small seat over the waste canister
+      kit.push(new THREE.Matrix4().makeTranslation(0, -0.06, 0.385).multiply(new THREE.Matrix4().makeRotationX(-1.0))); kit.cyl([0, 0.13, -0.006], [0, 0.13, 0.006], 0.135, P.plastic, 36, SOFT_WHITE); kit.pop(); // raised lid
+      for (const s of [-1, 1]) kit.tube([[s * 0.2, -0.42, 0.1], [s * 0.26, -0.42, 0.28], [s * 0.26, -0.24, 0.34], [s * 0.2, -0.16, 0.12]], 0.012, P.metal, null, 12); // thigh bars
+      const hose = [[0.28, 0.2, 0.1], [0.36, 0.12, 0.28], [0.3, -0.05, 0.36], [0.22, 0.04, 0.46]];
+      kit.sleeve(hose, (t) => 0.019 + 0.003 * Math.sin(t * 260), P.plastic, C(0.55, 0.57, 0.6), 14, 160); // ribbed suction hose with funnel
+      kit.cyl([0.22, 0.04, 0.46], [0.19, 0.075, 0.52], 0.022, P.plastic, 24, C(0.75, 0.62, 0.1), 0.048);
+      kit.soft([-0.3, 0.1, 0.14], [0.2, 0.26, 0.1], P.fabric, 0.03, C(0.8, 0.8, 0.77), 3); // tissues, gloves and wipes in pockets
+      kit.soft([-0.3, 0.17, 0.2], [0.08, 0.05, 0.05], P.fabric, 0.015, C(0.95, 0.95, 0.95), 6);
       kit.pop();
     },
     lifeSupport(p) {
       kit.frame(p.p, p.facing);
-      kit.box([0, -0.14, 0.08], [0.9, 1.4, 0.14], P.white);
-      kit.box([0, 0.32, 0.16], [0.6, 0.36, 0.04], P.metal);
-      for (let i = 0; i < 5; i++) kit.cyl([-0.3 + i * 0.15, -0.6, 0.16], [-0.3 + i * 0.15, -0.6, 0.2], 0.035, P.darkMetal, 12);
-      screen(0.2, 0.12, 'eclss', new THREE.Matrix4().makeTranslation(0, 0, 0.1505));
-      panelLEDs(0.8, 1.1, 12, 0.152);
+      kit.box([0, -0.05, 0.03], [0.94, 1.6, 0.18], P.white);
+      face(0.55, 0.3, true); kit.box([0.12, 0.55, 0.144], [0.26, 0.18, 0.012], P.plastic);
+      screen(0.22, 0.14, 'eclss', new THREE.Matrix4().makeTranslation(0.12, 0.55, 0.1507));
+      for (let i = 0; i < 9; i++) lights.push([kit.M.clone(), [-0.27 + (i % 3) * 0.05, 0.6 - Math.floor(i / 3) * 0.05, 0.1412], i === 5 ? C(1, 0.55, 0.05) : C(0.1, 1, 0.25)]);
+      // water tanks behind straps, joined by plumbing
+      kit.box([0, 0.1, 0.125], [0.84, 0.54, 0.012], P.plastic, null, C(0.1, 0.105, 0.115));
+      for (const x of [-0.26, 0, 0.26]) {
+        kit.sleeve([[x, -0.12, 0.17], [x, 0.1, 0.17], [x, 0.32, 0.17]], (t) => 0.092 * Math.pow(1 - Math.pow(Math.abs(t * 2 - 1), 7), 0.5) + 0.004, P.metal, null, 32, 40);
+        for (const y of [0.0, 0.2]) kit.torus([x, y, 0.17], 0.096, 0.005, P.plastic, [0, 1, 0], BLACK);
+        kit.cyl([x, 0.31, 0.17], [x, 0.35, 0.17], 0.018, P.metal, 16);
+      }
+      kit.tube([[-0.26, 0.35, 0.17], [-0.22, 0.375, 0.17], [0, 0.378, 0.17], [0.22, 0.375, 0.17], [0.26, 0.35, 0.17]], 0.01, P.metal, null, 12);
+      face(-0.32, 0.26, false); for (let i = 0; i < 3; i++) gauge(-0.18 + i * 0.18, -0.29, 0.038); for (let i = 0; i < 4; i++) knob(-0.21 + i * 0.14, -0.385, 0.016);
+      face(-0.65, 0.34, false); // filters behind quick-release collars
+      for (let i = 0; i < 3; i++) { const x = -0.2 + i * 0.2; kit.cyl([x, -0.65, 0.14], [x, -0.65, 0.2], 0.075, P.plastic, 32, SOFT_WHITE); kit.torus([x, -0.65, 0.185], 0.077, 0.006, P.metal); for (let k = 0; k < 3; k++) kit.box([x, -0.65, 0.203], [0.1, 0.012, 0.008], P.plastic, [0, 0, k * 1.047], C(0.1, 0.25, 0.6)); }
+      kit.tube([[0.38, -0.2, 0.14], [0.46, -0.24, 0.2], [0.46, -0.5, 0.2], [0.36, -0.55, 0.14]], 0.012, P.cable, C(0.2, 0.35, 0.65), 12);
       kit.pop();
     },
     suit(p) {
-      // a spacesuit stowed upright on its mount: torso, helmet, arms, gloves, legs
-      kit.frame(p.p, p.facing);
-      kit.soft([0, 0.1, 0.25], [0.55, 0.6, 0.35], P.fabric, 0.12, C(0.92, 0.92, 0.9));
-      kit.sphere([0, 0.55, 0.28], 0.17, P.fabric, C(0.92, 0.92, 0.9), 20);
-      kit.sphere([0, 0.55, 0.36], 0.125, P.glassDark, null, 16);
+      // a spacesuit on its mount: life-support pack, hard torso, layered cloth limbs, gold visor
+      kit.frame(p.p, p.facing); // wall is 0.28 behind
+      const W = C(0.74, 0.74, 0.73), stripe = p.id === 'suit-a' ? C(0.62, 0.07, 0.06) : null, G = C(0.42, 0.44, 0.47);
+      const cloth = (folds, amp) => (t, a) => 1 + amp * Math.sin(t * folds + Math.sin(a * 2 + t * 9) * 0.9) * (0.7 + 0.3 * Math.sin(a + t * 5));
+      for (const x of [-0.24, 0.24]) kit.cyl([x, -0.95, -0.22], [x, 0.78, -0.22], 0.018, P.metal, 14); // mount
+      for (const y of [-0.3, 0.5]) kit.box([0, y, -0.2], [0.56, 0.05, 0.03], P.metal);
+      kit.soft([0, 0.19, -0.09], [0.56, 0.76, 0.2], P.cloth, 0.05, W, 1); kit.box([0, 0.19, 0.01], [0.5, 0.7, 0.03], P.plastic, null, SOFT_WHITE);
+      kit.sleeve([[0, -0.16, 0.13], [0, 0.0, 0.14], [0, 0.2, 0.14], [0, 0.4, 0.13], [0, 0.47, 0.13]], (t, a) => { const w = 0.185 + 0.075 * Math.sin(Math.min(1, t * 1.15) * 2.4) - 0.1 * Math.pow(t, 8); return w * (1 + 0.24 * Math.abs(Math.cos(a)) ** 1.5) * cloth(14, 0.012)(t, a); }, P.cloth, W, 36, 40);
+      kit.torus([0, 0.465, 0.13], 0.15, 0.016, P.metal, [0, 1, 0.1]); // neck ring and helmet
+      kit.add(new THREE.SphereGeometry(0.17, 40, 28), P.plastic, new THREE.Matrix4().makeScale(0.98, 1.08, 1.05).setPosition(0, 0.615, 0.115), W);
+      kit.add(new THREE.SphereGeometry(0.162, 40, 24, Math.PI * 0.12, Math.PI * 0.76, Math.PI * 0.24, Math.PI * 0.46), P.visor ?? P.glassDark, new THREE.Matrix4().makeScale(1.0, 1.05, 1.12).setPosition(0, 0.61, 0.128));
+      kit.tube([[-0.155, 0.69, 0.17], [-0.1, 0.735, 0.24], [0, 0.75, 0.262], [0.1, 0.735, 0.24], [0.155, 0.69, 0.17]], 0.011, P.plastic, W, 12);
+      for (const s of [-1, 1]) { kit.soft([s * 0.185, 0.66, 0.13], [0.05, 0.09, 0.12], P.plastic, 0.018, W); for (const y of [0.64, 0.685]) kit.cyl([s * 0.185, y, 0.18], [s * 0.185, y, 0.2], 0.017, P.metal, 18, null, 0.02); } // helmet lamps
       for (const s of [-1, 1]) {
-        kit.cyl([s * 0.3, 0.3, 0.25], [s * 0.42, -0.15, 0.3], 0.075, P.fabric, 12, C(0.92, 0.92, 0.9));
-        kit.sphere([s * 0.44, -0.22, 0.3], 0.06, P.fabric, C(0.3, 0.3, 0.32));
-        kit.cyl([s * 0.13, -0.2, 0.25], [s * 0.16, -0.9, 0.28], 0.09, P.fabric, 12, C(0.92, 0.92, 0.9));
+        const arm = [[s * 0.23, 0.34, 0.13], [s * 0.35, 0.27, 0.15], [s * 0.41, 0.05, 0.2], [s * 0.39, -0.13, 0.32], [s * 0.35, -0.18, 0.4]];
+        kit.torus([s * 0.25, 0.33, 0.13], 0.105, 0.012, P.metal, [s, -0.4, 0.05]);
+        kit.sleeve(arm, (t, a) => (0.1 - 0.036 * t) * cloth(46, 0.05)(t, a), P.cloth, W, 24, 80);
+        if (stripe) kit.sleeve([[s * 0.366, 0.245, 0.155], [s * 0.39, 0.18, 0.168], [s * 0.402, 0.13, 0.18]], () => 0.0965, P.cloth, stripe, 24, 8);
+        kit.torus([s * 0.35, -0.18, 0.4], 0.056, 0.011, P.metal, [-s * 0.4, -0.5, 0.8]);
+        const h = [s * 0.335, -0.2, 0.425]; // glove, curled fingers with rubber tips
+        kit.soft([h[0] - s * 0.012, h[1] - 0.015, h[2] + 0.035], [0.1, 0.06, 0.1], P.cloth, 0.027, W, 2);
+        for (let f = 0; f < 4; f++) { const x = h[0] - s * 0.05 + s * f * 0.026, y = h[1] - 0.01; kit.sleeve([[x, y, h[2] + 0.07], [x, y - 0.004, h[2] + 0.115], [x, y - 0.035, h[2] + 0.14], [x, y - 0.062, h[2] + 0.128]], (t) => 0.0145 - 0.002 * t, P.cloth, W, 12, 14); kit.sphere([x, y - 0.066, h[2] + 0.125], 0.0135, P.plastic, G, 12); }
+        kit.sleeve([[h[0] - s * 0.05, h[1] - 0.02, h[2] + 0.02], [h[0] - s * 0.085, h[1] - 0.03, h[2] + 0.055], [h[0] - s * 0.08, h[1] - 0.045, h[2] + 0.095]], () => 0.0155, P.cloth, W, 12, 12);
+        const leg = [[s * 0.1, -0.17, 0.12], [s * 0.125, -0.4, 0.14], [s * 0.13, -0.58, 0.17], [s * 0.13, -0.8, 0.12], [s * 0.13, -0.87, 0.11]];
+        kit.sleeve(leg, (t, a) => (0.118 - 0.034 * t) * cloth(58, 0.045)(t, a), P.cloth, W, 24, 90);
+        if (stripe) kit.sleeve([[s * 0.122, -0.36, 0.136], [s * 0.127, -0.42, 0.142], [s * 0.128, -0.47, 0.15]], () => 0.114, P.cloth, stripe, 24, 8);
+        kit.soft([s * 0.13, -0.925, 0.16], [0.135, 0.12, 0.29], P.cloth, 0.05, W, 5); kit.box([s * 0.13, -0.985, 0.165], [0.12, 0.022, 0.28], P.plastic, null, G);
       }
-      kit.box([0, 0.1, 0.03], [0.5, 0.65, 0.12], P.white); // backpack / mount
-      kit.box([0, -0.05, 0.43], [0.22, 0.15, 0.06], P.white); // display & control module
-      kit.box([0.25, 0.35, 0.4], [0.1, 0.03, 0.03], P.plastic, null, C(0.75, 0.12, 0.1)); // stripe marker
+      kit.torus([0, -0.14, 0.13], 0.2, 0.014, P.metal, [0, 1, 0]); // waist ring
+      kit.box([0, 0.17, 0.385], [0.3, 0.17, 0.1], P.plastic, null, SOFT_WHITE); // chest controls
+      kit.box([-0.05, 0.215, 0.438], [0.14, 0.035, 0.006], P.glassDark); lights.push([kit.M.clone(), [0.05, 0.215, 0.4415], C(0.1, 1, 0.25)]);
+      for (let i = 0; i < 4; i++) knob(-0.1 + i * 0.065, 0.14, 0.018, 0.435);
+      kit.tube([[0.14, 0.14, 0.38], [0.27, 0.05, 0.42], [0.3, -0.25, 0.32], [0.5, -0.4, 0.05], [0.48, -0.3, -0.24]], 0.018, P.cable, C(0.62, 0.64, 0.66), 14); // umbilical to the wall
+      kit.sleeve([[-0.12, 0.24, 0.35], [-0.2, 0.33, 0.33], [-0.23, 0.42, 0.2], [-0.24, 0.42, 0.05]], (t) => 0.017 + 0.002 * Math.sin(t * 190), P.plastic, G, 14, 110);
       kit.pop();
     },
     depressPanel(p) {
-      kit.frame(p.p, p.facing);
-      kit.box([0, 0, 0.04], [0.5, 0.4, 0.06], P.white);
-      kit.cyl([0, 0.05, 0.07], [0, 0.05, 0.1], 0.07, P.darkMetal, 20);
-      kit.cyl([-0.04, 0.05, 0.1], [0.04, 0.05, 0.1], 0.012, P.metal);
-      screen(0.12, 0.07, 'airlock', new THREE.Matrix4().makeTranslation(0, -0.12, 0.0705));
-      panelLEDs(0.4, 0.05, 4, 0.071);
+      kit.frame(p.p, p.facing); // wall is 0.06 behind
+      kit.box([0, 0, 0.0], [0.56, 0.48, 0.12], P.white); kit.box([0, 0, 0.062], [0.5, 0.42, 0.008], P.plastic, null, C(0.13, 0.135, 0.15));
+      kit.cyl([-0.12, 0.07, 0.066], [-0.12, 0.07, 0.085], 0.085, P.metal, 36); kit.torus([-0.12, 0.07, 0.125], 0.07, 0.011, P.plastic, [0, 0, 1], C(0.72, 0.1, 0.06), 36); // red valve wheel
+      kit.cyl([-0.12, 0.07, 0.085], [-0.12, 0.07, 0.13], 0.016, P.metal, 16); for (let k = 0; k < 3; k++) kit.box([-0.12, 0.07, 0.125], [0.14, 0.012, 0.008], P.plastic, [0, 0, k * 1.047], C(0.72, 0.1, 0.06));
+      gauge(0.06, 0.1, 0.05, 0.066); gauge(0.18, 0.1, 0.05, 0.066);
+      kit.box([-0.12, -0.12, 0.07], [0.18, 0.11, 0.014], P.plastic); screen(0.15, 0.085, 'airlock', new THREE.Matrix4().makeTranslation(-0.12, -0.12, 0.0777));
+      for (let i = 0; i < 4; i++) { const x = 0.04 + i * 0.05; kit.cyl([x, -0.1, 0.066], [x, -0.1, 0.071], 0.012, P.metal, 14); kit.cyl([x, -0.1, 0.071], [x, -0.1 + (i % 2 ? 0.01 : -0.01), 0.093], 0.0045, P.metal, 10); lights.push([kit.M.clone(), [x, -0.055, 0.0665], i === 2 ? C(1, 0.08, 0.05) : C(0.1, 1, 0.25)]); }
+      kit.box([0, -0.185, 0.0665], [0.46, 0.02, 0.001], P.plastic, null, C(0.75, 0.55, 0.05));
       kit.pop();
     },
   };
