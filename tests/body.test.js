@@ -45,6 +45,17 @@ describe('body', () => {
     player.rail = null; for (let i = 0; i < 60; i++) body.update(1 / 60);
     expect(h.every((q) => q.mode === 'idle')).toBe(true);
   });
+  it('lets go of a wall when a rail out of that hand\'s reach is taken, and never grabs behind the back', () => {
+    const world = new StaticWorld([{ c: [0, 0, 0.6], h: [4, 4, 0.1] }]), player = { world, vel: V(0, 0, 0.6), events: [], charging: false, eva: false, rail: null };
+    const camera = new THREE.PerspectiveCamera(); // looks along -Z while drifting back towards the wall at +Z
+    const body = new Body({}, {}, { player, camera, floating: null });
+    for (let i = 0; i < 60; i++) { body.update(1 / 60); for (const h of Object.values(body.hands)) expect(h.mode).toBe('idle'); }
+    camera.quaternion.setFromAxisAngle(V(0, 1, 0), Math.PI); player.vel.set(0, 0, 0); player.charging = true;
+    for (let i = 0; i < 120; i++) body.update(1 / 60);
+    expect(Object.values(body.hands).some((h) => h.mode === 'plant')).toBe(true);
+    player.charging = false; player.rail = { a: V(5, 0, 0.4), b: V(6, 0, 0.4), n: V(0, 0, -1) }; body.update(1 / 60);
+    expect(Object.values(body.hands).every((h) => h.mode === 'idle')).toBe(true);
+  });
   it('ships a sculpt with valid weights', () => {
     const buf = fs.readFileSync('public/models/body.bin'), n = buf.readUInt32LE(0), head = JSON.parse(buf.subarray(4, 4 + n).toString());
     expect(head.parts.map((p) => p.name).sort()).toEqual(['head', 'shirt', 'skin', 'socks', 'trousers']);

@@ -325,5 +325,8 @@ One agent changes one area at a time, with a separate check of each stage's test
 |---|---|
 | 0 Baseline | done: 16 viewpoints, docs/LOOK.md, docs/perf/stage0.json |
 | 1 Correct light | done: per-module reflections, exterior lit by Earth and sun, lamps uncovered, light leaks closed, 40 texels/m bake with equipment (768 spp, 5 bounces) |
-| 5 Earth | in progress: NASA maps as 1.85 km tiles (24 MB), real relief, seas, city lights, air above the horizon, steadier clouds. Left: orbit photo set and matching test, cloud height, aurora, stars, Sun and Moon (5h) |
+| 5 Earth | in progress: NASA maps as 1.85 km tiles (24 MB), real relief, seas, city lights, air above the horizon, steadier clouds. Moonlight, aurora, cloud height, Sun and a softer Milky Way added. Left: orbit photo set and matching test, real constellations and Moon surface (waiting for the user to allow three downloads) |
+| 3 Materials | done: racks, floor, walls, rails, hull, blankets, plastic, hatch rims |
+| 4 Clutter | done: every room and the Cupola rebuilt, new 768 spp bake. 1080p high worst view 10.4 / 11.3 ms (docs/perf/stage4.json) |
+| 4B Body | in progress: sculpted body, hands that grip, brace, press and hold, tucked legs, shadow. Left: foot rails, latches, walk-through test of every hatch, watch, reflections in glass, looks and comfort settings |
 | 2 Clean image | done: 1080p high worst view 9.4 ms (unchanged), 4K high 12.0 ms (was 31.7), lab shimmer 7.2 to 2.2 (docs/perf, tools/shimmer.mjs). Fast objects (3 m/s) keep a few-pixel smear on the trailing edge. Not done: reflections in screen space, focus blur (optional) |

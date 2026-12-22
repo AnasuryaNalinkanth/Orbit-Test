@@ -219,6 +219,7 @@ async function main() {
   };
 
   const zoneAt = (p) => station.zones.find((z) => p.x >= z.min[0] && p.x <= z.max[0] && p.y >= z.min[1] - 0.5 && p.y <= z.max[1] && p.z >= z.min[2] && p.z <= z.max[2]);
+  const nearZone = (p) => station.zones.some((z) => ['x', 'y', 'z'].every((k, i) => p[k] > z.min[i] - 0.8 && p[k] < z.max[i] + 0.8)); // doorways lie between zones
   let envDirty = false, frame = 0, last = performance.now(), time = 0, fpsAvg = 60, lastSunDir = new THREE.Vector3();
   const step = (dt) => {
     time += dt;
@@ -240,7 +241,7 @@ async function main() {
     for (const ev of floating.events.splice(0)) audio.impact(ev.p, ev.impulse);
     interaction.update(dt, { earthCenter: o.earthCenter, earthQuat: o.earthQuat });
     api.armPose = interaction.armPose;
-    body?.update(dt);
+    if (body) { body.outside = !nearZone(R.camera.position); body.update(dt); }
     audio.update(dt, R.camera, { eva });
     if (!eva) audio.setAmbientPressure(zoneAt(R.camera.position)?.id === 'crewlock' ? sys.airlock / 101.3 : 1);
     // shadows: re-render when the sun has moved or every few frames for floating objects

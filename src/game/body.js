@@ -48,7 +48,7 @@ export function createBodyMaterials(patch) {
   const skin = std({ color: 0xb88f7a, roughness: 0.56, sheen: 0.3, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.5, 0.26, 0.2) }, { detailStrength: 0.07 });
   // the head only casts a shadow: the camera sits inside it
   const head = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-  return { skin, shirt: cloth(0x3d5a86, 0x46607f), trousers: cloth(0x776d58, 0x6a6457), socks: cloth(0x9a9b9c, 0x777777), head };
+  return { skin, shirt: cloth(0x47566d, 0x4c5a6c), trousers: cloth(0x776d58, 0x6a6457), socks: cloth(0x9a9b9c, 0x777777), head };
 }
 
 // leg poses to choose from: [torso tilt, hip bend, knee bend], most relaxed first
@@ -76,7 +76,7 @@ export class Body {
   settle(seconds = 2) { this.started = false; for (let i = 0; i < seconds * 30; i++) this.update(1 / 30); }
 
   update(dt) {
-    this.root.visible = !this.player.eva; // the spacesuit has its own body
+    this.root.visible = !this.player.eva && !this.outside; // the spacesuit has its own body
     if (!this.root.visible || dt <= 0) return;
     this.time += dt;
     this.#torso(dt);
@@ -235,7 +235,7 @@ export class Body {
         fingers.normalize().addScaledVector(r.n, -0.35);
         const q = handFrame(r.n, fingers), p = A.clone().addScaledVector(dir, at).sub(BAR.clone().applyQuaternion(q));
         this.#go(h, 'rail', p, q, GRIPS.bar, { lift: r.n.clone().multiplyScalar(0.05) }); h.rail = r; h.at = at;
-      } else if (h.mode === 'rail' && (h.rail !== r || !reachable(h.at, 0.05))) this.#go(h, 'idle', null, null, GRIPS.relaxed);
+      } else if (h.mode === 'plant' || (h.mode === 'rail' && (h.rail !== r || !reachable(h.at, 0.05)))) this.#go(h, 'idle', null, null, GRIPS.relaxed);
       return;
     }
     if (h.mode === 'rail') { this.#go(h, 'idle', null, null, GRIPS.relaxed); return; }
@@ -243,7 +243,7 @@ export class Body {
     // walls: climb along them, brace before a push, catch yourself when drifting into one
     const moving = pl.events.some((e) => e.type === 'hands'), bump = pl.events.some((e) => e.type === 'bump');
     if (h.mode === 'plant') {
-      const d = h.target.p.distanceTo(S), spent = d > FAR || d < 0.16 || h.target.p.clone().sub(this.camera.position).dot(V(0, 0, -1).applyQuaternion(this.camera.quaternion)) < 0.04;
+      const d = h.target.p.distanceTo(S), spent = d > FAR || d < 0.16 || !this.#inFront(h.target.p, 0.04);
       if (spent || (!moving && !pl.charging && h.age > 1.1 && pl.vel.length() > 0.05) || (!moving && !pl.charging && h.age > 4)) this.#go(h, 'idle', null, null, GRIPS.relaxed);
       return;
     }
@@ -258,6 +258,7 @@ export class Body {
       this.#go(h, 'plant', p, q, GRIPS.flat, { lift: hit.n.clone().multiplyScalar(0.05) });
     }
   }
+  #inFront(p, m) { return p.clone().sub(this.camera.position).dot(V(0, 0, -1).applyQuaternion(this.camera.quaternion)) > m; }
   #findWall(h, S, catching) {
     const cam = this.camera.quaternion, W = this.player.world, v = this.player.vel, dirs = [];
     const vd = v.length() > 0.1 ? v.clone().normalize() : V();
@@ -265,7 +266,7 @@ export class Body {
     else for (const d of [[h.e * 0.25, 0.2, -0.95], [h.e * 0.4, 0.15, -0.9], [h.e * 0.55, 0.15, -0.8], [h.e * 0.8, 0.15, -0.6], [-h.e * 0.5, 0.2, -0.85], [h.e * 0.2, 0.75, -0.65], [h.e * 0.3, -0.6, -0.75], [h.e * 0.9, 0.2, -0.3]]) dirs.push(V(...d).normalize().applyQuaternion(cam).addScaledVector(vd, 0.35).normalize());
     for (const d of dirs) {
       const r = W.raycast(S.toArray(), d.toArray(), FAR * 0.96);
-      if (r && r.t > 0.2 && r.t < FAR * 0.96 && r.n) { const n = V(...r.n); if (n.dot(d) < -0.15) return { p: S.clone().addScaledVector(d, r.t), n }; }
+      if (r && r.t > 0.2 && r.t < FAR * 0.96 && r.n) { const n = V(...r.n); const p = S.clone().addScaledVector(d, r.t); if (n.dot(d) < -0.15 && this.#inFront(p, 0.12)) return { p, n }; }
     }
     return null;
   }
