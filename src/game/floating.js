@@ -38,7 +38,8 @@ export class FloatingObjects {
       this.worker.onmessage = (e) => {
         const m = e.data;
         this.buf = m.data;
-        this.state.set(this.buf);
+        const o = this.held * STRIDE, mine = this.held >= 0 ? this.state.slice(o, o + STRIDE) : null; this.state.set(this.buf); if (mine) this.state.set(mine, o); // what is in the hand follows the hand, not the simulation
+        for (const [i, a] of this.patches) this.state.set(a, i * STRIDE);
         this.events.push(...m.events);
         this.workerMs = m.ms;
         this.pending = false;

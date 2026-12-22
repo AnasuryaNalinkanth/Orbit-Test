@@ -6,6 +6,6 @@ await p.goto('http://localhost:5173/?prof'); await p.waitForFunction(() => windo
 await p.click('text=Story: chapter 1'); await p.waitForTimeout(14000);
 const st = () => p.evaluate(() => { const a = __iss, g = a.R.timer.samples.slice(-90).sort((x, y) => x - y); return { active: a.story.active, m: a.story.ch?.mission, t: +a.story.time.toFixed(1), live: a.audio.live, ctx: a.audio.ctx?.state, loops: Object.keys(a.story.loops ?? {}).filter((k) => a.story.loops[k]).length, lock: !!document.pointerLockElement, gpu: +g[45]?.toFixed(2), p95: +g[85]?.toFixed(2), calls: a.stats().calls, scale: a.R.renderScale }; });
 console.log(JSON.stringify(await st())); await p.screenshot({ path: 'captures/menu2.png' });
-for (const at of ['1.3', '1.5', 'end']) { await p.evaluate((at) => { __iss.story.start(at); __iss.R.timer.samples.length = 0; }, at); await p.waitForTimeout(3500); console.log(at, JSON.stringify(await st())); }
+for (const at of ['1.3', '1.5', 'end']) { await p.evaluate((at) => { __iss.story.start(at); }, at); await p.waitForTimeout(5000); await p.evaluate(() => { __iss.R.timer.samples.length = 0; }); await p.waitForTimeout(4000); console.log(at, JSON.stringify(await st())); }
 await p.evaluate(() => { __iss.story.stop(); __iss.setPose([3.2, 0.1, 0], [-3, 0, 0], 72); __iss.R.timer.samples.length = 0; }); await p.waitForTimeout(3500); console.log('free', JSON.stringify(await st()));
 console.log(await p.evaluate(() => localStorage.getItem('story'))); await b.close();

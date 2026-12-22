@@ -72,8 +72,8 @@ function band(k, mat, col, points, side, w) {
 }
 
 function canvasScreen(w, h, pw, ph, bright = 1.6) {
-  const c = document.createElement('canvas'); c.width = pw; c.height = ph; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  return { ctx: c.getContext('2d'), tex, mesh: new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(bright, bright, bright), toneMapped: false })) };
+  const c = document.createElement('canvas'); c.width = pw; c.height = ph; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; // redrawn often: smaller copies would cost a slow frame each time
+  return { ctx: c.getContext('2d', { willReadFrequently: true }), tex, mesh: new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(bright, bright, bright), toneMapped: false })) };
 }
 const glow = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), toneMapped: false });
 

@@ -72,6 +72,15 @@ Seen: [equipment and handrail on the truss](https://commons.wikimedia.org/wiki/F
 - Reuse the best model at every distance: the suits in the airlock are the player's suit with nearby points merged (`src/render/hangingSuit.js`). Merging folds a few triangles over, which show as black specks, so each is turned to agree with its shading. Rubber and metal edges are left unmerged.
 - Leave out what cannot be seen: the stored suits cost about 0.7 ms from another room until they were drawn only within 8 m.
 
+## Inside the station
+
+- Bevel every edge, even on small parts. Straight cuts look like cardboard under soft lamps.
+- Foil food pouches need flat crimped seams with creases running in from them; a plump middle alone looks like a pillow.
+- Leaves need a midrib, side veins, a curl and different sizes. Cables must never cross a screen.
+- Glove fingers fold across the joints only; ripples everywhere look crumpled.
+- Real lamps are not equal: each one gets a slightly different age and colour (`lampAge` in `src/scene/geometry.js`).
+- Photograph every prop in full light first (`dev/story-props.mjs`), then in the scene's own light. Dark scenes hide bad models until a lamp swings past.
+
 ## If sculpting in code is not enough
 
 Checked so far: MakeHuman's [licence page](https://static.makehumancommunity.org/about/license.html) says its core assets are CC0; its base body is one 1.7 MB file. NASA's [glove model](https://data.nasa.gov/dataset/nasa-3d-models-astronaut-glove) has only 490 polygons, far less than ours. Nothing has been downloaded.

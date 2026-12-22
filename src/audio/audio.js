@@ -136,6 +136,8 @@ export class AudioEngine {
   say(lines) { for (const [who, text] of lines) this.queue.push({ who, text, voice: this.#job('murmur', SR, text, { pitch: PITCH[who] ?? 120, seed: text.length }) }); }
   /** Dev speaks: heard from inside his own head, without the radio's beeps. */
   speak(text, who = 'Dev') { this.queue.push({ who, text, own: true, voice: this.#job('murmur', SR, text, { pitch: 118, seed: text.length }) }); }
+  /** Forget lines that have not been spoken yet. */
+  hush() { this.queue.length = 0; if (!this.talking) this.onLine?.(null); }
   chatter() { if (!this.queue.length && !this.talking) this.say([COMMS[(this.said = (this.said ?? -1) + 1) % COMMS.length]]); }
   #talk() {
     if (this.talking || !this.queue.length || !this.live) return; const l = this.queue.shift(); this.talking = true;

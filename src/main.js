@@ -174,10 +174,11 @@ async function main() {
   const choose = (label, note, run) => { const b = document.createElement('button'); b.type = 'button'; b.append(label, Object.assign(document.createElement('span'), { textContent: note })); b.addEventListener('click', (e) => { e.stopPropagation(); chosen = true; run(); lockCursor(); }); menu.append(b); };
   const fillMenu = () => {
     menu.replaceChildren(); const at = saved(), going = story?.active;
-    if (!going && at && at !== '1.1') choose('Continue the story', `Chapter 1, part ${at.slice(2)} of 5`, () => story.start(at));
-    choose(going || (at && at !== '1.1') ? 'Start chapter 1 again' : 'Story: chapter 1', going ? 'From the beginning' : 'Wake up on the station', () => story.start('1.1'));
+    if (!going && at && at !== '1.1') choose('Continue the story', `Chapter 1, part ${at.slice(2)} of 5`, () => play(at));
+    choose(going || (at && at !== '1.1') ? 'Start chapter 1 again' : 'Story: chapter 1', going ? 'From the beginning' : 'Wake up on the station', () => play('1.1'));
     if (!chosen || going) choose('Explore freely', 'The whole station and a spacewalk', () => { const was = story.active; story.stop(); if (was) player.spawn(station.spawn.p, station.spawn.lookAt); });
   };
+  const play = (at) => { if (eva) setEva(false); spacewalk.reset(); interaction.toast.classList.remove('on'); if (floating.held >= 0) floating.release(new THREE.Vector3(), null); interaction.mode = null; interaction.hide(); story.start(at); };
   const showGate = (title, text) => { fillMenu(); gate.querySelector('h1').textContent = title; gate.querySelector('p').textContent = text; gate.classList.remove('off'); };
   const locked = () => document.pointerLockElement === canvas;
   const lockCursor = async () => {
@@ -210,6 +211,7 @@ async function main() {
   // ---- reflections: one capture per module plus the Earth and sky for everything outside
   const glassMeshes = [];
   built.root.traverse((o) => { if (o.material === glass) { glassMeshes.push(o); o.layers.set(GLASS_LAYER); } });
+  storyProps.root.visible = false; // the live rays only know what is always there
   if (R.rays) R.rays.build(R.scene, (o) => o.material === glass || o.material === dropMat || floating.items.some((f) => { let p = o; while (p && p !== f.object) p = p.parent; return !!p; }));
   const dust = createDust(); R.scene.add(dust.mesh);
   const probes = new ReflectionProbes(R.gl, { scene: R.scene, spaceScene: R.spaceScene, zones: station.zones, size: quality.probeSize, hideInCapture: [...glassMeshes, dust.mesh, sky.sun, ...(body ? [body.root] : [])] });
@@ -220,7 +222,7 @@ async function main() {
   const light = new LightState();
   const captureEnv = (passes = 1) => { R.gl.shadowMap.needsUpdate = true; probes.captureAll(light, passes); };
 
-  story = new StoryHost({ hud: document.getElementById('hud'), props: storyProps, floating, interaction, station, colliders: [...station.colliders, hatchBox], player, body, audio, clock, camera: R.camera, grade: R.grade, lamp: spacewalk.lamp,
+  story = new StoryHost({ hud: document.getElementById('hud'), props: storyProps, floating, interaction, station, colliders: [...station.colliders, hatchBox], player, body, audio, clock, camera: R.camera, grade: R.grade, lamp: spacewalk.lamp, lampLent: () => spacewalk.walk.suited,
     setTime: (t) => { clock.setTime(t); envDirty = true; }, resetExposure: () => { if (R.taa) R.taa.reset = true; R.exposure.reset = true; } });
 
   // ---- HUD (minimal for now)
@@ -276,7 +278,7 @@ async function main() {
     const open = spacewalk.walk.hatchOpen;
     hatchDoor.visible = !open;
     if (!eva) player.world = open ? worldOpen : worldClosed;
-    story.update(dt); if (story.active && story.world && !eva) player.world = story.world;
+    story.update(dt); if (story.active && story.world && !eva && !story.ch.freed) player.world = story.world; // once the way is free, the airlock works as usual
     const hp = station.evaHatch.p, P = player.pos;
     const nearAxis = Math.hypot(P.x - hp[0], P.y - hp[1]) < 0.55;
     if (!eva && open && P.z > hp[2] + 0.35) setEva(true);

@@ -82,6 +82,19 @@ From space, 85 to 90% of the light over open sea comes from the **air**, not the
 - Bare metal can keep a sharp reflection up to a roughness of about 0.46. Painted panels need blur from 0.1, or rings appear.
 - Reflections matter most on metal, glass and visors. Matt surfaces hardly change, so do not spend rays there.
 
+## Rooms losing power
+
+- The light bake is one lamp level for all rooms. A colour per room (`uPower` in `src/render/materials.js`) multiplies baked light, reflections, live rays and dust, so lamps can fail or turn red without a new bake. It is worked out at each corner, so the light fades from room to room.
+- Red light needs its colour kept low in brightness: a strong red lamp burns out to orange.
+- Blood looks black in red light because it only reflects red a little more than its surroundings. It turns red the moment white light reaches it; no trick is needed.
+- Light through windows is stored separately and does not dim with the lamps. In twilight it shows as bright lines in the corners, so dark scenes start well into the night.
+- One spotlight plays several parts in turn (panel, hand, hatch, Lab). Adding or removing lights makes every material recompile; moving one does not.
+
+## Measuring
+
+- The graphics card slows its clock when idle, so compare two versions by taking turns in one run, never in separate runs or during a bake.
+- Look at slow frames, not only the typical one. A screen redrawn eight times a second with smaller copies cost one 20 ms frame each time; without them the slowest frames near the panel fell to about 12 ms.
+
 ## Still to read
 
 - Hillaire's paper in full, for repeated scattering and the thin blue line at the horizon.

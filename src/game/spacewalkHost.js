@@ -92,6 +92,11 @@ export class SpacewalkHost {
     if (lost) this.rescue();
     this.show();
   }
+  /** Back indoors in station clothes with air in the lock, whatever was going on: the story starts from here. */
+  reset() {
+    const w = this.walk, fresh = new Spacewalk({ sys: this.sys, places: w.places }); Object.assign(w, fresh); this.sys.airlock = this.sys.airlockTarget = 101.3; w.events.length = 0;
+    this.wear(false); this.work?.stop(); this.work = null; this.lampOn = false; this.helmet = 0; this.player.locked = null; this.player.jet = false; this.clock.timeScale = 1; this.fade.classList.remove('on');
+  }
   wear(on) { this.body?.setSuit(on); this.hangSuit(!on); }
   rescue() {
     const p = this.player; this.fade.classList.add('on');

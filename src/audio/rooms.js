@@ -23,4 +23,4 @@ export class Rooms {
   }
 }
 /** Loudness and brightness (low-pass cutoff in Hz) after passing through a number of hatches. */
-export const through = (hops) => ({ gain: hops ? 0.42 * 0.4 ** (hops - 1) : 1, cutoff: hops ? 1500 / hops : 20000 });
+export const through = (hops) => ({ gain: hops ? 0.42 * 0.4 ** (hops - 1) : 1, cutoff: hops ? 1500 / hops : 15900 });

@@ -1,0 +1,12 @@
+// Starts the story from awkward places (outside in the suit, holding something) and checks nothing is left behind.
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } });
+p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500))); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 45000 }); await p.waitForTimeout(1500);
+const st = (n) => p.evaluate((n) => { const a = __iss, i = a.story.shears * 16, f = a.floating; return `${n} | story ${a.story.active} ${a.story.ch?.mission} eva ${a.player.eva} suited ${a.spacewalk.walk.suited} step ${a.spacewalk.walk.step} pos ${a.player.pos.toArray().map((v) => v.toFixed(1))} rails ${a.player.rails.length} mode ${a.interaction.mode} enabled ${a.player.enabled} held ${f.held} shears ${[...f.state.subarray(i, i + 3)].map((v) => v.toFixed(2))} pendingItems ${a.interaction.items.length} fps ${a.stats().fps.toFixed(0)}`; }, n);
+await p.click('text=Explore freely'); await p.waitForTimeout(1500); console.log(await st('free'));
+await p.evaluate(() => { const a = __iss; a.spacewalk.walk.suited = true; a.spacewalk.wear(true); a.setEva(true); a.player.pos.set(-7, 2.5, 7.5); }); await p.waitForTimeout(800); console.log(await st('outside'));
+await p.keyboard.press('Escape'); await p.evaluate(() => document.exitPointerLock()); await p.waitForTimeout(1600); await p.click('text=Story: chapter 1'); await p.waitForTimeout(2500); console.log(await st('story')); await p.screenshot({ path: 'captures/reset.png' });
+await p.evaluate(() => { const a = __iss; a.story.start('1.5'); }); await p.waitForTimeout(800);
+await p.evaluate(() => { const a = __iss, i = a.story.shears; a.interaction.focusFloat = i; a.interaction.heldFor = 0; a.floating.grab(i); a.interaction.lastHand.copy(a.R.camera.position); a.player.vel.set(0.5, 0, 0); }); await p.waitForTimeout(1500);
+console.log(await st('holding'), await p.evaluate(() => { const a = __iss, i = a.story.shears * 16; return 'hand to eye ' + Math.hypot(...a.R.camera.position.toArray().map((v, k) => v - a.floating.state[i + k])).toFixed(2); }));
+await p.evaluate(() => __iss.story.stop()); await p.waitForTimeout(800); console.log(await st('stopped')); await b.close();
