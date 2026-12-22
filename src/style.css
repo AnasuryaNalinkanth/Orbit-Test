@@ -22,7 +22,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #help.off { opacity: 0; }
 #help b { color: #fff; font-weight: 600; }
 
-#gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; text-align: center; cursor: pointer; background: rgba(4, 7, 12, 0.55); color: #eef2f6; font-family: system-ui, sans-serif; transition: opacity 0.25s; }
+#gate { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; text-align: center; cursor: pointer; background: rgba(4, 7, 12, 0.55); color: #eef2f6; font-family: system-ui, sans-serif; transition: opacity 0.25s; }
 #gate.off { opacity: 0; pointer-events: none; }
 #gate h1 { margin: 0 0 0.4em; font-size: 2.4rem; font-weight: 500; }
 #gate p { margin: 0; font-size: 1.05rem; opacity: 0.85; }
