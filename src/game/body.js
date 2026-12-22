@@ -51,15 +51,16 @@ export function createBodyMaterials(patch) {
   return { skin, shirt: cloth(0x47566d, 0x4c5a6c), trousers: cloth(0x776d58, 0x6a6457), socks: cloth(0x9a9b9c, 0x777777), head };
 }
 
-// leg poses to choose from: [torso tilt, hip bend, knee bend], most relaxed first
-const LEGS = [[0.3, 0.5, 0.8], [0.35, 0.9, 1.5], [0.4, 1.75, 2.2], [0.5, 1.6, 2.15], [0.6, 1.5, 2.1], [0.75, 1.45, 2.0], [0.85, 1.0, 1.7], [0.9, 0.6, 1.1], [1.1, 0.4, 0.8], [1.3, 0.3, 0.55], [1.2, 0.9, 1.9], [0.2, 1.9, 2.3], [1.0, 1.9, 2.4]];
+// leg poses to choose from: [torso tilt, hip bend, knee bend], most relaxed first. A fourth entry marks
+// swimming poses, whose tilt is measured from the gaze: head first, legs trailing, for tunnels and hatches
+const LEGS = [[0.3, 0.5, 0.8], [0.35, 0.9, 1.5], [0.4, 1.75, 2.2], [0.5, 1.6, 2.15], [0.6, 1.5, 2.1], [0.75, 1.45, 2.0], [0.85, 1.0, 1.7], [0.9, 0.6, 1.1], [1.1, 0.4, 0.8], [1.3, 0.3, 0.55, 1], [1.5, 0.12, 0.25, 1], [1.2, 0.9, 1.9], [0.2, 1.9, 2.3], [1.0, 1.9, 2.4]];
 
 export class Body {
   constructor(parts, materials, { player, camera, floating }) {
     Object.assign(this, { player, camera, floating });
     this.fig = createFigure(parts, materials);
     this.root = this.fig.root;
-    this.frame = Q(); this.tilt = 0.6; this.legs = [0.6, 0.5, 0.9]; this.want = LEGS[1]; this.legTry = 0;
+    this.frame = Q(); this.tilt = 0.6; this.legs = [0.6, 0.5, 0.9]; this.want = LEGS[1]; this.pitch = 0; this.legTry = 0;
     this.sway = V(); this.lean = V(); this.time = 0; this.started = false;
     this.next = 'R'; this.press = null; this.fold = 0;
     this.hands = Object.fromEntries(['R', 'L'].map((s) => [s, {
@@ -94,9 +95,10 @@ export class Body {
     const off = 2 * Math.acos(clamp(Math.abs(goal.dot(this.frame)), 0, 1));
     if (!this.started) { this.frame.copy(goal); this.started = true; }
     else this.frame.slerp(goal, damp(2.2 + 5 * Math.max(0, off - 0.6), dt)); // the neck gives way first, then the body follows
-    this.#chooseLegs();
-    const k = damp(2.6, dt);
-    this.tilt += (this.want[0] - this.tilt) * k; for (let i = 0; i < 2; i++) this.legs[i + 1] += (this.want[i + 1] - this.legs[i + 1]) * k;
+    this.pitch = Math.asin(clamp(-f.y, -1, 1));
+    for (let i = 0; i < 4; i++) this.#chooseLegs();
+    const k = damp(this.hurry ? 6 : 2.6, dt);
+    this.tilt += (this.want[0] + (this.want[3] ? this.pitch : 0) - this.tilt) * k; for (let i = 0; i < 2; i++) this.legs[i + 1] += (this.want[i + 1] - this.legs[i + 1]) * k;
     const down = Math.max(0, -f.y);
     // legs trail behind the movement a little
     const v = this.player.vel.clone().applyQuaternion(this.frame.clone().invert());
@@ -115,35 +117,42 @@ export class Body {
       set('shin' + s, -(this.legs[2] + drift * 1.4 - z)); set('foot' + s, -0.55 + 0.06 * Math.sin(t * 0.7 + e)); set('toe' + s, -0.12);
     }
   }
-  /** Points on the legs for a pose, in the upright frame relative to the eyes. */
-  static legPoints([tilt, hip, knee]) {
-    const c = Q().setFromAxisAngle(X, -tilt), out = [], pel = V(0, -0.82, 0.1), add = (p) => out.push(p.clone().sub(V(...EYE)).applyQuaternion(c));
+  /** Limb chains (eyes to hips to toes) for a pose, in the upright frame relative to the eyes. */
+  static legChains([tilt, hip, knee]) {
+    const c = Q().setFromAxisAngle(X, -tilt), at = (p) => p.clone().sub(V(...EYE)).applyQuaternion(c), out = [];
     for (const e of [1, -1]) {
-      const h = pel.clone().add(V(e * 0.092, 0, 0)), k = h.clone().add(V(0, -LENGTH.thigh * Math.cos(hip), -LENGTH.thigh * Math.sin(hip)));
+      const h = V(e * 0.12, -0.82, 0.1), k = h.clone().add(V(0, -LENGTH.thigh * Math.cos(hip), -LENGTH.thigh * Math.sin(hip)));
       const a = k.clone().add(V(0, -LENGTH.shin * Math.cos(hip - knee), -LENGTH.shin * Math.sin(hip - knee)));
       const g = hip - knee - 0.55 + Math.PI / 2, toe = a.clone().add(V(0, -0.16 * Math.cos(g), -0.16 * Math.sin(g)));
-      for (const p of [k, k.clone().lerp(a, 0.5), a, toe]) add(p);
+      out.push([V(e * 0.1, -0.3, 0.1), h, k, a, toe].map(at));
     }
-    add(pel); return out;
+    return out;
   }
   #chooseLegs() {
-    // one candidate per frame; the most relaxed pose that fits wins, otherwise the roomiest
-    const i = this.legTry++ % LEGS.length;
-    if (i === 0) { this.found = null; this.room = -1; }
+    // the most relaxed pose that fits wins, otherwise the roomiest
+    const i = this.legTry++ % LEGS.length, pose = LEGS[i];
+    if (i === 0) { this.found = null; this.room = -Infinity; }
     if (!this.found) {
-      let min = 1; const c = this.camera.position;
-      for (const p of (LEGS[i].pts ??= Body.legPoints(LEGS[i]))) { const q = p.clone().applyQuaternion(this.frame).add(c); min = Math.min(min, this.#clear(c, q)); }
-      if (min > (LEGS[i] === this.want ? 0.04 : 0.07)) this.found = LEGS[i];
-      if (min > this.room) { this.room = min; this.best = LEGS[i]; }
+      const chains = Body.legChains(pose[3] ? [pose[0] + this.pitch, pose[1], pose[2]] : pose);
+      // here and where we'll be shortly, so the legs are already tucked when a hatch arrives
+      const room = Math.min(...[0, 0.35, 0.75].map((t) => this.#room(chains, this.camera.position.clone().addScaledVector(this.player.vel, t))));
+      if (room > (pose === this.want ? 0.04 : 0.07)) this.found = pose;
+      if (room > this.room) { this.room = room; this.best = pose; }
     }
-    if (i === LEGS.length - 1) this.want = this.found ?? this.best;
+    if (i === LEGS.length - 1) { const w = this.found ?? this.best; this.hurry = w !== this.want ? true : this.hurry && this.player.vel.length() > 0.3; this.want = w; }
   }
-  /** Distance from q to the nearest wall; negative when a wall lies between the eyes and q. */
-  #clear(c, q) {
-    const d = q.clone().sub(c), l = d.length(); d.divideScalar(l);
-    const hit = this.player.world.raycast(c.toArray(), d.toArray(), l);
-    if (hit && hit.t < l) return hit.t - l;
-    return this.player.world.nearestSurface(q.toArray(), 0.3).dist;
+  /** Smallest gap between the limbs and the walls with the eyes at c; negative by the length that sticks through. */
+  #room(chains, c) {
+    const W = this.player.world; let min = 1, through = 0;
+    for (const ch of chains) {
+      let a = ch[0].clone().applyQuaternion(this.frame).add(c);
+      for (let i = 1; i < ch.length; i++) {
+        const b = ch[i].clone().applyQuaternion(this.frame).add(c), d = b.clone().sub(a), l = d.length(), hit = W.raycast(a.toArray(), d.divideScalar(l).toArray(), l);
+        if (hit && hit.t < l) { through += l - hit.t; break; }
+        min = Math.min(min, W.nearestSurface(b.toArray(), 0.3).dist); a = b;
+      }
+    }
+    return through > 0 ? -through : min;
   }
 
   // ---------------------------------------------------------------- hands

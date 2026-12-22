@@ -5,6 +5,7 @@ import { BONES, BONE_INDEX, LENGTH, joint } from '../src/scene/skeleton.js';
 import { solveArm, handFrame, Body } from '../src/game/body.js';
 import { HAND_BASIS } from '../src/game/pose.js';
 import { StaticWorld } from '../src/sim/physics.js';
+import { buildStation } from '../src/scene/stationDef.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 
@@ -55,6 +56,21 @@ describe('body', () => {
     expect(Object.values(body.hands).some((h) => h.mode === 'plant')).toBe(true);
     player.charging = false; player.rail = { a: V(5, 0, 0.4), b: V(6, 0, 0.4), n: V(0, 0, -1) }; body.update(1 / 60);
     expect(Object.values(body.hands).every((h) => h.mode === 'idle')).toBe(true);
+  });
+  it('keeps the legs inside the station on a flight from Harmony to the airlock', () => {
+    const st = buildStation(), world = new StaticWorld(st.colliders), mid = Object.fromEntries(st.zones.map((z) => [z.id, V(...z.min).add(V(...z.max)).multiplyScalar(0.5)]));
+    const camera = new THREE.PerspectiveCamera(), player = { world, vel: V(), events: [], charging: false, eva: false, rail: null }, body = new Body({}, {}, { player, camera, floating: null });
+    const q = new THREE.Quaternion(), route = ['harmony', 'destiny', 'unity', 'quest', 'crewlock'].map((k) => mid[k]); let frames = 0, bad = 0;
+    for (let s = 0; s + 1 < route.length; s++) {
+      const a = route[s], b = route[s + 1], dir = b.clone().sub(a).normalize(), L = a.distanceTo(b); q.setFromRotationMatrix(new THREE.Matrix4().lookAt(a, b, V(0, 1, 0)));
+      if (!s) { camera.position.copy(a); camera.quaternion.copy(q); body.settle(); } player.vel.copy(dir).multiplyScalar(0.8);
+      for (let d = 0; d < L; d += 0.8 / 30) {
+        camera.position.copy(a).addScaledVector(dir, d); camera.quaternion.slerp(q, 0.12); body.update(1 / 30); frames++;
+        const chain = (e) => ['chest', 'pelvis', 'shin' + e, 'foot' + e, 'toe' + e].map((k) => body.fig.bone[k].getWorldPosition(V()));
+        if (['R', 'L'].some((e) => chain(e).some((p, i, c) => { if (!i) return false; const r = p.clone().sub(c[i - 1]), l = r.length(), hit = world.raycast(c[i - 1].toArray(), r.divideScalar(l).toArray(), l); return hit && l - hit.t > 0.02; }))) bad++;
+      }
+    }
+    expect(bad / frames).toBeLessThan(0.02); // brief touches while turning on the spot
   });
   it('ships a sculpt with valid weights', () => {
     const buf = fs.readFileSync('public/models/body.bin'), n = buf.readUInt32LE(0), head = JSON.parse(buf.subarray(4, 4 + n).toString());
