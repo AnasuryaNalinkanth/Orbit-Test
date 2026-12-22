@@ -19,7 +19,7 @@ function scrap(rng, { long = 1, curl = 0.8, crumple = 0.12, thick = 0.035 } = {}
   const N = 44, K = 7, pos = [], heat = [], idx = [], R = [], ph = [rng.range(0, 6), rng.range(0, 6), rng.range(0, 6)], corners = 4 + Math.floor(rng.next() * 3), spike = Array.from({ length: corners }, () => rng.range(0.62, 1.15));
   for (let i = 0; i < N; i++) { const t = i / N * corners, a = Math.floor(t), f = t - a, s = spike[a] * (1 - f) + spike[(a + 1) % corners] * f; R.push(s * (0.86 + 0.14 * Math.abs(f * 2 - 1)) + rng.range(-0.045, 0.045)); }
   const bend = (x, y) => curl * (x * x * 0.55 + 0.25 * x * y) + crumple * (Math.sin(x * 5 + ph[0]) * Math.cos(y * 4 + ph[1]) + 0.5 * Math.abs(Math.sin((x + y) * 6 + ph[2])));
-  for (const side of [1, -1]) for (let k = 0; k <= K; k++) for (let i = 0; i < N; i++) { const r = R[i] * (k / K) ** 0.8, a = i / N * TAU, x = Math.cos(a) * r * long, y = Math.sin(a) * r; pos.push(x, y, bend(x, y) + side * thick * (k === K ? 0.35 : 1)); heat.push(Math.max(0, (k / K - 0.45) / 0.55) ** 1.6); }
+  for (const side of [1, -1]) for (let k = 0; k <= K; k++) for (let i = 0; i < N; i++) { const r = R[i] * (k / K) ** 0.8, a = i / N * TAU, x = Math.cos(a) * r * long, y = Math.sin(a) * r; pos.push(x, y, bend(x, y) + side * thick * (k === K ? 0.35 : 1)); heat.push(Math.min(1, Math.max(0, 0.5 + 0.62 * Math.cos(a - ph[0]) * (k / K) + 0.18 * Math.sin(a * 5 + ph[1]) * (k / K)) * (0.55 + 0.45 * (k / K) ** 3))); }
   const at = (s, k, i) => s * (K + 1) * N + k * N + (i % N);
   for (let k = 0; k < K; k++) for (let i = 0; i < N; i++) { idx.push(at(0, k, i), at(0, k + 1, i), at(0, k + 1, i + 1), at(0, k, i), at(0, k + 1, i + 1), at(0, k, i + 1), at(1, k, i), at(1, k + 1, i + 1), at(1, k + 1, i), at(1, k, i), at(1, k, i + 1), at(1, k + 1, i + 1)); }
   for (let i = 0; i < N; i++) idx.push(at(0, K, i), at(1, K, i), at(1, K, i + 1), at(0, K, i), at(1, K, i + 1), at(0, K, i + 1));
@@ -35,9 +35,9 @@ function hotMetal(base) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aHeat, aHot; varying vec2 vHeat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeat = vec2(aHeat, aHot);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vHeat;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { float n = 0.5 + 0.5 * sin(vLocalP.x * 9.0 + 3.0 * sin(vLocalP.y * 7.0)) * sin(vLocalP.y * 11.0 + vLocalP.z * 5.0);
-        float h = vHeat.y * clamp(0.38 + 0.75 * vHeat.x + 0.3 * (n - 0.5), 0.0, 1.15);
-        diffuseColor.rgb *= 1.0 - 0.75 * smoothstep(0.1, 0.5, h);
-        totalEmissiveRadiance += (vec3(1.0, 0.055, 0.004) * smoothstep(0.12, 0.6, h) * 1.1 + vec3(1.0, 0.33, 0.05) * smoothstep(0.5, 0.95, h) * 3.2 + vec3(1.0, 0.75, 0.4) * smoothstep(0.92, 1.15, h) * 4.0); }`);
+        float h = vHeat.y * clamp(1.28 * vHeat.x - 0.12 + 0.2 * (n - 0.5), 0.0, 1.0);
+        diffuseColor.rgb *= 1.0 - 0.8 * smoothstep(0.05, 0.5, vHeat.y); roughnessFactor = mix(roughnessFactor, 0.62, smoothstep(0.05, 0.5, vHeat.y)); // scale and soot
+        totalEmissiveRadiance += (vec3(1.0, 0.035, 0.002) * pow(h, 3.0) * 0.55 + vec3(1.0, 0.2, 0.018) * pow(h, 7.0) * 1.0 + vec3(1.0, 0.55, 0.2) * pow(h, 18.0) * 0.9); }`);
   };
   m.customProgramCacheKey = () => key + ':hot'; return m;
 }
@@ -59,8 +59,8 @@ const FIRE = {
       vec3 d = normalize(vP - vEye); float b = dot(vEye, d), c = dot(vEye, vEye) - 1.0, h = b * b - c; if (h <= 0.0) discard; h = sqrt(h);
       float a = max(-b - h, 0.0), e = -b + h, st = (e - a) / 26.0; vec3 L = vec3(0.0); float T = 1.0;
       for (int i = 0; i < 26; i++) { vec3 p = vEye + d * (a + st * (float(i) + 0.5)); float n = dens(p); if (n < 0.004) continue;
-        float core = clamp(n * 1.25 - length(p) * 0.35, 0.0, 1.0), k = 1.0 - exp(-n * st * 9.0);
-        vec3 glow = vec3(1.0, 0.09, 0.01) * smoothstep(0.02, 0.35, core) * 1.1 + vec3(1.0, 0.36, 0.05) * smoothstep(0.25, 0.65, core) * 2.6 + vec3(1.0, 0.78, 0.42) * smoothstep(0.6, 1.0, core) * 5.0;
+        float r = length(p), crack = texture(uNoise, p * 1.55 + uSeed * 2.0).r, core = clamp((1.12 - r) * 0.95 + (crack - 0.5) * 2.3 - 0.12, 0.0, 1.0), k = 1.0 - exp(-n * st * 15.0);
+        vec3 glow = vec3(1.0, 0.045, 0.003) * smoothstep(0.12, 0.5, core) * 0.22 + vec3(1.0, 0.2, 0.02) * smoothstep(0.35, 0.8, core) * 0.6 + vec3(1.0, 0.5, 0.15) * smoothstep(0.72, 1.0, core) * 1.5;
         L += T * k * (glow * uGain + vec3(0.004, 0.0032, 0.003)); T *= 1.0 - k; if (T < 0.02) break; }
       gl_FragColor = vec4(L, 1.0 - T); }`,
 };
@@ -68,7 +68,7 @@ const FIRE = {
 export function buildBurst(mats) {
   const P = mats.props, root = new THREE.Group(), rng = new RNG(4031); root.name = 'burst'; const materials = [], movers = [];
   const mk = (o, opt) => { const m = new THREE.MeshStandardMaterial(o); patchMaterial(m, { probes: true, detailStrength: 0.12, ...opt }); materials.push(m); return m; };
-  const copper = mk({ color: C(0.72, 0.3, 0.13), metalness: 0.95, roughness: 0.32 }), shell = mk({ color: C(0.055, 0.058, 0.066), metalness: 0.1, roughness: 0.38 }), steel = hotMetal(C(0.3, 0.3, 0.32)); materials.push(steel);
+  const copper = mk({ color: C(0.72, 0.3, 0.13), metalness: 0.95, roughness: 0.32 }), shell = mk({ color: C(0.055, 0.058, 0.066), metalness: 0.1, roughness: 0.38 }), steel = hotMetal(C(0.13, 0.135, 0.15)); materials.push(steel);
 
   // ---- the ring: a dark housing in sixteen sectors, copper windings between them, coolant and power feeds
   { const k = new Kit(), S = 16, prof = [[0.8, -0.13], [0.785, -0.115], [0.785, 0.115], [0.8, 0.13], [0.94, 0.15], [1.0, 0.13], [1.0, -0.13], [0.94, -0.15], [0.8, -0.13]].map(([r, x]) => new THREE.Vector2(r, x));
@@ -140,7 +140,7 @@ export function buildBurst(mats) {
   const sm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0009, 0.0002, 1, 5), new THREE.MeshBasicMaterial({ color: C(5, 1.7, 0.35), toneMapped: false }), sparks.length); sm.frustumCulled = false; sm.name = 'burst-sparks'; root.add(sm);
 
   // ---- small clouds of fire
-  const noise = noiseVolume(rng), clouds = [[-0.5, 0.36, 0.5, 0.3], [-0.95, 0.48, 0.16, 0.24], [-0.2, 0.55, 0.1, 0.23], [0.25, 0.3, 0.52, 0.25], [-1.35, 0.42, 0.45, 0.24], [0.1, 0.2, -0.5, 0.17]].map(([x, y, z, r]) => {
+  const noise = noiseVolume(rng), clouds = [[-0.42, 0.4, 0.5, 0.46], [-0.95, 0.5, 0.2, 0.33], [-0.12, 0.56, 0.12, 0.31], [0.32, 0.34, 0.5, 0.3], [-1.38, 0.46, 0.45, 0.28], [0.1, 0.24, -0.5, 0.2]].map(([x, y, z, r]) => {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.ShaderMaterial({ ...FIRE, uniforms: { uNoise: { value: noise }, uSeed: { value: V(rng.next(), rng.next(), rng.next()) }, uEyeL: { value: V() }, uGrow: { value: 0 }, uGain: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); m.position.set(x, y, z); m.scale.setScalar(r); m.name = 'burst-fire'; root.add(m); return { m, r, p: m.position.clone(), v: m.position.clone().sub(ORIGIN) }; });
 
   // ---- Mei's headset, at the exact centre, its cable in one perfect curve
@@ -164,5 +164,7 @@ export function buildBurst(mats) {
   progress(0); root.traverse((o) => { if (o.isMesh && !o.material.isShaderMaterial && !o.material.isMeshBasicMaterial) o.receiveShadow = true; });
   /** The fire needs to know where it is seen from. */
   const update = (eye) => { for (const c of clouds) { c.m.updateMatrixWorld(); c.m.worldToLocal(c.m.material.uniforms.uEyeL.value.copy(eye)); } };
-  return { root, materials, pieces, clouds, headset: root.userData.headset, progress, update, movers };
+  /** Lends the story's one point light to the fire. on: 0 to 1. */
+  const lend = (light, on = 1) => { light.position.set(-0.4, 0.3, 0.22); light.color.set(0xffa564); light.distance = 5; light.intensity = 1.1 * on; };
+  return { lend, root, materials, pieces, clouds, headset: root.userData.headset, progress, update, movers };
 }
