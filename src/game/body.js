@@ -46,7 +46,8 @@ export function solveArm(side, s, w, pole, stretch = 1) {
 export function createBodyMaterials(patch) {
   const std = (o, opt) => tinted(patch(new THREE.MeshPhysicalMaterial(o), { probes: true, smudge: 0, ...opt }));
   const cloth = (color, sheen) => std({ color, roughness: 0.88, sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color(sheen) }, { detailStrength: 0.2 });
-  const skin = std({ color: 0xb88f7a, roughness: 0.56, sheen: 0.3, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.5, 0.26, 0.2) }, { detailStrength: 0.07 });
+  // ior 1.4 gives the 2.8% white reflection measured for skin
+  const skin = std({ color: 0xc09c88, roughness: 0.5, ior: 1.4, sheen: 0.12, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.5, 0.4, 0.35) }, { detailStrength: 0.0 }); skin.userData.kind = 'skin';
   // the head only casts a shadow: the camera sits inside it
   const head = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   // white suit cloth, once for the cabin's light and once for sun and Earth
@@ -55,7 +56,7 @@ export function createBodyMaterials(patch) {
   return { suit: suitIn, gloves: suitIn, helmet: head, suitOut, skin, shirt: cloth(0x47566d, 0x4c5a6c), trousers: cloth(0x776d58, 0x6a6457), socks: cloth(0x9a9b9c, 0x777777), head };
 }
 
-const hex = (h) => packColour(...new THREE.Color(h).toArray()), LIMB = { suit: hex(0xc9c9c4), shirt: hex(0x47566d), skin: hex(0xb88f7a), trousers: hex(0x776d58), socks: hex(0x9a9b9c) };
+const hex = (h) => packColour(...new THREE.Color(h).toArray()), LIMB = { suit: hex(0xc9c9c4), shirt: hex(0x47566d), skin: hex(0xc09c88), trousers: hex(0x776d58), socks: hex(0x9a9b9c) };
 const SUIT_PARTS = ['suit', 'gloves', 'helmet'];
 // leg poses to choose from: [torso tilt, hip bend, knee bend], most relaxed first. A fourth entry marks
 // swimming poses, whose tilt is measured from the gaze: head first, legs trailing, for tunnels and hatches
