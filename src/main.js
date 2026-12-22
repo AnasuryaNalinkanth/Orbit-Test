@@ -129,7 +129,35 @@ async function main() {
     audio.play('suitbeep');
   };
   api.setEva = setEva;
-  canvas.addEventListener('click', () => { audio.start(); if (!api.manual) canvas.requestPointerLock?.(); });
+  // ---- cursor lock: play only while the game holds the cursor; Esc lets go of it and pauses
+  const gate = document.createElement('div');
+  gate.id = 'gate';
+  gate.innerHTML = '<div><h1></h1><p></p></div>';
+  let paused = false;
+  const showGate = (title, text) => { gate.querySelector('h1').textContent = title; gate.querySelector('p').textContent = text; gate.classList.remove('off'); };
+  const locked = () => document.pointerLockElement === canvas;
+  const lockCursor = async () => {
+    if (api.manual || locked()) return;
+    audio.start();
+    try { await canvas.requestPointerLock(); }
+    catch { showGate(paused ? 'Paused' : 'Ready', 'The browser needs a moment after Esc. Click again to continue.'); }
+  };
+  if (!params.has('capture')) {
+    player.enabled = false;
+    showGate('Click to play', 'Your cursor is hidden while you play. Press Esc to pause and get it back.');
+    document.body.append(gate);
+    gate.addEventListener('click', lockCursor);
+    canvas.addEventListener('click', lockCursor);
+    document.addEventListener('pointerlockchange', () => {
+      const on = locked();
+      player.enabled = on; paused = !on; api.paused = paused;
+      player.keys.clear(); player.charging = false;
+      Object.assign(player.mouse, { dx: 0, dy: 0, left: false, right: false });
+      audio.ctx?.[on ? 'resume' : 'suspend']();
+      if (on) gate.classList.add('off'); else showGate('Paused', 'Click to continue.');
+    });
+    addEventListener('blur', () => { player.keys.clear(); player.charging = false; });
+  }
 
   // every lit part receives shadows, or the sun would shine on it straight through the hull
   R.scene.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) o.receiveShadow = true; });
@@ -232,6 +260,7 @@ async function main() {
     const now = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     fpsAvg += (1 / Math.max(dt, 1e-4) - fpsAvg) * 0.05;
+    if (paused) { R.render(0, time); return; }
     adapt(dt); // before drawing: resizing clears the canvas
     step(dt);
     const zone = zoneAt(R.camera.position);

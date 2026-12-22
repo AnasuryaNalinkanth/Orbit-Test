@@ -4,3 +4,4 @@ baker/build
 *.log
 captures/raw
 captures/
+data/earth-src

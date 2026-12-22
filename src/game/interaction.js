@@ -19,8 +19,8 @@ export class Interaction {
     this.armPose = [-0.9, 0.6, 2.1, 0.9, 0.0];
     this.lastHand = new THREE.Vector3();
     this.discovered = new Set();
-    addEventListener('keydown', (e) => this.key(e));
-    addEventListener('mousedown', (e) => { if (e.button === 0) this.click(); });
+    addEventListener('keydown', (e) => { if (this.player.enabled) this.key(e); });
+    addEventListener('mousedown', (e) => { if (e.button === 0 && this.player.enabled) this.click(); }); // not while paused
     addEventListener('mouseup', (e) => { if (e.button === 0) this.unclick(); });
   }
 
