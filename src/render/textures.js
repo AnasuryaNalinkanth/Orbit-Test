@@ -42,7 +42,8 @@ export async function loadTextures(renderer, onProgress = () => {}) {
   add('earthAlbedo', 'earth_albedo.png', { srgb: true, aniso: 16 });
   add('earthAux', 'earth_aux.png', { aniso: 16 });
   add('earthClouds', 'earth_clouds.png', { aniso: 16 });
-  add('moon', 'moon.png', { srgb: true });
+  add('moon', '../sky/moon.jpg', { srgb: true }); add('moonHeight', '../sky/moon_height.jpg');
+  jobs.push(async () => { const r = await fetch('./sky/stars.bin'); if (!r.ok) throw new Error('stars.bin: ' + r.status); out.stars = new Float32Array(await r.arrayBuffer()); });
   let done = 0;
   // limited concurrency keeps memory spikes down while decoding the 4K maps
   const queue = jobs.slice();

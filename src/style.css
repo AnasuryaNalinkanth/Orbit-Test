@@ -36,3 +36,4 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .hold span { position: absolute; top: 28px; transform: translateX(-50%); white-space: nowrap; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #000; }
 .fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.5s; z-index: 4; }
 .fade.on { opacity: 1; }
+#gate small { position: absolute; bottom: 18px; left: 0; right: 0; opacity: 0.6; }

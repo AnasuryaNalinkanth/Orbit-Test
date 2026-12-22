@@ -1,0 +1,6 @@
+// GPU cost of the Cupola at night, the slowest view, at 1080p high.
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
+const s = (await import('node:fs')).readFileSync('tools/shots.json', 'utf8'), shot = JSON.parse(s).find((x) => x.name === 'cupola_night');
+await p.goto('http://localhost:5173/?capture&quality=high'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 60000 });
+console.log(shot, await p.evaluate(async (S) => { const a = __iss, g = []; a.manual = true; if (S.t !== undefined) a.setTime(S.t); if (S.event) a.setEvent?.(S.event); a.setPose(S.p, S.look, S.fov); await a.loadEarth(); if (a.clock.out.sunVisible > 0.5) { a.setTime(a.clock.t + a.clock.nextTransition().seconds + 600); a.renderFrames(1, 1 / 60); } for (let i = 0; i < 200; i++) { a.renderFrames(1, 1 / 60); await new Promise(requestAnimationFrame); if (i > 60) g.push(a.stats().gpuMs); } g.sort((x, y) => x - y); return `sun ${a.clock.out.sunVisible} median ${g[g.length >> 1].toFixed(1)} p95 ${g[Math.floor(g.length * 0.95)].toFixed(1)} ms`; }, shot)); await b.close();

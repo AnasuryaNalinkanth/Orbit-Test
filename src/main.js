@@ -115,7 +115,7 @@ async function main() {
 
   // ---- Earth and sky
   const earth = createEarth({ textures: tex, noise, quality, gl: R.gl });
-  const sky = createSky({ noise, quality });
+  const sky = createSky({ noise, quality, stars: tex.stars });
   sky.setTextures(tex);
   R.spaceScene.add(sky.group, earth.group);
 
@@ -149,7 +149,7 @@ async function main() {
   // ---- cursor lock: play only while the game holds the cursor; Esc lets go of it and pauses
   const gate = document.createElement('div');
   gate.id = 'gate';
-  gate.innerHTML = '<div><h1></h1><p></p></div>';
+  gate.innerHTML = '<div><h1></h1><p></p></div><small>Earth and Moon imagery: NASA. Heights: GEBCO. Stars: Yale Bright Star Catalogue.</small>';
   let paused = false;
   const showGate = (title, text) => { gate.querySelector('h1').textContent = title; gate.querySelector('p').textContent = text; gate.classList.remove('off'); };
   const locked = () => document.pointerLockElement === canvas;

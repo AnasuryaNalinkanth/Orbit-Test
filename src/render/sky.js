@@ -1,12 +1,14 @@
-// The sky in the inertial frame: real bright stars + a procedural catalogue with
-// a realistic magnitude distribution concentrated toward the galactic plane,
+// The sky in the inertial frame: the 9,096 stars of the Yale Bright Star Catalogue, a procedural
+// background of fainter ones concentrated toward the galactic plane,
 // the Milky Way with dust lanes, nebulae and galaxies, the Sun disc, the Moon
 // (phase-correct), meteors on the night side and rare orbital-debris glints.
 // The `inertial` group is rotated each frame by the ECI -> station-body rotation.
 
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
-import { BRIGHT_STARS, DEEP_SKY } from '../scene/earthData.js';
+import { DEEP_SKY } from '../scene/earthData.js';
+import { setting } from '../sim/refraction.js';
+import { SUN_ANGULAR_RADIUS, MOON_RADIUS_KM } from '../sim/orbit.js';
 import { NOISE_GLSL } from './glsl.js';
 
 const DEG = Math.PI / 180;
@@ -33,7 +35,7 @@ export function bvToRGB(bv) {
   return c.map((v) => v / m);
 }
 
-export function createSky({ noise, quality }) {
+export function createSky({ noise, quality, stars: catalogue }) {
   const SKY_R = 800000; // km, inside the far plane
   const inertial = new THREE.Group();
   inertial.name = 'Inertial sky';
@@ -42,8 +44,9 @@ export function createSky({ noise, quality }) {
   // ---------------- stars
   const count = quality.starCount ?? 60000;
   const pos = [], col = [], mag = [];
-  for (const [, ra, dec, m, bv] of BRIGHT_STARS) { pos.push(...raDec(ra, dec)); col.push(...bvToRGB(bv)); mag.push(m); }
-  const a = Math.pow(10, 0.6 * 2.0), b = Math.pow(10, 0.6 * 8.5);
+  for (let i = 0; i < catalogue.length; i += 4) { pos.push(...raDec(catalogue[i], catalogue[i + 1])); col.push(...bvToRGB(catalogue[i + 3])); mag.push(catalogue[i + 2]); }
+  const a = Math.pow(10, 0.6 * 6.5), // the catalogue is complete down to here
+     b = Math.pow(10, 0.6 * 8.5);
   for (let i = 0; i < count; i++) {
     const m = Math.log10(a + rng.next() * (b - a)) / 0.6; // N(<m) ∝ 10^(0.6 m)
     // faint stars crowd toward the galactic plane
@@ -65,7 +68,7 @@ export function createSky({ noise, quality }) {
   sg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   sg.setAttribute('mag', new THREE.Float32BufferAttribute(mag, 1));
   const starMat = new THREE.ShaderMaterial({
-    uniforms: { uScale: { value: 9.0 }, uPixelRatio: { value: 1 } },
+    uniforms: { uScale: { value: 30.0 }, uPixelRatio: { value: 1 } },
     vertexShader: /* glsl */ `
       attribute float mag; attribute vec3 color;
       uniform float uScale, uPixelRatio;
@@ -73,7 +76,7 @@ export function createSky({ noise, quality }) {
       void main() {
         float flux = pow(10.0, -0.4 * mag);
         // energy-conserving PSF: brighter stars spread over more pixels
-        float size = clamp(1.6 + 2.2 * log(1.0 + flux * 4.0), 1.6, 9.0) * uPixelRatio;
+        float size = clamp(1.6 + 2.4 * log(1.0 + flux * 12.0), 1.6, 9.0) * uPixelRatio;
         vSize = size;
         vCol = color * flux * uScale * 2.6 / (size * size * 0.25 / (uPixelRatio * uPixelRatio));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -103,7 +106,7 @@ export function createSky({ noise, quality }) {
     uniforms: {
       uNoise: { value: noise },
       uEq2Gal: { value: new THREE.Matrix3().set(...EQ2GAL.flat()) },
-      uIntensity: { value: 3.2 },
+      uIntensity: { value: 15 },
       uDso: { value: dsoUniform }, uDsoKind: { value: dsoKind },
     },
     side: THREE.BackSide, depthWrite: false,
@@ -144,7 +147,7 @@ export function createSky({ noise, quality }) {
         vec3 cell = floor(d * 220.0);
         float h = hash(cell);
         if (h > 0.985) { vec3 c = (cell + 0.5) / 220.0; float dd = length(d - normalize(c)) * 220.0; col += vec3(0.9, 0.85, 0.8) * exp(-dd * dd * 30.0) * (h - 0.985) * 40.0; }
-        gl_FragColor = vec4(col * 0.0016 * uIntensity, 1.0);
+        gl_FragColor = vec4(col * 0.0016 * uIntensity + vec3(0.00019, 0.0002, 0.00022), 1.0); // unresolved starlight; it also keeps the film curve from cutting the Milky Way off at a hard edge;
       }
     `,
   });
@@ -154,17 +157,17 @@ export function createSky({ noise, quality }) {
 
   // ---------------- Sun disc (body frame, positioned per frame)
   const sunMat = new THREE.ShaderMaterial({
-    uniforms: { uRadiance: { value: 3000 }, uColor: { value: new THREE.Color(1, 1, 1) } },
+    uniforms: { uRadiance: { value: 3000 }, uColor: { value: new THREE.Color(1, 1, 1) }, uSquash: { value: 1 } },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      uniform float uRadiance; uniform vec3 uColor; varying vec2 vUv;
+      uniform float uRadiance, uSquash; uniform vec3 uColor; varying vec2 vUv;
       const float GLARE = 48.0; // the quad is this many times wider than the disc, to hold the glare
       void main() {
         vec2 q = vUv * GLARE; float r = length(q);
         // disc with limb darkening, plus a faint inner corona that the bloom spreads further
-        float mu = sqrt(max(1.0 - r * r * 1.5625, 0.0));
-        float disc = r < 0.8 ? (1.0 - 0.6 * (1.0 - mu)) : 0.0;
+        float rd = length(vec2(q.x, q.y / uSquash)), mu = sqrt(max(1.0 - rd * rd * 1.5625, 0.0)); // flattened by the air when it sets
+        float disc = rd < 0.8 ? (1.0 - 0.6 * (1.0 - mu)) : 0.0;
         // light scattered in the eye or lens: a steep glow, plus six soft spikes
         float ang = atan(q.y, q.x), edge = smoothstep(1.0, 0.55, length(vUv));
         float spike = pow(abs(cos(ang * 3.0 + 0.4)), 90.0) * exp(-r * 0.10) * 0.9;
@@ -180,15 +183,20 @@ export function createSky({ noise, quality }) {
 
   // ---------------- Moon
   const moonMat = new THREE.ShaderMaterial({
-    uniforms: { uTex: { value: null }, uSunDir: { value: new THREE.Vector3() }, uE: { value: 20 }, uEarthshine: { value: 0.0 } },
-    vertexShader: /* glsl */ `varying vec3 vN; varying vec3 vW; varying vec2 vUv; void main() { vN = normalize(mat3(modelMatrix) * normal); vW = (modelMatrix * vec4(position,1.0)).xyz; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
+    uniforms: { uTex: { value: null }, uHeight: { value: null }, uRot: { value: new THREE.Matrix3() }, uSunDir: { value: new THREE.Vector3() }, uE: { value: 20 }, uEarthshine: { value: 0.0 } },
+    vertexShader: /* glsl */ `varying vec3 vN; varying vec3 vW; varying vec2 vUv; void main() { vN = normal; vW = (modelMatrix * vec4(position,1.0)).xyz; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uTex; uniform vec3 uSunDir; uniform float uE, uEarthshine;
+      uniform sampler2D uTex, uHeight; uniform mat3 uRot; uniform vec3 uSunDir; uniform float uE, uEarthshine;
       varying vec3 vN; varying vec3 vW; varying vec2 vUv;
       void main() {
         vec4 t = texture2D(uTex, vUv);
-        vec3 N = normalize(vN); vec3 V = normalize(-vW);
-        float ci = max(dot(N, uSunDir), 0.0), ce = max(dot(N, V), 1e-3);
+        // slopes from the height map (19.9 km from black to white), so craters show along the day/night line
+        vec3 n = normalize(vN), east = normalize(vec3(n.z, 0.0, -n.x) + 1e-5), north = cross(n, east);
+        const vec2 T = vec2(1.0 / 1024.0, 1.0 / 512.0); float c = max(length(n.xz), 0.05);
+        float dx = texture2D(uHeight, vUv + vec2(T.x, 0.0)).r - texture2D(uHeight, vUv - vec2(T.x, 0.0)).r, dy = texture2D(uHeight, vUv + vec2(0.0, T.y)).r - texture2D(uHeight, vUv - vec2(0.0, T.y)).r;
+        vec3 N = uRot * normalize(n - (east * dx / c + north * dy) * (19.9 / 21.3) * 1.8); // the map smooths real slopes, hence 1.8
+        vec3 V = normalize(-vW);
+        float ci = max(dot(N, uSunDir), 0.0) * smoothstep(-0.02, 0.02, dot(uRot * n, uSunDir)), ce = max(dot(uRot * n, V), 1e-3);
         float ls = ci / (ci + ce); // Lommel–Seeliger: the Moon's flat-looking full phase
         vec3 alb = t.rgb * 0.55;
         vec3 col = alb * uE * ls * 0.6 + alb * uEarthshine * ce;
@@ -197,7 +205,10 @@ export function createSky({ noise, quality }) {
     `,
   });
   const moon = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), moonMat);
-  moon.frustumCulled = false; moon.renderOrder = -8;
+  moon.frustumCulled = false; moon.renderOrder = -8; moon.matrixAutoUpdate = false;
+  const POLE = raDec(270, 66.56), up = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), rot = new THREE.Matrix4(), squash = new THREE.Matrix4(), size = new THREE.Matrix4(), side = new THREE.Vector3();
+  /** Lift a direction and give its squash as it sets through the air. */
+  const sink = (dir, s, r, out) => { const e = Math.asin(clamp(dir.y, -1, 1)), k = setting(e, s, r); out.copy(dir); if (k.lift > 0) out.applyAxisAngle(side.crossVectors(dir, up).normalize(), k.lift); return k.squash; };
 
   // ---------------- meteors (short streaks seen against the night side)
   const meteorMat = new THREE.ShaderMaterial({
@@ -226,20 +237,23 @@ export function createSky({ noise, quality }) {
   return {
     group, inertial, sun, moon,
     starMaterial: starMat, background: bgMat,
-    setTextures(t) { moonMat.uniforms.uTex.value = t.moon; },
+    setTextures(t) { moonMat.uniforms.uTex.value = t.moon; moonMat.uniforms.uHeight.value = t.moonHeight; },
     /**
      * eciToBody: quaternion; sunDir, moonDir: unit vectors in body frame;
      * moonDistKm; sunColor (THREE.Color); earthCenter (Vector3, km); dt; nightSide bool
      */
     update({ eciToBody, sunDir, sunVisible, sunColor, moonDir, moonDistKm, earthCenter, dt, sunE, earthshine }) {
       inertial.quaternion.copy(eciToBody);
-      sun.position.copy(sunDir).multiplyScalar(SKY_R * 0.9);
+      const r = earthCenter.length();
+      sunMat.uniforms.uSquash.value = sink(sunDir, SUN_ANGULAR_RADIUS, r, sun.position); sun.position.multiplyScalar(SKY_R * 0.9);
       sun.lookAt(0, 0, 0);
       sunMat.uniforms.uColor.value.copy(sunColor);
       const D = 120000; // place the Moon closer but scale it to the true angular size
-      moon.position.copy(moonDir).multiplyScalar(D);
-      moon.scale.setScalar(1737.4 * D / moonDistKm);
-      moon.lookAt(earthCenter);
+      const flat = sink(moonDir, MOON_RADIUS_KM / moonDistKm, r, moon.position); moon.position.multiplyScalar(D);
+      // the near side faces the Earth's centre and north is the pole of its orbit: longitude 0 is +X, the pole +Y
+      X.copy(earthCenter).addScaledVector(moonDir, -moonDistKm).normalize(); Y.set(...POLE).applyQuaternion(eciToBody).projectOnPlane(X).normalize(); Z.crossVectors(X, Y);
+      rot.makeBasis(X, Y, Z); moonMat.uniforms.uRot.value.setFromMatrix4(rot);
+      moon.matrix.makeTranslation(moon.position).multiply(squash.makeScale(1, flat, 1)).multiply(rot).multiply(size.makeScale(...Array(3).fill(MOON_RADIUS_KM * D / moonDistKm))); moon.matrixWorldNeedsUpdate = true;
       moonMat.uniforms.uSunDir.value.copy(sunDir);
       moonMat.uniforms.uE.value = sunE;
       moonMat.uniforms.uEarthshine.value = earthshine;

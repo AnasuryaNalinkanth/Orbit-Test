@@ -219,14 +219,6 @@
       "sha256": "18d8b3b08c085fec38a649b34a7ec0e137f43d70bdc6654e9c079e961312ad96"
     },
     {
-      "name": "moon.png",
-      "width": 2048,
-      "height": 1024,
-      "channels": 4,
-      "bytes": 1991248,
-      "sha256": "fbead62a2d9edde83b8e87a92ece5366824ec60399087ea68359ccbf6536161e"
-    },
-    {
       "name": "rackwall_albedo.png",
       "width": 8192,
       "height": 2048,

@@ -52,3 +52,13 @@ capture tools use an installed Microsoft Edge; set `ISS_BROWSER=chrome` for Chro
 Earth data · `src/render` renderer and shaders · `src/game` player and
 interaction · `src/audio` synthesised audio · `baker` path tracer · `tools`
 asset, bake, benchmark and capture scripts · `docs` plan, performance, status.
+
+## Data and credits
+
+- Earth colour, city lights and clouds: NASA Earth Observatory / Visible Earth (Blue Marble, Black Marble).
+- Land height and sea depth: GEBCO_08 grid, in the versions published by NASA Visible Earth.
+- Moon colour and height: NASA's Scientific Visualization Studio, CGI Moon Kit (Lunar Reconnaissance Orbiter).
+- Stars: Yale Bright Star Catalogue, 5th revised edition (Hoffleit and Warren, 1991).
+
+`node tools/make-earth.mjs` and `node tools/make-sky.mjs` turn the downloaded files in `data/` into the game's own maps.
+Everything else, including shaders, models, station textures and sound, is original. NASA does not endorse this project.

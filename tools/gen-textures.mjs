@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Reproducible texture pipeline. Every texture in public/textures is generated
-// here from a single seed: procedural Earth (albedo, aux, clouds), Moon, and all
+// here from a single seed: procedural Earth (albedo, aux, clouds), and all
 // station materials (albedo / normal / ORM / emissive). Re-running with the same
 // seed produces byte-identical PNGs; tools write a manifest with SHA-256 hashes.
 //
 //   node tools/gen-textures.mjs            # everything, full resolution
 //   node tools/gen-textures.mjs --fast     # half resolution for iteration
-//   node tools/gen-textures.mjs --only earth,station,moon
+//   node tools/gen-textures.mjs --only earth,station
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -369,51 +369,6 @@ function rotAxis(p, k, a) {
 // ============================================================================
 // MOON
 // ============================================================================
-function moon() {
-  const W = FAST ? 1024 : 2048, H = W / 2, DEG = Math.PI / 180;
-  const n = new Noise3(SEED + 21), rng = new RNG(SEED + 22);
-  const height = new Float32Array(W * H), alb = new Float32Array(W * H);
-  // craters with a power-law size distribution
-  const craters = [];
-  for (let i = 0; i < 2600; i++) {
-    const r = 0.4 * Math.pow(rng.next(), -0.55); // degrees
-    craters.push({ lat: Math.asin(rng.range(-1, 1)) / DEG, lon: rng.range(-180, 180), r: Math.min(r, 14), young: rng.chance(0.03) });
-  }
-  for (let y = 0; y < H; y++) {
-    const lat = 90 - ((y + 0.5) / H) * 180, cl = Math.cos(lat * DEG), sl = Math.sin(lat * DEG);
-    for (let x = 0; x < W; x++) {
-      const lon = ((x + 0.5) / W) * 360 - 180, p = [cl * Math.cos(lon * DEG), cl * Math.sin(lon * DEG), sl];
-      const k = y * W + x;
-      // maria: dark basaltic plains, concentrated on the near side (lon ~ 0)
-      const near = Math.max(0, Math.cos(lon * DEG)) * Math.max(0, Math.cos(lat * DEG * 1.2));
-      const m = smoothstep(0.05, 0.25, n.fbm(p[0] * 2.2, p[1] * 2.2, p[2] * 2.2, 5) + near * 0.35 - 0.2);
-      alb[k] = 0.20 - 0.09 * m + 0.03 * n.fbm(p[0] * 30, p[1] * 30, p[2] * 30, 4);
-      height[k] = 0.3 * n.fbm(p[0] * 6, p[1] * 6, p[2] * 6, 6) - 0.15 * m;
-    }
-  }
-  for (const c of craters) {
-    const cy = ((90 - c.lat) / 180) * H, rpy = (c.r / 180) * H * 1.6;
-    for (let y = Math.max(0, Math.floor(cy - rpy)); y <= Math.min(H - 1, Math.ceil(cy + rpy)); y++) {
-      const lat = 90 - ((y + 0.5) / H) * 180, cosl = Math.max(0.05, Math.cos(lat * DEG));
-      const cx = ((c.lon + 180) / 360) * W, rpx = (c.r / 360) * W * 1.6 / cosl;
-      for (let x = Math.floor(cx - rpx); x <= Math.ceil(cx + rpx); x++) {
-        const lon = ((x + 0.5) / W) * 360 - 180;
-        const dLon = (((lon - c.lon + 540) % 360) - 180) * cosl, dLat = lat - c.lat;
-        const d = Math.hypot(dLon, dLat) / c.r;
-        if (d > 1.6) continue;
-        const k = y * W + (((x % W) + W) % W);
-        const bowl = d < 1 ? -(1 - d * d) * 0.6 : 0, rim = 0.35 * Math.exp(-(((d - 1) / 0.18) ** 2)), ejecta = d > 1 ? 0.08 * Math.exp(-(d - 1) * 4) : 0;
-        height[k] += (bowl + rim + ejecta) * Math.min(1, c.r / 3) * 0.6;
-        if (c.young) alb[k] += 0.12 * Math.exp(-d * 1.5);
-        else alb[k] += rim * 0.05;
-      }
-    }
-  }
-  const out = new Uint8Array(W * H * 4);
-  for (let k = 0; k < W * H; k++) { const a = to8(clamp(alb[k] * 2.2)); out[k * 4] = a; out[k * 4 + 1] = a; out[k * 4 + 2] = to8(clamp(alb[k] * 2.1)); out[k * 4 + 3] = to8(clamp(height[k] * 0.5 + 0.5)); }
-  save('moon.png', W, H, 4, out);
-}
-
 // ============================================================================
 // STATION MATERIALS — a tiny software painter with PBR channels
 // ============================================================================
@@ -728,7 +683,7 @@ function hull() {
   p.noiseTint(nz, 3, 0.10); p.noiseTint(nz, 24, 0.05); p.roughNoise(nz, 10, 0.12);
   p.save('hull', 1.0);
 }
-const jobs = { hull, mli, cupolaframe: cupolaFrame, earth, moon, rackwall: rackWall, station: () => { rackWall(); deck(); standoff(); bulkhead(); cupolaFrame(); mli(); hull(); fabric(); metal(); solar(); detailMaps(); rail(); }, surfaces: () => { deck(); standoff(); bulkhead(); rail(); }, rail };
+const jobs = { hull, mli, cupolaframe: cupolaFrame, earth, rackwall: rackWall, station: () => { rackWall(); deck(); standoff(); bulkhead(); cupolaFrame(); mli(); hull(); fabric(); metal(); solar(); detailMaps(); rail(); }, surfaces: () => { deck(); standoff(); bulkhead(); rail(); }, rail };
 for (const [name, fn] of Object.entries(jobs)) {
   if (ONLY ? !ONLY.includes(name) : ['earth', 'rackwall', 'surfaces', 'rail', 'hull', 'mli'].includes(name)) continue; // the Earth now comes from make-earth.mjs; // parts of 'station', for quick partial runs
   log(`== ${name}`);

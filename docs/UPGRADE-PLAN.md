@@ -188,6 +188,7 @@ toward the horizon, and no clipping to white at sunset.
 - *Stars:* a real star catalogue so every constellation is right, true colours and brightness, steady points without twinkle (there is no air), dimming and reddening as they set through the Earth's air. Milky Way with believable dust lanes, visible once eyes adapt in orbital night.
 - *Sun:* true size with an intense white core, glare and lens effects that depend on what blocks it, flattened and reddened as it sets through the air, and a corona only when the disc is hidden.
 - *Moon:* real surface map and heights so the seas and craters are the right ones, correct phase, tilt and near side, shadows along the day/night line, earthshine on the dark part, rising and setting squashed behind the air, and moonlight on clouds, sea and station at night.
+- *Built (2026-12-22):* 9,096 real stars, the Moon from NASA's colour and height maps with its near side and north the right way round, and Sun and Moon flattened by the air as they set. Tests check six star positions, one published Moon position and two eclipse dates. Still open: the Sun's corona when its disc is hidden.
 - *Checks:* constellation positions against known coordinates, Moon phase and position against published values for set dates, pictures of the Sun, full and crescent Moon and dark sky, all within the frame budget.
 
 **Budget:** the Cupola is already the slowest view at 9.4 ms, so Earth gets at most 6 ms at 1080p high. Clouds render at reduced resolution and are rebuilt over time using stage 2.
