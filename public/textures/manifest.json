@@ -207,32 +207,32 @@
       "width": 2048,
       "height": 1024,
       "channels": 3,
-      "bytes": 171656,
-      "sha256": "a35f26cda6c2e449a1c775e9e49e487d3ace88514a0fabc2a80d7d024f402dbc"
+      "bytes": 196824,
+      "sha256": "48248732173f4cc49aae40e2f01ac78280afa27ea1f548b217e7d574d4424f75"
     },
     {
       "name": "rackwall_emissive.png",
       "width": 2048,
       "height": 1024,
       "channels": 1,
-      "bytes": 3931,
-      "sha256": "a0132eae42436d161501539a7aa748e5b520c8dce37301c19921d2cdbe8237b1"
+      "bytes": 3906,
+      "sha256": "4bfc4db7302419ad16c596f319fb36adc7bb1df256f3405beb709852e9124380"
     },
     {
       "name": "rackwall_normal.png",
       "width": 2048,
       "height": 1024,
       "channels": 3,
-      "bytes": 122789,
-      "sha256": "3b7e0179853adc3800994966f341487c86cd547508ae4822bddb7164a850b76d"
+      "bytes": 119775,
+      "sha256": "f9eefd4161dea074cd97cc1834e584a6cdf94175820b5ee785009943eb5a71c4"
     },
     {
       "name": "rackwall_orm.png",
       "width": 2048,
       "height": 1024,
       "channels": 3,
-      "bytes": 329223,
-      "sha256": "2fcd12cd50eca15f5733ec13de8b2dda598e1aec67d55370e4541f2156b3fc05"
+      "bytes": 327788,
+      "sha256": "cbd3667b08000a5627a2caf65467c363a8305e7c493bb9a28bbe11a8e6aeb6e6"
     },
     {
       "name": "smudge.png",

@@ -527,10 +527,10 @@ function rackWall() {
       const hts = design === 'stowage' ? [140, 200, 260] : [60, 90, 120, 180, 240];
       let dh = Math.round(rng.pick(hts) * s); if (y + dh > H) dh = H - y;
       const x = x0 + 12 * s, w = BW - 24 * s;
-      let kind = rng.pick(design === 'system' ? ['faceplate', 'faceplate', 'panel', 'vent'] : design === 'stowage' ? ['cloth', 'cloth', 'panel'] : design === 'experiment' ? ['faceplate', 'panel', 'panel', 'blue'] : ['connectors', 'panel', 'vent', 'faceplate']);
+      let kind = rng.pick(design === 'system' ? ['faceplate', 'panel', 'panel', 'vent'] : design === 'stowage' ? ['cloth', 'cloth', 'panel'] : design === 'experiment' ? ['faceplate', 'panel', 'panel', 'blue'] : ['connectors', 'panel', 'vent', 'faceplate']);
       if (dh < 70 * s && kind === 'cloth') kind = 'panel';
       // drawer face
-      const tone = kind === 'faceplate' ? lin(0.16, 0.17, 0.18) : kind === 'blue' ? lin(0.33, 0.43, 0.58) : kind === 'cloth' ? lin(0.80, 0.77, 0.68) : lin(0.84 + rng.range(-0.04, 0.03), 0.84, 0.81);
+      const tone = kind === 'faceplate' ? lin(0.44, 0.45, 0.47) : kind === 'blue' ? lin(0.33, 0.43, 0.58) : kind === 'cloth' ? lin(0.80, 0.77, 0.68) : lin(0.84 + rng.range(-0.04, 0.03), 0.84, 0.81);
       p.rect(x, y, w, dh, { albedo: tone, height: kind === 'cloth' ? 2.5 : 1, rough: kind === 'faceplate' ? 0.45 : kind === 'cloth' ? 0.9 : 0.5, metal: 0 });
       p.frame(x, y, w, dh, 2 * s, { albedo: lin(0.3, 0.3, 0.3), height: -1 }); // seam
       if (kind === 'cloth') {

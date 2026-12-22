@@ -98,3 +98,12 @@ export function lightQuads(station) {
     return { light: L, corners: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], emission: L.color.map((c) => c * L.radiance) };
   });
 }
+
+/** Fingerprint of everything the bake depends on, so a stale bake is rejected. */
+export function sceneHash(station, built) {
+  let h = 2166136261;
+  const mix = (v) => { h = Math.imul(h ^ Math.round(v * 1000), 16777619) >>> 0; };
+  for (const m of built.meshes) { m.positions.forEach(mix); m.uv1s.forEach(mix); }
+  for (const q of lightQuads(station)) { q.corners.flat().forEach(mix); q.emission.forEach(mix); }
+  return h;
+}

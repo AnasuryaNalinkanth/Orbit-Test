@@ -9,7 +9,7 @@ import { createStationMaterials, lighting } from './render/materials.js';
 import { buildStationMeshes, createGlassMaterial } from './render/stationBuilder.js';
 import { loadBake } from './render/bake.js';
 import { buildStation } from './scene/stationDef.js';
-import { buildSurfaceMeshes } from './scene/geometry.js';
+import { buildSurfaceMeshes, sceneHash } from './scene/geometry.js';
 import { StaticWorld } from './sim/physics.js';
 import { Player } from './game/player.js';
 import { OrbitClock, SUN_E } from './game/world.js';
@@ -52,8 +52,8 @@ async function main() {
   const worldOpen = new StaticWorld(station.colliders);
   const world = worldClosed;
   const exteriorWorld = new ExteriorWorld([{ min: [-TRUSS.half, TRUSS.y - TRUSS.half, TRUSS.z0], max: [TRUSS.half, TRUSS.y + TRUSS.half, TRUSS.z1] }]);
-  const atlas = buildSurfaceMeshes(station).atlas;
-  const bake = await loadBake(atlas);
+  const surfaces = buildSurfaceMeshes(station);
+  const bake = await loadBake(surfaces.atlas, sceneHash(station, surfaces));
   loadingBar.style.width = '80%';
   const mats = createStationMaterials({ ...tex, detailNormal: tex.detailNormal ?? tex.detailNormal }, bake.lightmap);
   const glass = createGlassMaterial(tex.smudge);
@@ -191,6 +191,17 @@ async function main() {
     R.render(dt, time);
     frame++;
   };
+  // adaptive resolution: trade pixels for frame rate using measured GPU time
+  const maxScale = R.renderScale;
+  let adaptT = 0;
+  const adapt = (dt) => {
+    adaptT += dt;
+    if (!quality.adaptive || adaptT < 1.5) return;
+    adaptT = 0;
+    const ms = R.timer.supported ? R.timer.samples.slice(-60).sort((a, b) => a - b)[30] : 1000 / fpsAvg;
+    if (ms > 15 && R.renderScale > 0.5) R.setRenderScale(Math.max(0.5, R.renderScale - 0.1));
+    else if (ms < 9 && R.renderScale < maxScale) R.setRenderScale(Math.min(maxScale, R.renderScale + 0.05));
+  };
   const loop = () => {
     requestAnimationFrame(loop);
     if (api.manual) return;
@@ -198,6 +209,7 @@ async function main() {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     fpsAvg += (1 / Math.max(dt, 1e-4) - fpsAvg) * 0.05;
     step(dt);
+    adapt(dt);
     const zone = zoneAt(R.camera.position);
     zoneEl.textContent = eva ? 'EVA — outside the station' : zone ? zone.name : '';
     if (showProf) {

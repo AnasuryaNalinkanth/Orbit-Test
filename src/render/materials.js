@@ -22,8 +22,9 @@ export const lighting = {
  * @param opts   { probes, detailScale, detailStrength, smudge, lightmapped }
  */
 export function patchMaterial(mat, opts = {}) {
-  const { probes = !mat.lightMap, detailScale = 6, detailStrength = 0.35, smudge = 0.5 } = opts;
+  const { probes = !mat.lightMap, exterior = false, detailScale = 6, detailStrength = 0.35, smudge = 0.5 } = opts;
   mat.onBeforeCompile = (shader) => {
+    if (exterior) shader.defines = { ...shader.defines, EXTERIOR: '' };
     Object.assign(shader.uniforms, lighting, {
       uDetailScale: { value: detailScale }, uDetailStrength: { value: detailStrength }, uSmudgeAmt: { value: smudge },
     });
@@ -68,13 +69,15 @@ export function patchMaterial(mat, opts = {}) {
       .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps
         .replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '/* diffuse IBL disabled: indirect diffuse comes from the bake */')
         .replace('irradiance += lightMapIrradiance;', 'irradiance += lightMapIrradiance * uLightScale + lightMapTexel.a * uEarthshine;')
-        .replace('#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )', `#ifndef USE_LIGHTMAP
+        .replace('#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )', `#ifdef EXTERIOR
+          { vec3 wn = inverseTransformDirection( normal, viewMatrix ); irradiance += uEarthshine * 1.5708 * (1.0 - wn.y); }
+        #elif !defined( USE_LIGHTMAP )
           { float ev; vec3 wn = inverseTransformDirection( normal, viewMatrix );
             irradiance += probeIrradiance( vWorldP, wn, ev ) * uLightScale + ev * uEarthshine; }
         #endif
         #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )`));
   };
-  mat.customProgramCacheKey = () => `station:${!!mat.lightMap}:${probes}`;
+  mat.customProgramCacheKey = () => `station:${!!mat.lightMap}:${probes}:${exterior}`;
   return mat;
 }
 
@@ -117,6 +120,7 @@ export function createStationMaterials(tex, lightmap) {
     glassDark: new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 0.08, metalness: 0.0 }),
   };
   P.hullDS = P.hull.clone(); P.hullDS.side = THREE.DoubleSide;
-  for (const m of Object.values(P)) patchMaterial(m, { probes: true });
+  const outside = new Set([P.hull, P.hullDS, P.mli, P.solar]);
+  for (const m of Object.values(P)) patchMaterial(m, { probes: true, exterior: outside.has(m) });
   return { surfaces: M, props: P };
 }

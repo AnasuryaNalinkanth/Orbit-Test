@@ -5,10 +5,10 @@
 import * as THREE from 'three';
 import { lighting } from './materials.js';
 
-export async function loadBake(atlas) {
+export async function loadBake(atlas, hash) {
   try {
     const man = await (await fetch('./bake/manifest.json')).json();
-    if (man.atlas.width !== atlas.width || man.atlas.height !== atlas.height || man.sceneHash === undefined) throw new Error('atlas mismatch, re-run npm run bake');
+    if (man.atlas.width !== atlas.width || man.atlas.height !== atlas.height || man.sceneHash !== hash) throw new Error('atlas mismatch, re-run npm run bake');
     const lmBuf = await (await fetch('./bake/' + man.lightmap.file)).arrayBuffer();
     const lightmap = new THREE.DataTexture(new Uint16Array(lmBuf), man.atlas.width, man.atlas.height, THREE.RGBAFormat, THREE.HalfFloatType);
     lightmap.minFilter = lightmap.magFilter = THREE.LinearFilter;

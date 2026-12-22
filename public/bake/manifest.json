@@ -1,0 +1,32 @@
+{
+  "sceneHash": 2261085361,
+  "spp": 768,
+  "bounces": 5,
+  "seconds": 135.222,
+  "atlas": {
+    "width": 1024,
+    "height": 256
+  },
+  "lightmap": {
+    "file": "lightmap.bin"
+  },
+  "probes": {
+    "files": [
+      "probe0.bin",
+      "probe1.bin",
+      "probe2.bin",
+      "probe3.bin"
+    ],
+    "dims": [
+      63,
+      16,
+      46
+    ],
+    "min": [
+      -9.8,
+      -3.0200000000000005,
+      -8.100000000000001
+    ],
+    "spacing": 0.35
+  }
+}

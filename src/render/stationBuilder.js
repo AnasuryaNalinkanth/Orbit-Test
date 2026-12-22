@@ -161,6 +161,18 @@ export function buildStationMeshes(station, mats, { glassMaterial }) {
     mesh.castShadow = true; mesh.receiveShadow = true;
     hullGroup.add(mesh);
   }
+  // no hull may cut into a neighbouring module's cabin (node end caps reach into each other)
+  const cabins = station.zones.map((z) => new THREE.Box3(new THREE.Vector3(...z.min), new THREE.Vector3(...z.max)).expandByScalar(0.06));
+  for (const mesh of hullGroup.children) {
+    const g = mesh.geometry, pos = g.attributes.position, idx = g.index.array, keep = [];
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), m = new THREE.Vector3();
+    for (let i = 0; i < idx.length; i += 3) {
+      a.fromBufferAttribute(pos, idx[i]); b.fromBufferAttribute(pos, idx[i + 1]); c.fromBufferAttribute(pos, idx[i + 2]);
+      m.copy(a).add(b).add(c).divideScalar(3);
+      if (![a, b, c, m].some((p) => cabins.some((box) => box.containsPoint(p)))) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+    }
+    g.setIndex(keep);
+  }
   root.add(hullGroup);
 
   return { root, perModule, windows, atlas: built.atlas, hulls: hullGroup };

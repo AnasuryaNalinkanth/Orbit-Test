@@ -35,7 +35,7 @@ class ExposurePass extends Pass {
     this.lum = new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false });
     this.adapt = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false }));
     this.ping = 0;
-    this.params = { key: 0.16, minExposure: 0.02, maxExposure: 14, speedUp: 1.6, speedDown: 0.9, manual: 0 };
+    this.params = { key: 0.2, minExposure: 0.02, maxExposure: 14, speedUp: 1.6, speedDown: 0.9, manual: 0 };
     this.lumQuad = new FullScreenQuad(new THREE.ShaderMaterial({
       uniforms: { tDiffuse: { value: null } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
