@@ -97,7 +97,7 @@ vec3 atmosphere(vec3 ro, vec3 rd, float t0, float t1, vec3 sunDir, vec3 sunE, in
   float dt = (t1 - t0) / float(steps);
   vec3 sumR = vec3(0.0), sumM = vec3(0.0);
   float odR = 0.0, odM = 0.0;
-  for (int i = 0; i < 24; i++) {
+  for (int i = 0; i < 32; i++) {
     if (i >= steps) break;
     vec3 p = ro + rd * (t0 + (float(i) + 0.5) * dt);
     float h = length(p) - R_PLANET;

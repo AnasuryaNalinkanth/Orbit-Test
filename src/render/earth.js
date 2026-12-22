@@ -219,7 +219,7 @@ export function createEarth({ textures, noise, quality, gl }) {
       void main() {
         vec3 rd = normalize(vObj - uCamObj);
         vec2 g = raySphere(uCamObj, rd, R_PLANET);
-        if (g.x > 0.0) discard; // ground pixels carry their own aerial perspective
+        if (g.x > 0.0 && g.y > 0.0) discard; // rays that hit the ground carry their own aerial perspective (a miss gives y < 0)
         vec2 a = raySphere(uCamObj, rd, R_ATMO);
         float t0 = max(a.x, 0.0), t1 = a.y;
         if (t1 <= t0) discard;
