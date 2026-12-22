@@ -338,3 +338,25 @@ One agent changes one area at a time, with a separate check of each stage's test
 | 4 Clutter | done: every room and the Cupola rebuilt, new 768 spp bake. 1080p high worst view 10.4 / 11.3 ms (docs/perf/stage4.json) |
 | 4B Body | in progress: sculpted body, hands that grip, brace, press and hold, tucked legs, shadow. Hatch flight test: a limb touches a wall in about 1% of frames, only while turning on the spot. Left: foot rails, latches, watch, reflections in glass, looks and comfort settings |
 | 2 Clean image | done: 1080p high worst view 9.4 ms (unchanged), 4K high 12.0 ms (was 31.7), lab shimmer 7.2 to 2.2 (docs/perf, tools/shimmer.mjs). Fast objects (3 m/s) keep a few-pixel smear on the trailing edge. Not done: reflections in screen space, focus blur (optional) |
+
+## What the reference stills showed (2026-12-22)
+
+Looked at, never copied: Observation (Steam page), Deliver Us The Moon (NVIDIA's ray tracing article), Deliver Us Mars
+(art director's page), Gravity (fxguide). Compared with six matching views of ours.
+
+| They have | We had | Status |
+|---|---|---|
+| Metal and glass that mirror the actual room | One blurred capture per room | Live traced reflections done for metal and gloss |
+| Black sky in sunlight | Stars in full daylight | Done |
+| Deep shadow against bright pools, glow round lamps | Even, slightly grey light | Contrast and glow done. Uneven lamps need a new light bake |
+| Dust in the air | Nothing | Done |
+| Strong accent colours on white | Muted grey-green | Colour strength done. Accent paint on hatch rims and racks still to do |
+| The character mirrored in windows | Lamps only | To do, with the body stage |
+| Cloth with folds, skin with depth | One flat skin colour | To do, body stage |
+| Loose clutter, notes, tools at every workplace | Some bags and floating objects | To do |
+| Blankets, patches and stains on the hull | Clean panels | To do |
+| Clouds with fine bright structure | Soft clouds | To do with the orbit photo comparison |
+
+Ray tracing here is separate from the baked light. The bake is computed once by the C++ path tracer (768 samples, 5 bounces).
+The live tracer runs in the browser every frame on the high and ultra settings: about 884,000 triangles in a search tree that
+a worker builds in roughly 9 seconds after loading; until then the older captured reflections are shown.

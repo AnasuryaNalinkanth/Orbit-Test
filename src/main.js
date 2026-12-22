@@ -29,6 +29,7 @@ import { TRUSS } from './render/exterior.js';
 import { SpacewalkHost } from './game/spacewalkHost.js';
 import { ROUTE_BOXES } from './scene/evaRoute.js';
 import { ReflectionProbes, LightState } from './render/reflections.js';
+import { createDust } from './render/dust.js';
 import { Screens } from './game/screens.js';
 import { createSystems, stepSystems, commsCoverage } from './sim/systems.js';
 
@@ -194,7 +195,8 @@ async function main() {
   const glassMeshes = [];
   built.root.traverse((o) => { if (o.material === glass) { glassMeshes.push(o); o.layers.set(GLASS_LAYER); } });
   if (R.rays) R.rays.build(R.scene, (o) => o.material === glass || o.material === dropMat || floating.items.some((f) => { let p = o; while (p && p !== f.object) p = p.parent; return !!p; }));
-  const probes = new ReflectionProbes(R.gl, { scene: R.scene, spaceScene: R.spaceScene, zones: station.zones, size: quality.probeSize, hideInCapture: [...glassMeshes, sky.sun, ...(body ? [body.root] : [])] });
+  const dust = createDust(); R.scene.add(dust.mesh);
+  const probes = new ReflectionProbes(R.gl, { scene: R.scene, spaceScene: R.spaceScene, zones: station.zones, size: quality.probeSize, hideInCapture: [...glassMeshes, dust.mesh, sky.sun, ...(body ? [body.root] : [])] });
   glass.uniforms.uEnv.value = probes.cupolaCube.texture;
   { const z = station.zones.find((q) => q.id === 'cupola'); glass.uniforms.uBoxMin.value.set(...z.min); glass.uniforms.uBoxMax.value.set(...z.max); glass.uniforms.uBoxPos.value.set(...z.center); }
   for (const m of [mats.surfaces, mats.props, mats.exterior, bodyMats, { cordMat }].flatMap(Object.values)) m.envMap = probes.exterior.texture;
@@ -278,6 +280,7 @@ async function main() {
     if (R.rays) { R.rays.u.uSunDir.value.copy(o.sunDir); R.rays.u.uSunCol.value.copy(o.sunColor).multiplyScalar(SUN_E * o.sunVisible); if (body) R.rays.body(body.root.visible ? body.limbs() : []); }
     if (envDirty) { envDirty = false; captureEnv(); }
     else probes.update(light, eva ? undefined : station.zones.indexOf(zoneAt(R.camera.position)), eva);
+    dust.update(R.camera, time, R.composer.renderTarget1.height, !outside);
     R.render(dt, time);
     frame++;
   };

@@ -248,6 +248,8 @@ export function createSky({ noise, quality, stars: catalogue }) {
       sunMat.uniforms.uSquash.value = sink(sunDir, SUN_ANGULAR_RADIUS, r, sun.position); sun.position.multiplyScalar(SKY_R * 0.9);
       sun.lookAt(0, 0, 0);
       sunMat.uniforms.uColor.value.copy(sunColor);
+      // in sunlight no camera, and hardly an eye, sees stars next to a bright station and Earth
+      const night = 1 - 0.965 * sunVisible; starMat.uniforms.uScale.value = 30 * night; bgMat.uniforms.uIntensity.value = 15 * night * night;
       const D = 120000; // place the Moon closer but scale it to the true angular size
       const flat = sink(moonDir, MOON_RADIUS_KM / moonDistKm, r, moon.position); moon.position.multiplyScalar(D);
       // the near side faces the Earth's centre and north is the pole of its orbit: longitude 0 is +X, the pole +Y

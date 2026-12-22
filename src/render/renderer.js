@@ -8,11 +8,12 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { lighting } from './materials.js';
+import { GLASS_LAYER } from './layers.js';
 import { TemporalPass } from './taa.js';
 import { RayTracer } from './raytrace.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
-export const GLASS_LAYER = 1; // see-through things: drawn, but absent from the depth used by AO and TAA
+export { GLASS_LAYER };
 
 class OcclusionPass extends GTAOPass {
   render(...args) {
@@ -121,7 +122,7 @@ const FSQ_VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(po
  * wide blur (progressive down/upsampling), so energy is kept and only truly bright things show it.
  */
 class BloomPass extends Pass {
-  constructor(strength = 0.04, levels = 6) {
+  constructor(strength = 0.065, levels = 6) {
     super();
     this.strength = strength;
     const o = { type: THREE.HalfFloatType, depthBuffer: false };
@@ -178,7 +179,7 @@ class GradePass extends Pass {
   constructor() {
     super();
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.22 }, uGrain: { value: 0.012 }, uSat: { value: 0.96 }, uContrast: { value: 1.04 }, uRes: { value: new THREE.Vector2(1, 1) }, uHelmet: { value: 0 }, uFog: { value: 0 }, uSway: { value: new THREE.Vector2() } },
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.3 }, uGrain: { value: 0.012 }, uSat: { value: 1.12 }, uContrast: { value: 1.22 }, uRes: { value: new THREE.Vector2(1, 1) }, uHelmet: { value: 0 }, uFog: { value: 0 }, uSway: { value: new THREE.Vector2() } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: /* glsl */ `
         uniform sampler2D tDiffuse; uniform float uTime, uVignette, uGrain, uSat, uContrast, uHelmet, uFog; uniform vec2 uRes, uSway; varying vec2 vUv;
@@ -210,7 +211,7 @@ class GradePass extends Pass {
           c = aces(c * 1.1);
           float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
           c = mix(vec3(l), c, uSat);
-          c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.0);
+          c = mix(c, c * c * (3.0 - 2.0 * c), (uContrast - 1.0) * 3.0); // S-curve: deeper shadows without crushing them to black
           // split tone: cool shadows, warm highlights (subtle)
           c *= mix(vec3(0.985, 1.0, 1.03), vec3(1.025, 1.005, 0.975), smoothstep(0.1, 0.7, l));
           vec2 d = vUv - 0.5; d.x *= uRes.x / uRes.y;
