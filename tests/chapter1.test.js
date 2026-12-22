@@ -22,6 +22,7 @@ describe('chapter 1', () => {
     for (let i = 0; i < 3; i++) c.act('hatch', { holding: true });
     expect(types(run(c, 12))).toEqual(expect.arrayContaining(['say', 'open', 'mission'])); expect(c.mission).toBe('end');
   });
+  it('does not leave him stuck if he never finds a rail', () => { const c = new Chapter1('1.2'); run(c, 0.1, { pushed: true }); expect(types(run(c, 5, { speed: 0.01 }))).not.toContain('hand'); expect(types(run(c, 2, { speed: 0.01 }))).toContain('hand'); });
   it('lets him join or snooze his sister, or leave it, and remembers which', () => {
     const start = () => { const c = new Chapter1('1.3'); ALARMS.forEach((a) => c.act(a)); c.events.splice(0); return c; };
     let c = start(); expect(c.ringing).toBe(true); c.act('join'); expect(c.events.splice(0).map((e) => e.text ?? e.type)).toEqual(['join', 'Running late. Don’t wait up.']); expect([c.call, c.ringing, c.act('snooze')]).toEqual(['joined', false, false]);

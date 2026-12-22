@@ -56,7 +56,8 @@ export class Chapter1 {
         } else if (this.phase === 1) {
           this.still = f.rail && f.speed < 0.12 ? this.still + dt : 0;
           if (!f.rail && (this.wait = (this.wait ?? 0) + dt) > 1.5) this.hint('grab', 'Hold the right mouse button near a blue handrail to grab it.');
-          if (this.still > 0.35) { this.phase = 2; this.t = 0; this.emit('hand'); }
+          this.rest = !f.rail && f.speed < 0.12 ? (this.rest ?? 0) + dt : 0; // or he comes to rest without a rail: that will do after a while
+          if (this.still > 0.35 || this.rest > 6) { this.phase = 2; this.t = 0; this.emit('hand'); }
         } else if (t > T.hand) this.go('1.3');
         break;
       case '1.3':
