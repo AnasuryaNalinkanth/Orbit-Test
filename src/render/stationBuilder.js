@@ -47,7 +47,7 @@ export function buildStationMeshes(station, mats, { glassMaterial }) {
     const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     mesh.name = 'luminaires';
     root.add(mesh);
-    // diffuser housings around each luminaire
+    // housings around each luminaire, set just behind the glowing panel
     const housing = new THREE.BoxGeometry(1, 1, 1);
     const im = new THREE.InstancedMesh(housing, mats.props.white, quads.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), basis = new THREE.Matrix4();
@@ -55,7 +55,7 @@ export function buildStationMeshes(station, mats, { glassMaterial }) {
       const L = qq.light;
       const n = new THREE.Vector3(...L.n), ex = new THREE.Vector3(...L.ex), ey = new THREE.Vector3().crossVectors(n, ex);
       basis.makeBasis(ex, ey, n); q.setFromRotationMatrix(basis);
-      m4.compose(new THREE.Vector3(...L.p).addScaledVector(n, -0.008), q, new THREE.Vector3(L.size[0] + 0.05, L.size[1] + 0.05, 0.03));
+      m4.compose(new THREE.Vector3(...L.p).addScaledVector(n, -0.017), q, new THREE.Vector3(L.size[0] + 0.05, L.size[1] + 0.05, 0.03));
       im.setMatrixAt(i, m4);
     });
     im.castShadow = false; im.receiveShadow = true;
@@ -149,7 +149,7 @@ export function buildStationMeshes(station, mats, { glassMaterial }) {
   for (const m of MODULES) {
     const F = makeFrame(m.center, m.axis, m.up);
     const g = hullGeometry(F, m.hullR, m.length + (m.kind === 'node' ? 0.6 : 0.3), cutouts, m.kind === 'crewlock' ? 0.55 : 0);
-    const mesh = new THREE.Mesh(g, mats.props.hullDS);
+    const mesh = new THREE.Mesh(g, mats.exterior.hullDS);
     mesh.castShadow = true; mesh.receiveShadow = true;
     hullGroup.add(mesh);
   }
@@ -157,7 +157,7 @@ export function buildStationMeshes(station, mats, { glassMaterial }) {
   {
     const c = station.cupolaCenter;
     const shell = cupolaShell(c[0], c[2], CUPOLA);
-    const mesh = new THREE.Mesh(shell, mats.props.hullDS);
+    const mesh = new THREE.Mesh(shell, mats.exterior.hullDS);
     mesh.castShadow = true; mesh.receiveShadow = true;
     hullGroup.add(mesh);
   }

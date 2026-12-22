@@ -7,15 +7,54 @@
 
 import * as THREE from 'three';
 
+export const MAX_ZONES = 10;
+const vecs = () => Array.from({ length: MAX_ZONES }, () => new THREE.Vector3());
+
 export const lighting = {
+  uEnvArray: { value: null }, uZoneN: { value: 0 }, uZoneMin: { value: vecs() }, uZoneMax: { value: vecs() }, uZonePos: { value: vecs() },
   uEarthshine: { value: new THREE.Vector3(0, 0, 0) },
   uProbe0: { value: null }, uProbe1: { value: null }, uProbe2: { value: null }, uProbe3: { value: null },
   uProbeMin: { value: new THREE.Vector3() }, uProbeSize: { value: new THREE.Vector3(1, 1, 1) },
   uProbeOn: { value: 0 },
   uAmbientFallback: { value: new THREE.Vector3(0.35, 0.35, 0.33) },
   uLightScale: { value: 1.0 },
+  uAO: { value: null }, uAoOn: { value: 0 }, // screen-space occlusion, rendered before the scene
   uDetail: { value: null }, uSmudge: { value: null },
 };
+
+// three's PMREM lookup, retargeted at one layer of the per-module texture array
+const LAYERED_PMREM = (() => {
+  const src = THREE.ShaderChunk.cube_uv_reflection_fragment;
+  const at = (t) => { const i = src.lastIndexOf(t); if (i < 0) throw new Error('three.js PMREM shader changed: no ' + t); return i; };
+  const cut = (from, to) => src.slice(at(from), at(to)); // the built three.js has no comments to cut on
+  const code = cut('vec3 bilinearCubeUV', '#define cubeUV_r0') + cut('vec4 textureCubeUV', '#endif');
+  const out = code.replaceAll('bilinearCubeUV', 'layerBilinear').replaceAll('textureCubeUV', 'layerCubeUV')
+    .replaceAll('sampler2D envMap', 'float layer')
+    .replace('texture2DGradEXT( envMap, uv, vec2( 0.0 ), vec2( 0.0 ) )', 'textureGrad( uEnvArray, vec3( uv, layer ), vec2( 0.0 ), vec2( 0.0 ) )')
+    .replace('texture2D( envMap, uv )', 'texture( uEnvArray, vec3( uv, layer ) )').replaceAll('( envMap,', '( layer,');
+  if (/envMap/.test(out)) throw new Error('three.js PMREM shader changed: update LAYERED_PMREM');
+  return out;
+})();
+
+// The sun is light 0 with the wide shadow map; light 1 has no colour and only supplies a sharp
+// shadow map around the player, which takes over inside its box.
+const SUN_LIGHTS = (() => {
+  const call = 'getShadow( directionalShadowMap[ i ],';
+  const src = THREE.ShaderChunk.lights_fragment_begin, line = src.split('\n').find((l) => l.includes(call));
+  if (!line) throw new Error('three.js light loop changed: update SUN_LIGHTS');
+  const near = line.slice(line.indexOf('getShadow('), line.lastIndexOf(' : 1.0')).replaceAll('directionalLightShadow.', 'directionalLightShadows[ 1 ].').replaceAll('[ i ]', '[ 1 ]');
+  return src.replace(line, `#if UNROLLED_LOOP_INDEX == 0 && NUM_DIR_LIGHT_SHADOWS > 1
+      if ( directLight.visible && receiveShadow ) {
+        vec2 nearP = abs( vDirectionalShadowCoord[ 1 ].xy - 0.5 );
+        float nearW = 1.0 - smoothstep( 0.42, 0.49, max( nearP.x, nearP.y ) );
+        float sh = nearW > 0.0 ? ${near} : 1.0;
+        if ( nearW < 1.0 ) sh = mix( ${line.slice(line.indexOf('getShadow('), line.lastIndexOf(' : 1.0'))}, sh, nearW );
+        directLight.color *= sh;
+      }
+    #elif UNROLLED_LOOP_INDEX == 0
+      ${line}
+    #endif`);
+})();
 
 /**
  * @param mat    a MeshStandardMaterial / MeshPhysicalMaterial
@@ -44,7 +83,11 @@ export function patchMaterial(mat, opts = {}) {
         uniform vec3 uEarthshine, uProbeMin, uProbeSize, uAmbientFallback;
         uniform float uProbeOn, uLightScale, uDetailScale, uDetailStrength, uSmudgeAmt;
         uniform highp sampler3D uProbe0, uProbe1, uProbe2, uProbe3;
-        uniform sampler2D uDetail, uSmudge;
+        uniform sampler2D uDetail, uSmudge, uAO; uniform float uAoOn;
+        #ifndef EXTERIOR
+          uniform mediump sampler2DArray uEnvArray;
+          uniform int uZoneN; uniform vec3 uZoneMin[${MAX_ZONES}], uZoneMax[${MAX_ZONES}], uZonePos[${MAX_ZONES}];
+        #endif
         vec3 probeIrradiance(vec3 p, vec3 n, out float earthVis) {
           if (uProbeOn < 0.5) { earthVis = 0.0; return uAmbientFallback * (0.75 + 0.25 * n.y); }
           vec3 uvw = (p - uProbeMin) / uProbeSize;
@@ -52,6 +95,30 @@ export function patchMaterial(mat, opts = {}) {
           earthVis = max(a.w + b.w * n.x + c.w * n.y + d.w * n.z, 0.0);
           return max(a.rgb + b.rgb * n.x + c.rgb * n.y + d.rgb * n.z, vec3(0.0));
         }`)
+      .replace('#include <cube_uv_reflection_fragment>', `#include <cube_uv_reflection_fragment>
+        #if !defined( EXTERIOR ) && defined( ENVMAP_TYPE_CUBE_UV )
+          ${LAYERED_PMREM}
+          // where the reflected ray meets the walls of room i, seen from that room's capture point
+          vec3 roomLookup(int i, vec3 d, float rough) {
+            vec3 p = clamp(vWorldP, uZoneMin[i] + 0.02, uZoneMax[i] - 0.02);
+            vec3 inv = 1.0 / (d + vec3(equal(d, vec3(0.0))) * 1e-5);
+            vec3 t = max((uZoneMin[i] - p) * inv, (uZoneMax[i] - p) * inv);
+            return layerCubeUV(float(i), p + d * min(t.x, min(t.y, t.z)) - uZonePos[i], rough).rgb;
+          }
+          vec3 roomReflection(vec3 d, float rough) {
+            float d0 = 1e9, d1 = 1e9; int a = 0, b = 0;
+            for (int i = 0; i < uZoneN; i++) {
+              vec3 o = max(max(uZoneMin[i] - vWorldP, vWorldP - uZoneMax[i]), vec3(0.0));
+              float e = dot(o, o);
+              if (e < d0) { d1 = d0; b = a; d0 = e; a = i; } else if (e < d1) { d1 = e; b = i; }
+            }
+            vec3 c = roomLookup(a, d, rough);
+            float w = 0.5 - 0.5 * clamp((sqrt(d1) - sqrt(d0)) / 0.35, 0.0, 1.0); // blend through hatchways
+            return w > 0.01 ? mix(c, roomLookup(b, d, rough), w) : c;
+          }
+        #endif`)
+      .replace('#include <envmap_physical_pars_fragment>', exterior ? '#include <envmap_physical_pars_fragment>'
+        : THREE.ShaderChunk.envmap_physical_pars_fragment.replace('textureCubeUV( envMap, envMapRotation * reflectVec, roughness )', 'vec4( roomReflection( reflectVec, roughness ), 1.0 )'))
       // micro-detail normal blended into the tangent-space normal map
       .replace('#include <normal_fragment_maps>', `
         #ifdef USE_NORMALMAP_TANGENTSPACE
@@ -66,11 +133,24 @@ export function patchMaterial(mat, opts = {}) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float smudge = texture2D(uSmudge, vDetailUv * uDetailScale * 0.37).r * uSmudgeAmt;
         roughnessFactor = clamp(mix(roughnessFactor, roughnessFactor * 0.45 + 0.08, smudge), 0.04, 1.0);`)
+      // specular anti-aliasing: where the bumpy normal turns quickly between pixels, widen the highlight
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        { vec3 du = dFdx( normal ), dv = dFdy( normal );
+          float k = min( 0.5 * ( dot( du, du ) + dot( dv, dv ) ), 0.18 );
+          material.roughness = sqrt( sqrt( saturate( pow4( material.roughness ) + k ) ) ); }`)
+      .replace('#include <lights_fragment_begin>', SUN_LIGHTS)
+      // occlusion dims ambient light only, never direct sun
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        if ( uAoOn > 0.0 ) {
+          float sao = mix( 1.0, texelFetch( uAO, ivec2( gl_FragCoord.xy ), 0 ).r, uAoOn );
+          reflectedLight.indirectDiffuse *= sao;
+          reflectedLight.indirectSpecular *= computeSpecularOcclusion( saturate( dot( geometryNormal, geometryViewDir ) ), sao, material.roughness );
+        }`)
       .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps
         .replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '/* diffuse IBL disabled: indirect diffuse comes from the bake */')
         .replace('irradiance += lightMapIrradiance;', 'irradiance += lightMapIrradiance * uLightScale + lightMapTexel.a * uEarthshine;')
         .replace('#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )', `#ifdef EXTERIOR
-          { vec3 wn = inverseTransformDirection( normal, viewMatrix ); irradiance += uEarthshine * 1.5708 * (1.0 - wn.y); }
+          { vec3 wn = inverseTransformDirection( normal, viewMatrix ); irradiance += uEarthshine * (2.77 * pow(0.5 * (1.0 - wn.y), 1.62) + 0.12); } // Earth fills a 70 degree cone below; the constant is light bounced off the station
         #elif !defined( USE_LIGHTMAP )
           { float ev; vec3 wn = inverseTransformDirection( normal, viewMatrix );
             irradiance += probeIrradiance( vWorldP, wn, ev ) * uLightScale + ev * uEarthshine; }
@@ -101,26 +181,31 @@ export function createStationMaterials(tex, lightmap) {
     tunnel: lm(std('bulkhead')),
     cq: lm(std('fabric', { color: new THREE.Color(0.95, 0.92, 0.85) })),
     vehiclehatch: lm(std('metal', { color: new THREE.Color(0.85, 0.86, 0.88) })),
-    cupolaFrame: lm(std('cupolaframe', { envMapIntensity: 0.6 })),
+    cupolaFrame: lm(std('cupolaframe')),
   };
   for (const [k, m] of Object.entries(M)) patchMaterial(m, { detailScale: k === 'cupolaFrame' ? 3 : 6, smudge: k === 'cupolaFrame' ? 0.8 : 0.4 });
   // materials for dressing/props (probe-lit)
   const P = {
     white: std('bulkhead'),
     rack: std('rackwall'),
-    fabric: std('fabric'),
+    fabric: std('fabric', { vertexColors: true }),
     metal: std('metal'),
     darkMetal: std('metal', { color: new THREE.Color(0.18, 0.18, 0.2) }),
-    blueRail: std('metal', { color: new THREE.Color(0.08, 0.22, 0.6), roughness: 0.6 }),
-    plastic: new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.45, metalness: 0.0 }),
+    blueRail: std('metal', { color: new THREE.Color(0.05, 0.2, 0.62), metalness: 0.3 }),
+    plastic: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.0 }),
     cable: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.0 }),
-    mli: std('mli'),
-    hull: std('mli', { color: new THREE.Color(0.95, 0.95, 0.95) }),
-    solar: std('solar', { envMapIntensity: 1.5 }),
     glassDark: new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 0.08, metalness: 0.0 }),
   };
-  P.hullDS = P.hull.clone(); P.hullDS.side = THREE.DoubleSide;
-  const outside = new Set([P.hull, P.hullDS, P.mli, P.solar]);
-  for (const m of Object.values(P)) patchMaterial(m, { probes: true, exterior: outside.has(m) });
-  return { surfaces: M, props: P };
+  P.plastic.userData.base = new THREE.Color(0x1a1b1e); // colour of parts that don't name one
+  // the same looks outdoors: lit by the sun and the Earth instead of the cabin
+  const E = {
+    white: std('bulkhead'), metal: std('metal'), darkMetal: std('metal', { color: new THREE.Color(0.18, 0.18, 0.2) }),
+    plastic: new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.45 }),
+    mli: std('mli'), hull: std('mli', { color: new THREE.Color(0.95, 0.95, 0.95) }), hullDS: std('mli', { color: new THREE.Color(0.95, 0.95, 0.95), side: THREE.DoubleSide }),
+    solar: std('solar'), rail: new THREE.MeshStandardMaterial({ color: 0xc9a020, roughness: 0.5 }),
+  };
+  for (const m of [E.mli, E.hull, E.hullDS]) m.normalScale.setScalar(0.35); // stretched foil, not crumpled rock
+  for (const m of Object.values(P)) patchMaterial(m, { probes: true });
+  for (const m of Object.values(E)) patchMaterial(m, { probes: true, exterior: true });
+  return { surfaces: M, props: P, exterior: E };
 }

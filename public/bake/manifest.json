@@ -1,11 +1,11 @@
 {
-  "sceneHash": 2261085361,
+  "sceneHash": 3157441388,
   "spp": 768,
   "bounces": 5,
-  "seconds": 135.222,
+  "seconds": 1097.272,
   "atlas": {
     "width": 1024,
-    "height": 256
+    "height": 1024
   },
   "lightmap": {
     "file": "lightmap.bin"

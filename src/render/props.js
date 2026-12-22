@@ -125,10 +125,10 @@ export function buildProps(station, mats, screens, seed = 1998) {
     },
     fluidsRack(p) {
       kit.frame(p.p, p.facing);
-      kit.box([0, 0, 0.06], [0.9, 1.6, 0.1], P.white);
-      for (let i = 0; i < 4; i++) kit.box([0, -0.6 + i * 0.38, 0.12], [0.8, 0.3, 0.04], i % 2 ? P.metal : P.darkMetal);
+      kit.box([0, 0, 0.06], [0.9, 1.36, 0.1], P.white);
+      for (let i = 0; i < 4; i++) kit.box([0, -0.5 + i * 0.33, 0.12], [0.8, 0.27, 0.04], i % 2 ? P.metal : P.darkMetal);
       screen(0.2, 0.12, 'fluids', new THREE.Matrix4().makeTranslation(0.25, 0.5, 0.1405));
-      panelLEDs(0.7, 1.4, 14, 0.141);
+      panelLEDs(0.7, 1.24, 14, 0.141);
       kit.pop();
     },
     bike(p) {
@@ -207,11 +207,11 @@ export function buildProps(station, mats, screens, seed = 1998) {
     },
     lifeSupport(p) {
       kit.frame(p.p, p.facing);
-      kit.box([0, 0, 0.08], [0.9, 1.8, 0.14], P.white);
-      kit.box([0, 0.5, 0.16], [0.6, 0.4, 0.04], P.metal);
+      kit.box([0, -0.14, 0.08], [0.9, 1.4, 0.14], P.white);
+      kit.box([0, 0.32, 0.16], [0.6, 0.36, 0.04], P.metal);
       for (let i = 0; i < 5; i++) kit.cyl([-0.3 + i * 0.15, -0.6, 0.16], [-0.3 + i * 0.15, -0.6, 0.2], 0.035, P.darkMetal, 12);
       screen(0.2, 0.12, 'eclss', new THREE.Matrix4().makeTranslation(0, 0, 0.1505));
-      panelLEDs(0.8, 1.6, 12, 0.152);
+      panelLEDs(0.8, 1.1, 12, 0.152);
       kit.pop();
     },
     suit(p) {
@@ -249,7 +249,8 @@ export function buildProps(station, mats, screens, seed = 1998) {
     const r = rng.fork(mod.id);
     // cable bundles along the four chamfered corners, with sags and breakouts
     for (const [sv, sw] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const base = [sv * (W - Cc * 0.5 - 0.05), sw * (W - Cc * 0.5 - 0.05)];
+      // upper bundles run along the wall just below the chamfer, clear of the lamps mounted on it
+      const base = sv > 0 ? [W - Cc - 0.07, sw * (W - 0.07)] : [sv * (W - Cc * 0.5 - 0.05), sw * (W - Cc * 0.5 - 0.05)];
       const nCables = mod.kind === 'lab' ? r.int(5, 9) : r.int(2, 5);
       for (let c = 0; c < nCables; c++) {
         const off = [r.range(-0.05, 0.05), r.range(-0.05, 0.05)];
@@ -307,7 +308,7 @@ export function buildProps(station, mats, screens, seed = 1998) {
   crew.forEach((cq, i) => {
     kit.frame(cq.p, cq.n, cq.ex);
     kit.push(new THREE.Matrix4().makeTranslation(0.0, 0, -0.5));
-    kit.soft([0, 0, -0.2], [0.6, 1.5, 0.12], P.fabric, 0.05, [C(0.2, 0.28, 0.45), C(0.35, 0.18, 0.15), C(0.25, 0.35, 0.25), C(0.4, 0.4, 0.42)][i % 4]); // sleeping bag
+    kit.soft([0, -0.12, -0.2], [0.6, 1.5, 0.12], P.fabric, 0.05, [C(0.2, 0.28, 0.45), C(0.35, 0.18, 0.15), C(0.25, 0.35, 0.25), C(0.4, 0.4, 0.42)][i % 4]); // sleeping bag
     for (let k = 0; k < 3; k++) kit.box([rng.range(-0.25, 0.25), rng.range(0.2, 0.6), -0.33], [0.1, 0.07, 0.002], P.white); // photos
     laptop(`cq${i}`, 1.7);
     kit.pop();

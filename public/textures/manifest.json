@@ -31,8 +31,8 @@
       "width": 1024,
       "height": 1024,
       "channels": 3,
-      "bytes": 30678,
-      "sha256": "a5fa8b0c547cdb5beb02834243bfe9a1006627f8e97bb00ad11a78aa3b0c2ec8"
+      "bytes": 63325,
+      "sha256": "100f551bc8c6a7be01dcb41538026d4557f05e0e4d3e50779bf6e53f36520416"
     },
     {
       "name": "cupolaframe_normal.png",
@@ -47,8 +47,8 @@
       "width": 1024,
       "height": 1024,
       "channels": 3,
-      "bytes": 126136,
-      "sha256": "646f012c9bb85581f38a2c09bc8586293123ad54feb44bf6db5418273f4509a7"
+      "bytes": 126140,
+      "sha256": "f8b67f5e34b03eb7150d9189635f122e94dd13cda2320040bc5411244688a28c"
     },
     {
       "name": "deck_albedo.png",

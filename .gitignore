@@ -3,3 +3,4 @@ dist
 baker/build
 *.log
 captures/raw
+captures/

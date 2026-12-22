@@ -1,13 +1,25 @@
 // The rendering pipeline:
-//   space scene (km) -> depth clear -> station scene (m)        [HDR, MSAA]
-//   -> GTAO (station only) -> adaptive exposure -> bloom -> filmic grade -> screen
+//   GTAO (station only, read by the materials for ambient light)
+//   -> space scene (km) -> depth clear -> station scene (m)     [HDR, MSAA]
+//   -> adaptive exposure -> temporal anti-aliasing -> bloom -> filmic grade -> screen
 // with an adaptive render scale and GPU timer queries for profiling.
 
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { lighting } from './materials.js';
+import { TemporalPass } from './taa.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+export const GLASS_LAYER = 1; // see-through things: drawn, but absent from the depth used by AO and TAA
+
+class OcclusionPass extends GTAOPass {
+  render(...args) {
+    this.camera.layers.disable(GLASS_LAYER);
+    super.render(...args);
+    this.camera.layers.enable(GLASS_LAYER);
+  }
+}
 
 class DualScenePass extends Pass {
   constructor(spaceScene, spaceCam, scene, camera) {
@@ -73,7 +85,7 @@ class ExposurePass extends Pass {
         uniform sampler2D tDiffuse, tExp; uniform float uManual; varying vec2 vUv;
         void main() {
           float e = uManual > 0.0 ? uManual : texture2D(tExp, vec2(0.5)).r;
-          gl_FragColor = vec4(min(texture2D(tDiffuse, vUv).rgb * e, vec3(48.0)), 1.0);
+          gl_FragColor = vec4(min(texture2D(tDiffuse, vUv).rgb * e, vec3(2000.0)), 1.0);
         }`,
     }));
     this.dt = 1 / 60;
@@ -98,6 +110,65 @@ class ExposurePass extends Pass {
     const buf = new Float32Array(4);
     renderer.readRenderTargetPixels(this.adapt[this.ping], 0, 0, 1, 1, buf);
     return { exposure: buf[0], avgLum: buf[1], target: buf[2] };
+  }
+}
+
+const FSQ_VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+/**
+ * Lens glow without a brightness threshold: every pixel gives a small share of its light to a
+ * wide blur (progressive down/upsampling), so energy is kept and only truly bright things show it.
+ */
+class BloomPass extends Pass {
+  constructor(strength = 0.04, levels = 6) {
+    super();
+    this.strength = strength;
+    const o = { type: THREE.HalfFloatType, depthBuffer: false };
+    this.mips = Array.from({ length: levels }, () => new THREE.WebGLRenderTarget(1, 1, o));
+    const quad = (uniforms, fragmentShader, extra) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms, vertexShader: FSQ_VERT, fragmentShader, depthTest: false, depthWrite: false, ...extra }));
+    // 13-tap downsample; on the first level each group is weighted by 1/(1+luma) so single hot pixels can't flicker
+    this.down = quad({ t: { value: null }, px: { value: new THREE.Vector2() }, uKaris: { value: 0 } }, /* glsl */ `
+      uniform sampler2D t; uniform vec2 px; uniform float uKaris; varying vec2 vUv;
+      vec3 s(float x, float y) { return texture2D(t, vUv + px * vec2(x, y)).rgb; }
+      vec4 g(vec3 c, float w) { w *= mix(1.0, 1.0 / (1.0 + dot(c, vec3(0.2126, 0.7152, 0.0722))), uKaris); return vec4(c * w, w); }
+      void main() {
+        vec3 a = s(-2., 2.), b = s(0., 2.), c = s(2., 2.), d = s(-2., 0.), e = s(0., 0.), f = s(2., 0.), h = s(-2., -2.), i = s(0., -2.), j = s(2., -2.);
+        vec4 r = g((s(-1., 1.) + s(1., 1.) + s(-1., -1.) + s(1., -1.)) * 0.25, 0.5)
+          + g((a + b + d + e) * 0.25, 0.125) + g((b + c + e + f) * 0.25, 0.125)
+          + g((d + e + h + i) * 0.25, 0.125) + g((e + f + i + j) * 0.25, 0.125);
+        gl_FragColor = vec4(r.rgb / r.a, 1.0);
+      }`);
+    this.up = quad({ t: { value: null }, px: { value: new THREE.Vector2() }, uW: { value: 0.5 } }, /* glsl */ `
+      uniform sampler2D t; uniform vec2 px; uniform float uW; varying vec2 vUv;
+      vec3 s(float x, float y) { return texture2D(t, vUv + px * vec2(x, y)).rgb; }
+      void main() {
+        vec3 c = s(0., 0.) * 4.0 + (s(-1., 0.) + s(1., 0.) + s(0., 1.) + s(0., -1.)) * 2.0 + s(-1., -1.) + s(1., -1.) + s(-1., 1.) + s(1., 1.);
+        gl_FragColor = vec4(c / 16.0, uW);
+      }`, { transparent: true, blending: THREE.NormalBlending });
+    this.mix = quad({ t: { value: null }, b: { value: null }, uS: { value: strength } }, /* glsl */ `
+      uniform sampler2D t, b; uniform float uS; varying vec2 vUv;
+      void main() { gl_FragColor = vec4(mix(texture2D(t, vUv).rgb, texture2D(b, vUv).rgb, uS), 1.0); }`);
+  }
+  setSize(w, h) {
+    for (const m of this.mips) { w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); m.setSize(w, h); }
+  }
+  render(renderer, writeBuffer, readBuffer) {
+    const ac = renderer.autoClear; renderer.autoClear = false;
+    const d = this.down.material.uniforms, u = this.up.material.uniforms, m = this.mix.material.uniforms;
+    let src = readBuffer;
+    this.mips.forEach((dst, i) => {
+      d.t.value = src.texture; d.px.value.set(1 / src.width, 1 / src.height); d.uKaris.value = i ? 0 : 1;
+      renderer.setRenderTarget(dst); this.down.render(renderer);
+      src = dst;
+    });
+    for (let i = this.mips.length - 1; i > 0; i--) {
+      const from = this.mips[i];
+      u.t.value = from.texture; u.px.value.set(1 / from.width, 1 / from.height);
+      renderer.setRenderTarget(this.mips[i - 1]); this.up.render(renderer);
+    }
+    m.t.value = readBuffer.texture; m.b.value = this.mips[0].texture; m.uS.value = this.strength;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.mix.render(renderer);
+    renderer.autoClear = ac;
   }
 }
 
@@ -151,29 +222,32 @@ export class Renderer {
     r.outputColorSpace = THREE.LinearSRGBColorSpace; // GradePass encodes sRGB itself
     r.toneMapping = THREE.NoToneMapping;
     r.shadowMap.enabled = quality.shadows !== false;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene();
     this.spaceScene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(72, 1, 0.03, 3000);
     this.spaceCam = new THREE.PerspectiveCamera(72, 1, 8, 1.2e6);
+    this.camera.layers.enable(GLASS_LAYER);
     this.renderScale = quality.renderScale ?? 1;
     this.maxPixelRatio = quality.maxPixelRatio ?? 2;
 
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: quality.msaa ?? 4 });
     this.composer = new EffectComposer(r, rt);
     this.dual = new DualScenePass(this.spaceScene, this.spaceCam, this.scene, this.camera);
-    this.composer.addPass(this.dual);
     if (quality.ao) {
-      this.gtao = new GTAOPass(this.scene, this.camera, 4, 4);
-      this.gtao.blendIntensity = 0.75;
+      this.gtao = new OcclusionPass(this.scene, this.camera, 4, 4);
+      this.gtao.output = GTAOPass.OUTPUT.Off; this.gtao.needsSwap = false;
+      lighting.uAO.value = this.gtao.pdRenderTarget.texture; lighting.uAoOn.value = 1;
       this.gtao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: quality.ao === 'high' ? 16 : 8 });
       this.composer.addPass(this.gtao);
     }
+    this.composer.addPass(this.dual);
     this.exposure = new ExposurePass();
     this.composer.addPass(this.exposure);
+    if (quality.taa && this.gtao) { this.taa = new TemporalPass(this.gtao.depthTexture); this.composer.addPass(this.taa); }
     if (quality.bloom !== false) {
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.12, 0.3, 5.0);
+      this.bloom = new BloomPass();
       this.composer.addPass(this.bloom);
     }
     this.grade = new GradePass();
@@ -203,7 +277,9 @@ export class Renderer {
     this.grade.quad.material.uniforms.uTime.value = time;
     this.gl.info.autoReset = false; this.gl.info.reset(); // count all passes
     this.timer.begin();
+    this.taa?.begin(this.camera, this.spaceCam);
     this.composer.render(dt);
+    this.taa?.end(this.camera, this.spaceCam);
     this.timer.end();
   }
   get info() { return this.gl.info; }

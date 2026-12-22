@@ -30,7 +30,7 @@ export class Kit {
     g.applyMatrix4(this.M);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     if (mat.vertexColors) {
-      const c = color || WHITE, n = g.attributes.position.count, arr = new Float32Array(n * 3);
+      const c = color || mat.userData?.base || WHITE, n = g.attributes.position.count, arr = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
       g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     }

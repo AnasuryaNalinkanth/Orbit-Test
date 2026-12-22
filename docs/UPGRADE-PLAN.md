@@ -312,4 +312,5 @@ One agent changes one area at a time, with a separate check of each stage's test
 | Stage | State |
 |---|---|
 | 0 Baseline | done: 16 viewpoints, docs/LOOK.md, docs/perf/stage0.json |
-| 1 Correct light | in progress |
+| 1 Correct light | done: per-module reflections, exterior lit by Earth and sun, lamps uncovered, light leaks closed, 40 texels/m bake with equipment (768 spp, 5 bounces) |
+| 2 Clean image | in progress: bloom, near shadow map, ambient-only AO, specular AA and TAA in |

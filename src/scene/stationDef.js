@@ -399,7 +399,7 @@ export function buildStation(seed = STATION_SEED) {
         const sp = plane(pc, ex2, mul(dir, -1));
         S({ id: `${op.id}:side${si}`, module: 'harmony', ...sp, outer: ccw(rect(-span / 2, -depth / 2, span / 2, depth / 2)), holes: [], mat: 'cq', bake: true, collide: 'full', thickness: 0.2, uvScale: 1 });
       });
-      lights.push({ id: `${op.id}:light`, module: 'harmony', p: add(add(centre, mul(inward, depth - 0.02)), mul(pl.ex, 0.62)), n, ex: pl.ey, size: [0.25, 0.08], color: [1.0, 0.86, 0.68], radiance: 4.0 });
+      lights.push({ id: `${op.id}:light`, module: 'harmony', p: add(add(centre, mul(inward, depth - 0.02)), mul(pl.ex, sx / 2 - 0.12)), n, ex: pl.ey, size: [0.25, 0.08], color: [1.0, 0.86, 0.68], radiance: 4.0 });
       props.push({ type: 'crewQuarters', module: 'harmony', id: op.id, p: centre, n, ex: pl.ex, ey: pl.ey, size: [sx, sy], depth, longAxis: 'ex' });
       interactables.push({ id: op.id, kind: 'cq', p: add(centre, mul(inward, 0.3)), label: 'Crew quarters', text: '' });
     }

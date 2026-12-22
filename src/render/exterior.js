@@ -11,7 +11,7 @@ export const ARRAYS = [-58, -43, 43, 58]; // SARJ outboard wing-pair stations al
 
 export function buildExterior(mats, station, seed = 1998) {
   const rng = new RNG(seed).fork('exterior');
-  const P = mats.props;
+  const P = mats.exterior;
   const root = new THREE.Group(); root.name = 'exterior';
   const kit = new Kit();
 
@@ -52,7 +52,7 @@ export function buildExterior(mats, station, seed = 1998) {
     const g = new THREE.Group();
     g.position.set(0, y, z);
     const k = new Kit();
-    for (let i = 0; i < 6; i++) k.box([0, -2.2 - i * 2.4, 0], [0.12, 2.3, 3.4], P.hull);
+    for (let i = 0; i < 6; i++) k.box([0, -2.2 - i * 2.4, 0], [0.12, 2.3, 3.4], P.white);
     k.cyl([0, -1.2, 0], [0, -1.6 - 6 * 2.4, 0], 0.08, P.metal);
     g.add(k.build('radiator'));
     root.add(g); radiators.push(g);
@@ -114,7 +114,7 @@ export function buildExterior(mats, station, seed = 1998) {
   // ---- aft segment (generic): adapter + two modules with small arrays
   {
     const k = new Kit();
-    k.cyl([-9.8, 0, 0], [-11.6, 0, 0], 1.0, P.hull, 24, null, 0.75);
+    k.cyl([-10.0, 0, 0], [-11.6, 0, 0], 1.0, P.hull, 24, null, 0.75);
     k.cyl([-11.6, 0, 0], [-24, 0, 0], 2.05, P.hull, 32);
     k.cyl([-24, 0, 0], [-25.5, 0, 0], 1.3, P.hull, 24, null, 2.05);
     k.cyl([-25.5, 0, 0], [-38, 0, 0], 2.1, P.hull, 32);
@@ -131,7 +131,7 @@ export function buildExterior(mats, station, seed = 1998) {
     }
     // Quest exterior path to the truss
     for (let z = 3; z < 7.3; z += 0.8) for (const ang of [0.9, -0.9, 2.4]) addRail([-7.2 + Math.sin(ang) * 2.05, Math.cos(ang) * 2.05, z], [-7.2 + Math.sin(ang) * 2.05, Math.cos(ang) * 2.05, z + 0.55]);
-    const ri = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6), new THREE.MeshStandardMaterial({ color: 0xc9a020, roughness: 0.5 }), rails.length);
+    const ri = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6), P.rail, rails.length);
     rails.forEach(([a, b], i) => {
       const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
       m4.compose(A.clone().add(B).multiplyScalar(0.5).addScaledVector(A.clone().setX(0).normalize(), 0.08), new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()), new THREE.Vector3(1, d.length(), 1));

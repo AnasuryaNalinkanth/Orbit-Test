@@ -6,7 +6,7 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { surfacePoint } from './stationDef.js';
 
-export const LIGHTMAP_DENSITY = 20; // texels per metre
+export const LIGHTMAP_DENSITY = 40; // texels per metre
 export const ATLAS_PAD = 2;
 
 /** Material tiling (metres per texture repeat) and texture-space offsets. */

@@ -2,10 +2,10 @@
 // capability probe. Every preset runs the same content; only costs change.
 
 export const PRESETS = {
-  low:    { renderScale: 0.67, maxPixelRatio: 1,   msaa: 0, ao: false,  bloom: true,  shadows: true, shadowSize: 1024, atmoSteps: 8,  starCount: 20000, cloudOctaves: 3 },
-  medium: { renderScale: 0.85, maxPixelRatio: 1.5, msaa: 2, ao: 'low',  bloom: true,  shadows: true, shadowSize: 2048, atmoSteps: 12, starCount: 40000, cloudOctaves: 4 },
-  high:   { renderScale: 1.0,  maxPixelRatio: 2,   msaa: 4, ao: 'low',  bloom: true,  shadows: true, shadowSize: 4096, atmoSteps: 16, starCount: 60000, cloudOctaves: 5 },
-  ultra:  { renderScale: 1.0,  maxPixelRatio: 2,   msaa: 4, ao: 'high', bloom: true,  shadows: true, shadowSize: 4096, atmoSteps: 24, starCount: 90000, cloudOctaves: 6 },
+  low:    { probeSize: 128, renderScale: 0.67, maxPixelRatio: 1,   msaa: 0, ao: false,  bloom: true,  shadows: true, shadowSize: 1024, atmoSteps: 8,  starCount: 20000, cloudOctaves: 3 },
+  medium: { taa: true, probeSize: 128, renderScale: 0.85, maxPixelRatio: 1.5, msaa: 2, ao: 'low',  bloom: true,  shadows: true, shadowSize: 2048, atmoSteps: 12, starCount: 40000, cloudOctaves: 4 },
+  high:   { taa: true, nearShadow: true, probeSize: 256, renderScale: 1.0,  maxPixelRatio: 2,   msaa: 4, ao: 'low',  bloom: true,  shadows: true, shadowSize: 4096, atmoSteps: 16, starCount: 60000, cloudOctaves: 5 },
+  ultra:  { taa: true, nearShadow: true, probeSize: 256, renderScale: 1.0,  maxPixelRatio: 2,   msaa: 4, ao: 'high', bloom: true,  shadows: true, shadowSize: 4096, atmoSteps: 24, starCount: 90000, cloudOctaves: 6 },
 };
 
 export function pickQuality(params = new URLSearchParams()) {
@@ -26,5 +26,7 @@ export function pickQuality(params = new URLSearchParams()) {
   if (params.has('capture')) { q.capture = true; q.renderScale = 1; q.maxPixelRatio = parseFloat(params.get('dpr') || '1'); }
   if (params.has('scale')) q.renderScale = parseFloat(params.get('scale'));
   q.adaptive = !params.has('capture') && params.get('adaptive') !== '0';
+  if (params.has('taa')) q.taa = params.get('taa') !== '0';
+  if (params.has('msaa')) q.msaa = +params.get('msaa');
   return q;
 }

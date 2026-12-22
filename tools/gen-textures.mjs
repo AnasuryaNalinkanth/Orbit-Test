@@ -633,7 +633,7 @@ function bulkhead() {
 function cupolaFrame() {
   const N = FAST ? 512 : 1024, s = N / 1024; // 1 m tile
   const rng = new RNG(SEED + 71), nz = new Noise3(SEED + 72);
-  const p = new Paint(N, N, { albedo: lin(0.075, 0.078, 0.085), rough: 0.42, metal: 0.55 });
+  const p = new Paint(N, N, { albedo: lin(0.25, 0.255, 0.27), rough: 0.42, metal: 0.35 });
   // machined bolt rows (the cupola interior is dense with silver fasteners)
   for (let y = 40; y < N; y += 120 * s) for (let x = 30; x < N; x += 72 * s) { p.disc(x, y, 9 * s, { albedo: lin(0.55, 0.56, 0.58), metal: 1, rough: 0.28 }, 2.4); p.disc(x, y, 4 * s, { albedo: lin(0.1, 0.1, 0.1) }, -1); }
   for (let i = 0; i < 26; i++) { const x = rng.range(0, N), y = rng.range(0, N), v = rng.range(16, 34) * s; p.rect(x, y, v, v * rng.range(0.6, 1.5), { albedo: lin(0.9, 0.9, 0.88), rough: 0.95, metal: 0, dh: 0.8 }); }

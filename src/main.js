@@ -1,6 +1,6 @@
 // Entry point: loads assets, builds the station and the sky, and runs the loop.
 import * as THREE from 'three';
-import { Renderer } from './render/renderer.js';
+import { Renderer, GLASS_LAYER } from './render/renderer.js';
 import { loadTextures } from './render/textures.js';
 import { createNoiseVolume } from './render/glsl.js';
 import { createEarth } from './render/earth.js';
@@ -23,6 +23,7 @@ import { ExteriorWorld } from './sim/exteriorWorld.js';
 import { Kit } from './render/kit.js';
 import { RNG } from './core/rng.js';
 import { TRUSS } from './render/exterior.js';
+import { ReflectionProbes, LightState } from './render/reflections.js';
 import { Screens } from './game/screens.js';
 import { createSystems, stepSystems, commsCoverage } from './sim/systems.js';
 
@@ -82,6 +83,26 @@ async function main() {
   const stationCenter = new THREE.Vector3(1, -0.5, -0.4);
   sun.target.position.copy(stationCenter);
   R.scene.add(sun, sun.target);
+  // a second, sharp shadow map around the player (colourless light: see SUN_LIGHTS in materials.js)
+  const sunNear = quality.nearShadow && sun.castShadow ? new THREE.DirectionalLight(0x000000, 0) : null;
+  if (sunNear) {
+    sunNear.castShadow = true; sunNear.shadow.mapSize.set(2048, 2048);
+    sunNear.shadow.bias = -0.0002; sunNear.shadow.normalBias = 0.012; sunNear.shadow.radius = 2.5;
+    R.scene.add(sunNear, sunNear.target);
+  }
+  const NEAR_HALF = 5, toLight = new THREE.Matrix4(), nearC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ZERO = new THREE.Vector3();
+  const placeNearShadow = (sunDir, half) => {
+    if (!sunNear) return;
+    const c = sunNear.shadow.camera;
+    if (c.right !== half) { c.left = c.bottom = -half; c.right = c.top = half; c.near = 0.5; c.far = 100; c.updateProjectionMatrix(); }
+    // move in whole shadow texels so edges don't shimmer as the player drifts
+    toLight.lookAt(sunDir, ZERO, UP);
+    const texel = (2 * half) / 2048;
+    nearC.copy(R.camera.position).applyMatrix4(toLight.clone().transpose());
+    nearC.x = Math.round(nearC.x / texel) * texel; nearC.y = Math.round(nearC.y / texel) * texel;
+    nearC.applyMatrix4(toLight);
+    sunNear.target.position.copy(nearC); sunNear.position.copy(nearC).addScaledVector(sunDir, 50);
+  };
 
   // ---- Earth and sky
   const earth = createEarth({ textures: tex, noise, quality });
@@ -110,24 +131,18 @@ async function main() {
   api.setEva = setEva;
   canvas.addEventListener('click', () => { audio.start(); if (!api.manual) canvas.requestPointerLock?.(); });
 
-  // ---- reflection capture for glass (interior only)
-  const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
-  const cubeCam = new THREE.CubeCamera(0.05, 50, cubeRT);
-  cubeCam.position.set(...station.cupolaCenter);
-  R.scene.add(cubeCam);
-  glass.uniforms.uEnv.value = cubeRT.texture;
-  const pmrem = new THREE.PMREMGenerator(R.gl);
-  let envPM = null;
-  const captureEnv = () => {
-    const vis = [];
-    built.root.traverse((o) => { if (o.material === glass) { vis.push(o); o.visible = false; } });
-    R.gl.shadowMap.needsUpdate = true;
-    cubeCam.update(R.gl, R.scene);
-    envPM?.dispose();
-    envPM = pmrem.fromCubemap(cubeRT.texture);
-    for (const m of [...Object.values(mats.surfaces), ...Object.values(mats.props)]) { m.envMap = envPM.texture; m.envMapIntensity = m === mats.props.metal || m === mats.props.blueRail ? 1.0 : 0.6; m.needsUpdate = true; }
-    vis.forEach((o) => (o.visible = true));
-  };
+  // every lit part receives shadows, or the sun would shine on it straight through the hull
+  R.scene.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) o.receiveShadow = true; });
+
+  // ---- reflections: one capture per module plus the Earth and sky for everything outside
+  const glassMeshes = [];
+  built.root.traverse((o) => { if (o.material === glass) { glassMeshes.push(o); o.layers.set(GLASS_LAYER); } });
+  const probes = new ReflectionProbes(R.gl, { scene: R.scene, spaceScene: R.spaceScene, zones: station.zones, size: quality.probeSize, hideInCapture: [...glassMeshes, sky.sun] });
+  glass.uniforms.uEnv.value = probes.cupolaCube.texture;
+  for (const m of [mats.surfaces, mats.props, mats.exterior].flatMap(Object.values)) m.envMap = probes.exterior.texture;
+  dropMat.envMap = probes.exterior.texture;
+  const light = new LightState();
+  const captureEnv = (passes = 1) => { R.gl.shadowMap.needsUpdate = true; probes.captureAll(light, passes); };
 
   // ---- HUD (minimal for now)
   const hud = document.getElementById('hud');
@@ -148,11 +163,14 @@ async function main() {
     earth.update(o.earthCenter, o.earthQuat, o.sunDir, sunE, clock.t, o.cloudRot, dt * clock.timeScale);
     sky.update({ eciToBody: o.eciToBody, sunDir: o.sunDir, sunVisible: o.sunVisible, sunColor: o.sunColor, moonDir: o.moonDir, moonDistKm: o.moonDistKm, earthCenter: o.earthCenter, dt, sunE: SUN_E, earthshine: 0.02 });
     exterior.update(o.sunDir, api.armPose);
+    R.taa?.setSpace(o.earthCenter, o.earthQuat, o.eciToBody);
     sun.color.copy(o.sunColor);
     sun.intensity = SUN_E * o.sunVisible;
     sun.position.copy(stationCenter).addScaledVector(o.sunDir, 30);
     sun.visible = o.sunVisible > 0.001;
+    if (sunNear) sunNear.visible = sun.visible;
     lighting.uEarthshine.value.copy(o.earthshine);
+    light.set(o.earthshine, o.sunVisible, o.sunDir);
     const sdt = dt * clock.timeScale;
     stepSystems(sys, sdt, { sunVisible: o.sunVisible, arrayCos: 1, time: clock.t });
     trTimer -= sdt; if (trTimer <= 0) { nextTr = clock.nextTransition(); trTimer = 20; } else nextTr.seconds -= sdt;
@@ -163,7 +181,7 @@ async function main() {
   };
 
   const zoneAt = (p) => station.zones.find((z) => p.x >= z.min[0] && p.x <= z.max[0] && p.y >= z.min[1] - 0.5 && p.y <= z.max[1] && p.z >= z.min[2] && p.z <= z.max[2]);
-  let frame = 0, last = performance.now(), time = 0, fpsAvg = 60, lastSunDir = new THREE.Vector3();
+  let envDirty = false, frame = 0, last = performance.now(), time = 0, fpsAvg = 60, lastSunDir = new THREE.Vector3();
   const step = (dt) => {
     time += dt;
     const o = applyOrbit(dt);
@@ -187,7 +205,13 @@ async function main() {
     audio.update(dt, R.camera, { eva });
     if (!eva) audio.setAmbientPressure(zoneAt(R.camera.position)?.id === 'crewlock' ? sys.airlock / 101.3 : 1);
     // shadows: re-render when the sun has moved or every few frames for floating objects
+    const outside = eva || !zoneAt(R.camera.position);
+    placeNearShadow(o.sunDir, outside ? 2 * NEAR_HALF : NEAR_HALF);
+    // outside in sunlight the exposure is capped, as a photographer would, so white metal keeps its shape
+    R.exposure.params.maxExposure = outside ? Math.min(14, 0.5 / Math.max(o.sunVisible * o.sunColor.g, 0.02)) : 14;
     if (frame % 4 === 0 || lastSunDir.angleTo(o.sunDir) > 0.001) { R.gl.shadowMap.needsUpdate = true; lastSunDir.copy(o.sunDir); }
+    if (envDirty) { envDirty = false; captureEnv(); }
+    else probes.update(light, eva ? undefined : station.zones.indexOf(zoneAt(R.camera.position)), eva);
     R.render(dt, time);
     frame++;
   };
@@ -222,7 +246,7 @@ async function main() {
   // first frame then reflection capture
   applyOrbit(0);
   R.gl.shadowMap.needsUpdate = true;
-  captureEnv();
+  captureEnv(2);
   document.getElementById('loading').classList.add('hidden');
   if (quality.capture) document.getElementById('loading').style.display = 'none';
   last = performance.now();
@@ -239,10 +263,10 @@ async function main() {
       if (fov) { R.camera.fov = fov; R.camera.updateProjectionMatrix(); }
       R.camera.updateMatrixWorld();
     },
-    setTime(t) { clock.setTime(t); },
+    setTime(t) { clock.setTime(t); envDirty = true; },
     /** Orbit time for a fixed viewpoint: t seconds, optionally offset from the next sunrise/sunset. */
     poseTime({ t = 0, event, offset = 0 }) {
-      clock.setTime(t);
+      clock.setTime(t); envDirty = true;
       if (!event) return;
       let n = clock.nextTransition();
       if (n.event !== event) { clock.setTime(t + n.seconds + 20); const m = clock.nextTransition(); n = { seconds: n.seconds + 20 + m.seconds }; }
@@ -250,10 +274,10 @@ async function main() {
     },
     /** Render n frames with a fixed timestep (deterministic capture). */
     renderFrames(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) step(dt); },
-    resetExposure() { R.exposure.reset = true; },
+    resetExposure() { if (R.taa) R.taa.reset = true; R.exposure.reset = true; },
     exposureInfo() { return R.exposure.readExposure(R.gl); },
     stats() { const i = R.info.render; return { fps: fpsAvg, gpuMs: R.timer.last, calls: i.calls, triangles: i.triangles, scale: R.renderScale, pixelRatio: R.pixelRatio, w: R.width, h: R.height }; },
-    captureEnv,
+    captureEnv, probes,
   });
 }
 
