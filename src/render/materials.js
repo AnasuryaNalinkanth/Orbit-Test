@@ -245,7 +245,9 @@ export function createStationMaterials(tex, lightmap) {
     white: std('bulkhead'), metal: std('metal'), darkMetal: std('metal', { color: new THREE.Color(0.18, 0.18, 0.2) }),
     plastic: new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.45 }),
     mli: std('mli'), hull: std('hull'), hullDS: std('hull', { side: THREE.DoubleSide }),
-    solar: std('solar'), rail: new THREE.MeshStandardMaterial({ color: 0xc9a020, roughness: 0.5 }),
+    solar: std('solar'), rail: new THREE.MeshStandardMaterial({ color: 0xc58a26, roughness: 0.42, metalness: 0.35 }), // gold anodised aluminium
+    blanket: new THREE.MeshStandardMaterial({ color: 0xcfccc4, roughness: 0.62 }), // white glass-fibre cloth of the thermal blankets
+    paint: std('hull', { normalScale: new THREE.Vector2(0.35, 0.35), color: 0xf4f4f2 }), glass: new THREE.MeshStandardMaterial({ color: 0x07090c, roughness: 0.05 }),
   };
   E.mli.normalScale.setScalar(0.6);
   for (const m of Object.values(P)) patchMaterial(m, { probes: true });

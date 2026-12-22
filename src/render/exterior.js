@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { RNG } from '../core/rng.js';
+import { buildVehicle, equipment, railBar, railFoot, trussNode } from './exteriorParts.js';
 import { ANCHORS, BOLTS, BOOM, FOOT, PLUG, RAIL_OUT, ROUTE_RAILS, SITE, SPARE } from '../scene/evaRoute.js';
 
 export const TRUSS = { y: 3.9, half: 1.55, z0: -52, z1: 52, bay: 3.0 };
@@ -28,7 +29,7 @@ export function buildExterior(mats, station, seed = 1998) {
       struts.push([[ax, y + ay, z], [bx, y + by, z + bay], 0.035]);         // diagonal
     }
   }
-  const unit = new THREE.CylinderGeometry(1, 1, 1, 8, 1);
+  const unit = new THREE.CylinderGeometry(1, 1, 1, 20, 1);
   const im = new THREE.InstancedMesh(unit, P.metal, struts.length);
   const m4 = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0);
   struts.forEach(([a, b, r], i) => {
@@ -38,12 +39,16 @@ export function buildExterior(mats, station, seed = 1998) {
   });
   im.castShadow = true; im.receiveShadow = true; im.name = 'truss';
   root.add(im);
+  { // machined joints where the struts meet
+    const at = []; for (let z = z0; z < z1 + 1e-6; z += bay) for (const [ax, ay] of corners) at.push([ax, y + ay, z]);
+    const nodes = new THREE.InstancedMesh(trussNode(), P.metal, at.length); at.forEach((p, i) => nodes.setMatrixAt(i, m4.makeTranslation(...p))); nodes.castShadow = nodes.receiveShadow = true; nodes.name = 'truss-joints'; root.add(nodes);
+  }
   // truss segment boxes: avionics, MLI-wrapped equipment, the centre segment attachment to the lab
   for (let z = z0 + 1.5; z < z1; z += bay * 2) {
-    if (rng.chance(0.6)) kit.box([rng.range(-0.6, 0.6), y + rng.range(-0.6, 0.6), z], [rng.range(0.8, 1.6), rng.range(0.6, 1.2), rng.range(1.0, 2.4)], rng.chance(0.5) ? P.mli : P.hull);
+    if (rng.chance(0.6)) { const c = [rng.range(-0.6, 0.6), y + rng.range(-0.6, 0.6), z], size = [rng.range(0.8, 1.6), rng.range(0.6, 1.2), rng.range(1.0, 2.4)]; rng.chance(0.5); equipment(kit, P, c, size, z, Math.abs(z) < 16); }
   }
   kit.box([0, 2.95, 0], [1.4, 1.1, 2.0], P.metal); // lab cradle
-  kit.box([0, y, 0], [2.6, 2.6, 5], P.mli);
+  for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 3; c++) { const w = rng.range(0.92, 1.22), t = rng.range(0.92, 1.16), l = rng.range(1.25, 1.52); equipment(kit, P, [(a - 0.5) * 1.3, y + (b - 0.5) * 1.3 - (1.2 - t) / 2, (c - 1) * 1.66], [w, t, l], 3 + a * 7 + b * 13 + c * 29, true); }
   // rotary joints
   for (const z of [-30, 30]) kit.cyl([0, y, z - 0.8], [0, y, z + 0.8], 2.2, P.metal, 32);
 
@@ -101,16 +106,7 @@ export function buildExterior(mats, station, seed = 1998) {
 
   // ---- docked crew vehicle at the forward port (generic capsule) + adapter
   {
-    const k = new Kit();
-    const x0 = 11.85;
-    k.cyl([x0, 0, 0], [x0 + 1.6, 0, 0], 1.1, P.hull, 32, null, 0.8);        // pressurised mating adapter (cone)
-    k.cyl([x0 + 1.6, 0, 0], [x0 + 2.0, 0, 0], 0.75, P.metal, 32);            // docking system ring
-    k.cyl([x0 + 2.0, 0, 0], [x0 + 4.4, 0, 0], 1.95, P.white, 40, null, 0.8); // capsule (frustum)
-    k.cyl([x0 + 4.4, 0, 0], [x0 + 4.6, 0, 0], 2.0, P.darkMetal, 40);         // heat shield edge
-    k.cyl([x0 + 4.6, 0, 0], [x0 + 7.4, 0, 0], 1.95, P.hull, 40);             // trunk
-    k.cyl([x0 + 5.0, 0, 0], [x0 + 7.0, 0, 0], 1.97, solarMat, 40);           // body-mounted cells
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; k.box([x0 + 3.2, Math.cos(a) * 1.5, Math.sin(a) * 1.5], [0.25, 0.25, 0.25], P.darkMetal); }
-    root.add(k.build('vehicle'));
+    root.add(buildVehicle(P, 11.85));
   }
   // ---- aft segment (generic): adapter + two modules with small arrays
   {
@@ -131,12 +127,12 @@ export function buildExterior(mats, station, seed = 1998) {
       for (const ang of [0.5, 2.6, -0.6, -2.5]) for (let u = -len / 2 + 0.5; u < len / 2 - 0.6; u += 0.8) { const n = [0, Math.cos(ang), Math.sin(ang)]; addRail([cx + u, n[1] * R, n[2] * R], [cx + u + 0.55, n[1] * R, n[2] * R], n); }
     }
     for (let z = 2.2; z < 4.2; z += 0.8) for (const ang of [0.9, -0.9, 2.4]) { const n = [Math.sin(ang), Math.cos(ang), 0]; addRail([-7.2 + n[0] * 2.05, n[1] * 2.05, z], [-7.2 + n[0] * 2.05, n[1] * 2.05, z + 0.55], n); }
-    const ri = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 12), P.rail, rails.length), feet = new THREE.InstancedMesh(new THREE.BoxGeometry(0.035, 0.09, 0.05), P.rail, rails.length * 2);
+    const ri = new THREE.InstancedMesh(railBar(), P.rail, rails.length), feet = new THREE.InstancedMesh(railFoot(RAIL_OUT), P.rail, rails.length * 2), one = new THREE.Vector3(1, 1, 1);
     rails.forEach((r, i) => {
       const A = new THREE.Vector3(...r.a), B = new THREE.Vector3(...r.b), n = new THREE.Vector3(...r.n), d = B.clone().sub(A), len = d.length(); d.divideScalar(len);
-      m4.compose(A.clone().add(B).multiplyScalar(0.5).addScaledVector(n, r.out), new THREE.Quaternion().setFromUnitVectors(up, d), new THREE.Vector3(1, len, 1)); ri.setMatrixAt(i, m4);
       const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(n, d), n, d));
-      [0.06, 0.94].forEach((t, k) => { m4.compose(A.clone().lerp(B, t).addScaledVector(n, r.out - 0.04), q, new THREE.Vector3(1, 1, 1)); feet.setMatrixAt(i * 2 + k, m4); });
+      m4.compose(A.clone().add(B).multiplyScalar(0.5).addScaledVector(n, r.out), q, new THREE.Vector3(1, 1, len)); ri.setMatrixAt(i, m4);
+      [0.03 / len, 1 - 0.03 / len].forEach((t, k) => { m4.compose(A.clone().lerp(B, t).addScaledVector(n, r.out), q, one); feet.setMatrixAt(i * 2 + k, m4); });
     });
     ri.castShadow = feet.castShadow = true; ri.name = 'eva-rails';
     root.add(ri, feet);
@@ -170,7 +166,9 @@ function buildWorksite(P, kit, root) {
   for (const z of [z0 + 0.03, z1 - 0.03]) for (const y of [y0 + 0.03, y1 - 0.03]) kit.box([mid(x0, x1), y, z], [x1 - x0, 0.045, 0.045], P.metal);
   for (let x = x0 + 0.1, i = 0; x < x1 - 0.3; x += 0.42, i++) for (const z of [z0 + 0.03, z1 - 0.03]) kit.cyl([x, i % 2 ? y0 + 0.03 : y1 - 0.03, z], [x + 0.42, i % 2 ? y1 - 0.03 : y0 + 0.03, z], 0.013, P.metal, 8);
   kit.box([mid(x0, x1), y1 - 0.02, mid(z0, z1)], [x1 - x0, 0.02, z1 - z0 - 0.03], P.hull);
-  for (const s of [-1, 1]) kit.cyl([x0 + 0.12 + s * 0.08, 1.5, mid(z0, z1)], [x0 + 0.12 + s * 0.08, y0 + 0.03, mid(z0, z1)], 0.04, P.metal, 14);
+  for (const s of [-1, 1]) kit.cyl([x0 + 0.12 + s * 0.08, 1.46, mid(z0, z1)], [x0 + 0.12 + s * 0.08, y0 + 0.03, mid(z0, z1)], 0.04, P.metal, 14);
+  for (const s of [-1, 1]) { const X = x0 + 0.12 + s * 0.08; kit.cyl([X, 1.585, mid(z0, z1)], [X, 1.64, mid(z0, z1)], 0.058, P.metal, 28, null, 0.046); }
+  kit.box([x0 + 0.12, 1.592, mid(z0, z1)], [0.36, 0.022, 0.20], P.metal); for (const a of [-1, 1]) for (const b of [-1, 1]) kit.cyl([x0 + 0.12 + a * 0.155, 1.60, mid(z0, z1) + b * 0.075], [x0 + 0.12 + a * 0.155, 1.616, mid(z0, z1) + b * 0.075], 0.011, P.darkMetal, 6);
   kit.tube([[x0 + 0.1, 1.6, z0 - 0.02], [x0 + 0.12, y0 - 0.04, z0 + 0.05], [-5, y0 - 0.03, z0 + 0.06], [-3, y0 - 0.045, z0 + 0.05], [x1, y0 - 0.02, z0 + 0.07]], 0.028, P.mli, null, 12);
   // tether rings
   for (const [x, y, z] of ANCHORS) { kit.box([x, y - 0.03, z - 0.015], [0.09, 0.05, 0.03], P.metal); kit.torus([x, y + 0.02, z + 0.01], 0.032, 0.006, P.metal, [0, 0, 1], null, 24); }

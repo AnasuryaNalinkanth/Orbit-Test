@@ -15,6 +15,7 @@ import { Player } from './game/player.js';
 import { OrbitClock, SUN_E } from './game/world.js';
 import { pickQuality } from './engine/quality.js';
 import { buildProps } from './render/props.js';
+import { createHangingSuits } from './render/hangingSuit.js';
 import { buildRackFronts } from './render/rackFronts.js';
 import { buildExterior } from './render/exterior.js';
 import { FloatingObjects } from './game/floating.js';
@@ -128,7 +129,9 @@ async function main() {
   const audio = new AudioEngine(station, { preload: !params.has('capture') });
   const interaction = new Interaction({ camera: R.camera, player, station, floating, hud: document.getElementById('hud'), clock, sys, audio });
   player.onRelease = (charge) => interaction.throwHeld(charge);
-  const body = params.has('nobody') ? null : new Body(Object.assign({}, ...(await Promise.all([loadBodyData(), loadBodyData('models/suit.bin')]))), bodyMats, { player, camera: R.camera, floating });
+  const [suitData, bodyData] = await Promise.all([loadBodyData('models/suit.bin'), params.has('nobody') ? null : loadBodyData()]);
+  const hanging = createHangingSuits(station.props.filter((p) => p.type === 'suit'), suitData, bodyMats, mats.props); R.scene.add(...hanging.suits); api.hanging = hanging;
+  const body = !bodyData ? null : new Body({ ...bodyData, ...suitData }, bodyMats, { player, camera: R.camera, floating });
   if (body) { R.scene.add(body.root); interaction.onUse = (p) => body.use(p); }
   let eva = false;
   const setEva = (on) => {
@@ -143,7 +146,7 @@ async function main() {
   api.setEva = setEva; api.audio = audio; let gripping = false;
   const suitProp = station.props.find((p) => p.id === 'suit-a'), cordMat = new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.6 });
   patchMaterial(cordMat, { probes: true, exterior: true });
-  const spacewalk = new SpacewalkHost({ scene: R.scene, camera: R.camera, grade: R.grade, player, sys, clock, audio, hud: document.getElementById('hud'), site: exterior.site, body, interaction, hangSuit: props.hangSuit, cordMaterial: cordMat,
+  const spacewalk = new SpacewalkHost({ scene: R.scene, camera: R.camera, grade: R.grade, player, sys, clock, audio, hud: document.getElementById('hud'), site: exterior.site, body, interaction, hangSuit: (on) => hanging.hang(0, on), cordMaterial: cordMat,
     places: { suit: suitProp.p, panel: station.interactables.find((i) => i.id === 'depress').p, hatch: station.evaHatch.p }, setTime: (t) => { clock.setTime(t); envDirty = true; } });
   interaction.isBusy = () => spacewalk.busy;
   interaction.onAirlock = () => { if (spacewalk.walk.step === 'done') spacewalk.walk.again(); };
@@ -222,7 +225,7 @@ async function main() {
     const sunE = new THREE.Vector3(SUN_E, SUN_E, SUN_E);
     earth.update(o.earthCenter, o.earthQuat, o.sunDir, sunE, clock.t, o.cloudRot, dt * clock.timeScale, o.moonDir);
     sky.update({ eciToBody: o.eciToBody, sunDir: o.sunDir, sunVisible: o.sunVisible, sunColor: o.sunColor, moonDir: o.moonDir, moonDistKm: o.moonDistKm, earthCenter: o.earthCenter, dt, sunE: SUN_E, earthshine: 0.02 });
-    exterior.update(o.sunDir, api.armPose);
+    exterior.update(o.sunDir, api.armPose); hanging.update(R.camera.position);
     R.taa?.setSpace(o.earthCenter, o.earthQuat, o.eciToBody);
     sun.color.copy(o.sunColor);
     sun.intensity = SUN_E * o.sunVisible;

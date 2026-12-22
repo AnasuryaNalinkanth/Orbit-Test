@@ -58,6 +58,20 @@ Seen: [gloves in the airlock](https://commons.wikimedia.org/wiki/File:S114E6994_
 - In open space bare metal mostly reflects black. Use low metalness outside.
 - First-person detail needs about 1,000 texture pixels per metre (search summary of [80.lv](https://80.lv/articles/001agt-props-for-games-sculpting-retopology-lods/)). Things held in the hand need several times that.
 
+## Outside hardware
+
+Seen: [equipment and handrail on the truss](https://commons.wikimedia.org/wiki/File:ISS-61_EVA-5_(f)_Andrew_Morgan_tethered_to_the_S-3_truss_segment.jpg),
+[outside pallet and arrays](https://commons.wikimedia.org/wiki/File:ISS-59_EVA-2_(b)_Christina_Koch_on_the_external_pallet_at_Port-4_truss.jpg),
+[docked capsules](https://commons.wikimedia.org/wiki/File:Iss069e018608.jpg),
+[suit stored in the airlock](https://commons.wikimedia.org/wiki/File:ISS-31_EMU_spacesuit_in_the_crew_lock_of_the_Quest_airlock.jpg).
+
+- Equipment boxes are wrapped in white cloth blankets with fasteners, labels and cables. The cloth has **straight, sharp creases between flat facets**. Smooth noise looks like plaster and even bulges look like pillows. `folded()` in `src/render/exteriorParts.js` adds straight creases in chance directions, which works.
+- Handrails are flattened gold bars, wide side out, on slotted posts with bolted base plates. A square bar on two blocks looks like a toy.
+- Struts need a joint where they meet, and posts need a foot plate where they land.
+- A capsule is one smooth curve with fairings that swell out of it, never stacked cones.
+- Reuse the best model at every distance: the suits in the airlock are the player's suit with nearby points merged (`src/render/hangingSuit.js`). Merging folds a few triangles over, which show as black specks, so each is turned to agree with its shading. Rubber and metal edges are left unmerged.
+- Leave out what cannot be seen: the stored suits cost about 0.7 ms from another room until they were drawn only within 8 m.
+
 ## If sculpting in code is not enough
 
 Checked so far: MakeHuman's [licence page](https://static.makehumancommunity.org/about/license.html) says its core assets are CC0; its base body is one 1.7 MB file. NASA's [glove model](https://data.nasa.gov/dataset/nasa-3d-models-astronaut-glove) has only 490 polygons, far less than ours. Nothing has been downloaded.
