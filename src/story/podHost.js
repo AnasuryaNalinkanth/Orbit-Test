@@ -54,6 +54,7 @@ export class PodHost {
     if (e.type === 'unlatched') { P.sideLamp.material.color.setRGB(0.1, 1.6, 0.35); a.speak('Don’t go anywhere.'); }
   }
   paint() {
+    if (this.host.homeward?.on) return this.host.homeward.paint(this.props);
     const c = this.ch, P = this.props, F = P.F, left = this.host.pass.ch?.left ?? 0, s = c?.screen ?? 'call', call = c?.call ?? this.host.ch.call, pulse = Math.floor(this.host.time * 4);
     const head = (g, t, col = '#c9d3de') => { g.fillStyle = '#141b24'; g.fillRect(0, 0, 1024, 84); g.fillStyle = col; g.font = F(38, 600); g.fillText(t, 36, 44); g.textAlign = 'right'; g.fillStyle = '#ff9d3c'; g.font = F(38, 700); g.fillText(mm(Math.ceil(left)), 988, 44); g.textAlign = 'left'; };
     P.draw(`${s}${Math.ceil(left)}${s === 'call' ? pulse + call : s === 'replay' || s === 'crash' ? Math.floor((c.replay ?? 0) * 12) : ''}`, (g) => {

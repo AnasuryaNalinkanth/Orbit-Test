@@ -362,7 +362,7 @@ export class Body {
 
   #decide(h, S) {
     const pl = this.player, f = this.floating, right = h.s === 'R', other = this.hands[right ? 'L' : 'R'];
-    if (this.act?.[h.s]) { if (h.mode !== 'act') { this.#go(h, 'act', null, null, this.act[`grip${h.s}`] ?? this.act.grip ?? GRIPS.relaxed); h.dur = 0.5; } return; } // the story moves this hand
+    if (this.act?.[h.s]) { const grip = this.act[`grip${h.s}`] ?? this.act.grip ?? GRIPS.relaxed; if (h.mode !== 'act') { this.#go(h, 'act', null, null, grip); h.dur = 0.5; } else h.gripTo = grip; /* the fingers may change while the hand stays busy */ return; } // the story moves this hand
     if (h.mode === 'act') this.#go(h, 'idle', null, null, GRIPS.relaxed);
     if (right && this.press) { // a tap: out, touch, back
       if (h.mode !== 'press') {

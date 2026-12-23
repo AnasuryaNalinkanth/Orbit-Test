@@ -216,6 +216,18 @@ export function passAir(sr, seconds = 7) {
   for (let i = 0; i < n; i++) { const t = i / sr, slow = 0.7 + 0.3 * Math.sin(TAU * 0.71 * t) * Math.sin(TAU * 0.29 * t + 1); a[i] = (a[i] + 0.16 * b[i]) * slow; }
   for (let i = 0; i < d.length; i++) d[i] = i < m ? a[i] * Math.sqrt(i / m) + a[i + d.length] * Math.sqrt(1 - i / m) : a[i]; return peak(d, 0.85);
 }
+/** Burning air on the hull: a deep, uneven roar with a tearing edge. Loops. */
+export function fireRoar(sr, seconds = 8) {
+  const x = 0.8, n = Math.floor(sr * (seconds + x)), a = filter(noise(new RNG(161), n), sr, 'low', 95, 0.9), b = filter(noise(new RNG(162), n), sr, 'low', 420, 0.7), c = filter(noise(new RNG(163), n), sr, 'band', 1300, 0.5), d = make(sr, seconds), m = Math.floor(sr * x); let g = 0.5, to = 0.5; const rng = new RNG(164);
+  for (let i = 0; i < n; i++) { if (i % 1400 === 0) to = rng.range(0.25, 1); g += (to - g) * 0.0009; const t = i / sr; a[i] = Math.tanh(2.2 * a[i] * (0.8 + 0.2 * Math.sin(TAU * 7.3 * t + 2 * g))) + 0.55 * b[i] * (0.5 + g) + 0.12 * c[i] * g * g; }
+  for (let i = 0; i < d.length; i++) d[i] = i < m ? a[i] * Math.sqrt(i / m) + a[i + d.length] * Math.sqrt(1 - i / m) : a[i]; return peak(d, 0.9);
+}
+/** The first wind in the game: slow gusts through trees, soft and wide, with a faint whistle at the hatch. Loops. */
+export function wind(sr, seconds = 11) {
+  const x = 1.2, n = Math.floor(sr * (seconds + x)), a = filter(noise(new RNG(171), n), sr, 'band', 330, 0.45), b = filter(noise(new RNG(172), n), sr, 'band', 2300, 0.4), c = filter(noise(new RNG(173), n), sr, 'band', 640, 9), d = make(sr, seconds), m = Math.floor(sr * x);
+  for (let i = 0; i < n; i++) { const t = i / sr, g = 0.5 + 0.28 * Math.sin(TAU * t / 5.5 + 1) + 0.17 * Math.sin(TAU * t / 2.1) + 0.05 * Math.sin(TAU * t * 1.3); a[i] = a[i] * (0.35 + 0.65 * g) + 0.26 * b[i] * g * g + 0.10 * c[i] * g ** 3; }
+  for (let i = 0; i < d.length; i++) d[i] = i < m ? a[i] * Math.sqrt(i / m) + a[i + d.length] * Math.sqrt(1 - i / m) : a[i]; return peak(d, 0.8);
+}
 /** Clips, lids and panels chattering against what holds them. Loops. */
 export function buzz(sr, seconds = 4) {
   const rng = new RNG(137), d = make(sr, seconds); for (const [f, tone, g] of [[43, 2900, 0.6], [57, 4300, 0.35], [31, 1500, 0.8]]) for (let t = 0; t < seconds - 0.03; t += 1 / f * rng.range(0.9, 1.1)) { const i0 = Math.floor(t * sr), a = g * rng.range(0.3, 1) * (0.55 + 0.45 * Math.sin(TAU * t * 2 / seconds * Math.round(f / 12))); for (let i = 0; i < 0.02 * sr; i++) d[i0 + i] += a * Math.sin(TAU * tone * i / sr) * Math.exp(-i / sr / 0.0028); } return peak(d, 0.7);

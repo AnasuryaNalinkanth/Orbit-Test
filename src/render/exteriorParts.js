@@ -100,11 +100,12 @@ function turned(kit, mat, pts, seg = 96, a0 = 0, a = Math.PI * 2) {
 }
 /** The pod's side hatch: where its opening sits on the hull, and the line it swings about. */
 export const SIDE_X = 14.78, HINGE = { p: [14.78, 1.405, -0.335], a: [0.918, 0.397, 0] };
-/** A shell of revolution about x with a four-sided opening at the top: |x - at| < hx and |arc| < hz. */
-function openShell(profile, seg, at0, hx, hz) {
-  const R = (x) => { for (let i = 1; i < profile.length; i++) if (profile[i][0] >= x) { const [a, b] = [profile[i - 1], profile[i]], t = (x - a[0]) / (b[0] - a[0] || 1); return a[1] + (b[1] - a[1]) * t; } return profile.at(-1)[1]; }, d = hz / R(at0), xs = [...profile.map((p) => p[0]), at0 - hx, at0 + hx].sort((a, b) => a - b), as = [...Array.from({ length: seg + 1 }, (_, i) => -Math.PI + i / seg * Math.PI * 2), -d, d].sort((a, b) => a - b);
+/** A shell of revolution about x with four-sided openings: { x, a: its middle, hx, hz: half its length along x and round the hull }. */
+function openShell(profile, seg, holes) {
+  const PI2 = Math.PI * 2, R = (x) => { for (let i = 1; i < profile.length; i++) if (profile[i][0] >= x) { const [a, b] = [profile[i - 1], profile[i]], t = (x - a[0]) / (b[0] - a[0] || 1); return a[1] + (b[1] - a[1]) * t; } return profile.at(-1)[1]; }, xs = profile.map((p) => p[0]), as = Array.from({ length: seg + 1 }, (_, i) => -Math.PI + i / seg * PI2);
+  for (const h of holes) { h.d = h.hz / R(h.x); xs.push(h.x - h.hx, h.x + h.hx); as.push(h.a - h.d, h.a + h.d); } xs.sort((a, b) => a - b); as.sort((a, b) => a - b);
   const pos = [], nor = [], uv = [], idx = [], W = as.length; for (const x of xs) for (const a of as) { const r = R(x), m = (R(x + 0.01) - R(x - 0.01)) / 0.02, l = Math.hypot(1, m); pos.push(x, Math.cos(a) * r, Math.sin(a) * r); nor.push(-m / l, Math.cos(a) / l, Math.sin(a) / l); uv.push(a * 1.955, x); }
-  for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < W - 1; j++) { const x = (xs[i] + xs[i + 1]) / 2, a = (as[j] + as[j + 1]) / 2; if (Math.abs(x - at0) < hx && Math.abs(a) < d) continue; const p = i * W + j; idx.push(p, p + 1, p + W, p + 1, p + W + 1, p + W); }
+  for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < W - 1; j++) { const x = (xs[i] + xs[i + 1]) / 2, a = (as[j] + as[j + 1]) / 2; if (holes.some((h) => Math.abs(x - h.x) < h.hx && Math.abs(a - h.a) < h.d)) continue; const p = i * W + j; idx.push(p, p + 1, p + W, p + 1, p + W + 1, p + W); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
 }
 /** Returns { dock: what stays on the station, pod: the capsule and its trunk, hatch: its side hatch, in the pod's own place }. */
@@ -125,7 +126,7 @@ export function buildVehicle(P, x0) {
   // capsule: smooth shell from the docking collar to a rolled shoulder above the heat shield
   const S = x0 + 1.94;
   const profile = smooth([[S, 0.82], [S + 0.10, 0.93], [S + 0.42, 1.12], [S + 1.05, 1.42], [S + 1.75, 1.72], [S + 2.25, 1.905], [S + 2.45, 1.955], [S + 2.56, 1.955]], 60).map((p) => [p.x, p.y]);
-  k.add(openShell(profile, 128, SIDE_X, 0.35, 0.33), P.paint);
+  k.add(openShell(profile, 128, [{ x: SIDE_X, a: 0, hx: 0.35, hz: 0.33 }, ...[-1, 1].map((s) => ({ x: S + 1.16, a: s * Math.PI / 2, hx: 0.195, hz: 0.17 }))]), P.paint);
   const rad = (x) => { for (let i = 1; i < profile.length; i++) if (profile[i][0] >= x) { const [a, b] = [profile[i - 1], profile[i]], t = (x - a[0]) / (b[0] - a[0] || 1); return a[1] + (b[1] - a[1]) * t; } return 1.955; };
   for (const x of [S + 0.42, S + 1.62]) ring(x, rad(x) - 0.004, 0.0065, P.darkMetal, 128);           // panel joints
   turned(k, P.darkMetal, [[S + 2.56, 1.955], [S + 2.58, 1.972], [S + 2.70, 1.972], [S + 2.78, 1.90], [S + 2.80, 1.6]], 128); // heat shield edge
@@ -147,7 +148,9 @@ export function buildVehicle(P, x0) {
   // two rails beside the hatch to hold on by
   for (const a of [0.40, -0.42]) { const p = (x, l) => { const r = rad(x) + l; return [x, Math.cos(a) * r, Math.sin(a) * r]; }; k.tube([p(S + 0.60, 0.0), p(S + 0.62, 0.05), p(S + 0.68, 0.075), p(S + 1.0, 0.078), p(S + 1.34, 0.075), p(S + 1.40, 0.05), p(S + 1.42, 0.0)], 0.0155, P.rail, null, 24); for (const x of [S + 0.60, S + 1.42]) { k.push(onShell(x, a)); k.add(plate(0.05, 0.032, 0.012, 0.010), P.rail, at(0, 0.0, 0)); for (const u of [-1, 1]) k.cyl([u * 0.034, 0.008, 0], [u * 0.034, 0.016, 0], 0.006, P.metal, 6); k.pop(); } }
   const hatch = k = new Kit(); k.push(onShell(SIDE_X, 0)); k.add(plate(0.40, 0.355, 0.12, 0.010), P.darkMetal, at(0, -0.012, 0)); k.add(plate(0.40, 0.350, 0.11, 0.016), P.paint, at(0, -0.006, 0)); k.box([-0.24, 0.030, 0], [0.05, 0.03, 0.18], P.metal); k.add(plate(0.09, 0.09, 0.045, 0.004), P.glass, at(0.12, 0.020, 0)); k.pop(); k = pod;
-  windowAt(S + 0.95, PI / 2); windowAt(S + 0.95, -PI / 2); windowAt(S + 0.95, PI);
+  // the two side windows are real openings: a deep metal frame, and glass that is dark from outside and clear from within
+  for (const a of [PI / 2, -PI / 2]) { const s = plate(0.250, 0.225, 0.07, 0.014).parameters.shapes, hole = new THREE.Path(), hx = 0.188, hz = 0.164, r = 0.055; hole.absarc(hx - r, hz - r, r, 0, PI / 2); hole.absarc(-hx + r, hz - r, r, PI / 2, PI); hole.absarc(-hx + r, -hz + r, r, PI, PI * 1.5); hole.absarc(hx - r, -hz + r, r, PI * 1.5, PI * 2); s.holes.push(hole); k.push(onShell(S + 1.16, a)); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 3, curveSegments: 14 }).rotateX(-PI / 2), P.metal, at(0, -0.044, 0)); k.add(new THREE.PlaneGeometry(0.40, 0.35).rotateX(-PI / 2), P.glass, at(0, -0.012, 0)); for (let i = 0; i < 14; i++) { const u = i / 14 * PI * 2, c = Math.cos(u), q = Math.sin(u), m = Math.max(Math.abs(c) / 0.222, Math.abs(q) / 0.197); k.cyl([c / m, 0.012, q / m], [c / m, 0.020, q / m], 0.0065, P.metal, 6); } k.pop(); }
+  windowAt(S + 0.95, PI);
   // small thrusters round the nose
   for (let i = 0; i < 8; i++) { k.push(onShell(S + 0.28, i / 8 * PI * 2 + PI / 8)); k.add(new THREE.CylinderGeometry(0.036, 0.036, 0.012, 28), P.darkMetal); k.add(new THREE.LatheGeometry([[0.022, 0], [0.028, 0.014], [0.024, 0.014], [0.012, 0.002], [0, 0]].map((b) => new THREE.Vector2(...b)), 24), P.metal, at(0, 0.004, 0)); k.pop(); }
   // nose cover, hinged open to the side

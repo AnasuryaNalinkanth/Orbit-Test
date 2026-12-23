@@ -161,3 +161,12 @@ From space, 85 to 90% of the light over open sea comes from the **air**, not the
 - Baked and probe light belongs to a place. While he flies, the pod is moved; from the moment he holds it, the pod goes back to its own place and the station is moved instead. The body has to be settled in the same frame, or its arms stretch across the jump.
 - A light a hand's width from the camera turns cloth into black and white stripes. The cabin's stand-in lamp is moved behind the seat while he works at the hatch, and his helmet lamp goes off.
 - When the view turns over quickly, the body must turn with the head (`body.sit.q`), or a sleeve cuts through the picture.
+
+## Chapter 12: fire, cloud and ground seen through one small window
+
+- The way down is one sphere behind everything: ten steps through noise dragged along the hull for the burning air, then cloud, then sky. The land is real geometry under it, turned and moved round the pod instead of moving the pod.
+- Daylight is scaled down (`DAY`) against the cabin, because the eye here is set for a dim cabin. Without it the window is a white square.
+- Haze that looks right from a hilltop hides everything from 100 m up. Halve it and halve it again.
+- The pod hangs from one shoulder under its parachutes. That puts the horizon nearly level in the window, instead of on its side.
+- While he is strapped in, the camera is placed directly: the player's own collision smoothing pushed it 40 cm back into the seat.
+- The suit is modelled with a closed top under the helmet. With the helmet off, that lid goes, the cloth folds up against a metal neck ring, and a lining goes down inside.

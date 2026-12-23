@@ -132,3 +132,7 @@ Do not draw the whole scene unseen to warm it: that left every later frame at ab
 hook 8.1 / 10.6, line 8.2 / 10.6, flight 5.9 / 8.1, rail 6.8 / 10.4, climb 6.7 / 10.3, cabin 5.8 to 6.8 / 6.7 to 9.5.
 Single slow frames: 368 ms about 5 s after loading (the live ray pass being built, as in chapter 10), 55 ms at the catch, 59 ms on entering the cabin.
 Do not run two play scripts at once: the story starts late and the keys go nowhere.
+
+## Chapter 12, the way down (2026-12-23, 1080p, real keys, `dev/home-play.mjs big`)
+
+Milliseconds per frame, median / 95%: under the hatch 8.0 / 9.3, seated 8.2 / 11.5, engine 7.8 / 9.0, fire 7.7 / 10.5, cloud 7.0 / 8.9, ground 7.9 / 9.4. The land (about 36,000 trees, 21,000 tufts of grass) is built and drawn once out of sight at the start of the chapter, so it never stops the game later. After a cold start straight into this chapter there is one stop of about 0.4 s, some five seconds in, when the live ray pass is built.

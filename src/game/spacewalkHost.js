@@ -81,7 +81,7 @@ export class SpacewalkHost {
     this.lamp.intensity += ((w.suited && this.lampOn ? this.power : 0) - this.lamp.intensity) * Math.min(1, dt * 12);
     this.lamp.position.copy(this.camera.position).add(new THREE.Vector3(0.09, 0.16, -0.05).applyQuaternion(this.camera.quaternion)); this.lamp.target.position.copy(this.camera.position).addScaledVector(dir, 2).add(new THREE.Vector3(0, -0.1, 0).applyQuaternion(this.camera.quaternion));
     this.lamp.updateMatrixWorld(); this.lamp.target.updateMatrixWorld();
-    this.helmet += ((w.suited ? 1 : 0) - this.helmet) * Math.min(1, dt * 2.5);
+    this.helmet += ((w.suited && !this.bare ? 1 : 0) - this.helmet) * Math.min(1, dt * 2.5);
     const effort = Math.min(1, p.vel.length() * 0.5 + (w.hold ? 0.5 : 0) + (p.rail ? 0.15 : 0)); this.effort = (this.effort ?? 0) + (effort - (this.effort ?? 0)) * Math.min(1, dt * 0.3); this.breath += dt * (1.3 + 1.8 * this.effort);
     const u = this.grade.quad.material.uniforms, turn = dir.clone().sub(this.look).applyQuaternion(this.camera.quaternion.clone().invert()); this.look.lerp(dir, Math.min(1, dt * 7));
     u.uHelmet.value = this.helmet; u.uFog.value = this.helmet * (0.25 + 0.75 * this.effort) * Math.max(0, Math.sin(this.breath)) ** 2; u.uSway.value.set(THREE.MathUtils.clamp(turn.x * 0.12, -0.03, 0.03), THREE.MathUtils.clamp(turn.y * 0.12, -0.03, 0.03));

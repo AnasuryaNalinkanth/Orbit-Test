@@ -1,0 +1,54 @@
+// Chapter 12's things in the pod: the hand control and the ENGINE button beside the seat, and three small things nobody tied down.
+import * as THREE from 'three';
+import { Kit } from '../render/kit.js';
+import { patchMaterial } from '../render/materials.js';
+import { SEAT } from './podProps.js';
+
+const V = (...a) => new THREE.Vector3(...a), C = (r, g, b) => new THREE.Color(r, g, b);
+export const TOP = -0.246, STICK = V(15.065, TOP - 0.009, -0.665), ENGINE = V(15.045, TOP + 0.013, -0.500);
+
+export function buildHome(mats, pod) {
+  const P = mats.props, root = new THREE.Group(), materials = []; root.name = 'way-home'; pod.root.add(root); const mk = (o, opt) => { const m = new THREE.MeshStandardMaterial(o); patchMaterial(m, { probes: true, ...opt }); materials.push(m); return m; };
+  const text = (w, h, paint) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); paint(g); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+
+  // ---- the arm it all stands on
+  const k = new Kit(), y = TOP - 0.044, X = 15.062, Z = -0.585; k.soft([X, y, Z], [0.140, 0.075, 0.320], P.plastic, 0.016, C(0.17, 0.175, 0.185)); k.soft([X, y + 0.040, Z], [0.118, 0.008, 0.294], P.metal, 0.003); for (const x of [-0.050, 0.050]) for (const s of [-0.138, 0.138]) k.cyl([X + x, y + 0.043, Z + s], [X + x, y + 0.0475, Z + s], 0.0045, P.darkMetal, 20);
+  k.tube([[X + 0.02, y - 0.03, -0.72], [X + 0.05, y - 0.12, -0.725], [X + 0.12, y - 0.32, -0.73], [X + 0.17, y - 0.60, -0.73]], 0.023, P.metal, null, 24); k.cyl([X + 0.026, y - 0.055, -0.72], [X + 0.016, y - 0.030, -0.72], 0.034, P.darkMetal, 40); k.tube([[X - 0.02, y - 0.03, -0.70], [X + 0.03, y - 0.14, -0.695], [X + 0.10, y - 0.34, -0.70], [X + 0.15, y - 0.58, -0.71]], 0.0065, P.rubber, null, 14);
+  // the button's guard: two bars, a yellow plate with black strokes
+  const B = ENGINE; k.box([B.x, TOP + 0.0005, B.z], [0.086, 0.002, 0.092], P.plastic, null, C(0.60, 0.42, 0.03)); for (let i = -2; i <= 2; i++) for (const s of [-0.040, 0.040]) k.box([B.x + i * 0.017, TOP + 0.0017, B.z + s], [0.007, 0.0006, 0.009], P.plastic, [0, 0.6, 0], C(0.03, 0.03, 0.034)); k.cyl([B.x, TOP, B.z], [B.x, TOP + 0.005, B.z], 0.027, P.metal, 48); for (const s of [-1, 1]) k.tube([[B.x - 0.030, TOP, B.z + s * 0.031], [B.x - 0.030, TOP + 0.029, B.z + s * 0.031], [B.x + 0.030, TOP + 0.029, B.z + s * 0.031], [B.x + 0.030, TOP, B.z + s * 0.031]], 0.0036, P.metal, null, 16); root.add(k.build('home-arm'));
+  const cap = new THREE.Group(), q = new Kit(), red = mk({ color: C(0.50, 0.04, 0.025), roughness: 0.38, emissive: C(1, 0.07, 0.02), emissiveIntensity: 0.15 }); q.cyl([0, 0, 0], [0, 0.010, 0], 0.0205, red, 48, null, 0.0190); q.torus([0, 0.0095, 0], 0.0180, 0.0014, red, [0, 1, 0], null, 48); cap.add(q.build('engine-cap')); cap.position.set(B.x, TOP + 0.004, B.z); root.add(cap);
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(0.070, 0.0175), mk({ map: text(512, 128, (g) => { g.fillStyle = '#e9e6dc'; g.font = '700 88px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ENGINE', 256, 68); }), transparent: true, depthWrite: false, roughness: 0.6 })); label.applyMatrix4(new THREE.Matrix4().makeBasis(V(0, 0, -1), V(-1, 0, 0), V(0, 1, 0)).setPosition(B.x + 0.060, TOP + 0.0015, B.z)); root.add(label);
+
+  // ---- the hand control: a rubber boot and a shaped grip with finger grooves, a trigger and a thumb switch; it leans about its foot
+  const stick = new THREE.Group(), g = new Kit(), dark = C(0.055, 0.057, 0.062); for (let i = 0; i < 6; i++) g.torus([0, 0.006 + i * 0.0052, 0], 0.033 - i * 0.0034, 0.0040, P.rubber, [0, 1, 0], C(0.03, 0.03, 0.032), 48); g.cyl([0, 0, 0], [0, 0.036, 0], 0.029, P.rubber, 40, C(0.03, 0.03, 0.032), 0.014);
+  { const prof = Array.from({ length: 41 }, (_, i) => { const u = i / 40; return new THREE.Vector2((0.0165 + 0.0035 * Math.sin(u * Math.PI) - 0.0012 * Math.cos(u * Math.PI * 2 * 4) * Math.sin(u * Math.PI)) * (u < 0.03 ? 0.8 : 1), 0.034 + u * 0.108); }), l = new THREE.LatheGeometry([new THREE.Vector2(0.0001, 0.034), ...prof, new THREE.Vector2(0.0145, 0.148), new THREE.Vector2(0.0001, 0.151)], 48), p = l.attributes.position; for (let i = 0; i < p.count; i++) { const h = (p.getY(i) - 0.034) / 0.117; p.setX(i, p.getX(i) * 1.22 - 0.012 * h * h); } l.computeVertexNormals(); g.add(l, P.plastic, null, dark); }
+  g.soft([-0.040, 0.122, 0], [0.018, 0.028, 0.013], P.plastic, 0.005, C(0.42, 0.42, 0.41)); g.cyl([-0.010, 0.150, 0], [-0.0115, 0.1575, 0], 0.0095, P.metal, 32); g.cyl([-0.0115, 0.157, 0], [-0.0125, 0.1615, 0], 0.0072, P.plastic, 32, C(0.55, 0.05, 0.03)); stick.add(g.build('hand-control')); stick.position.copy(STICK); root.add(stick);
+
+  // ---- the suit without its helmet: a metal ring with its latch, a rubber seal, and the soft lining going down inside. Model space, round (0, y, 0.105).
+  const neck = new THREE.Group(), n0 = new Kit(), ringOf = (pts, n = 96) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), n);
+  n0.add(ringOf([[0.150, -0.238], [0.163, -0.236], [0.166, -0.230], [0.166, -0.214], [0.162, -0.210], [0.158, -0.208], [0.158, -0.196], [0.155, -0.191], [0.147, -0.190], [0.143, -0.194], [0.142, -0.206], [0.137, -0.210], [0.136, -0.232]]), P.metal); n0.add(ringOf([[0.1465, -0.191], [0.1475, -0.1865], [0.1505, -0.1855], [0.1535, -0.1870], [0.1540, -0.191]]), P.rubber, null, C(0.03, 0.03, 0.034));
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; n0.cyl([Math.cos(a) * 0.1655, -0.222, Math.sin(a) * 0.1655], [Math.cos(a) * 0.1675, -0.222, Math.sin(a) * 0.1675], 0.0032, P.darkMetal, 6); } n0.soft([0, -0.220, -0.171], [0.046, 0.022, 0.014], P.metal, 0.004); n0.soft([0.006, -0.220, -0.180], [0.020, 0.013, 0.008], P.plastic, 0.003, C(0.12, 0.22, 0.50));
+  { const g = ringOf(Array.from({ length: 25 }, (_, i) => { const u = i / 24; return [0.139 - 0.052 * u ** 1.5, -0.206 - 0.115 * u]; }), 160), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), u = (-0.206 - p.getY(i)) / 0.115, w = 1 + 0.045 * u * Math.sin(a * 11 + 3 * Math.sin(a * 2)) + 0.03 * u * Math.sin(a * 5 + 1); p.setX(i, p.getX(i) * w); p.setZ(i, p.getZ(i) * w); } g.computeVertexNormals(); n0.add(g, P.cloth, null, C(0.50, 0.54, 0.60)); n0.add(new THREE.CircleGeometry(0.095, 48).rotateX(-Math.PI / 2), P.cloth, new THREE.Matrix4().makeTranslation(0, -0.318, 0), C(0.10, 0.11, 0.13)); }
+  // the suit's shoulders, rounded over and tucked in against the ring: creased cloth
+  for (const s of [-1, 1]) { const g = new THREE.SphereGeometry(0.112, 96, 72), p = g.attributes.position; for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const a = Math.atan2(z, x * s), c = 0.0035 * Math.sin(9 * y / 0.112 + 2.2 * Math.sin(2 * a + 1)) * Math.cos(1.5 * a) + 0.0018 * Math.sin(31 * y / 0.112 + 5 * a + 2 * Math.sin(3 * a)), k = 1 + c / 0.112; x = x * k + s * 0.180; y = y * k * 0.98 - 0.268; z = z * k - 0.020; const q = Math.hypot(x, z); if (q < 0.166 && y > -0.30) { x *= 0.166 / q; z *= 0.166 / q; } p.setXYZ(i, x, y, z); } g.computeVertexNormals(); n0.add(g, P.cloth, null, C(0.60, 0.60, 0.58)); }
+  neck.add(n0.build('neck-ring')); neck.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.side = THREE.DoubleSide; patchMaterial(m.material, { probes: true }); materials.push(m.material); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; } });
+
+  // ---- loose: a pen, a card, a nut; each falls towards his back when weight comes
+  const pen = (() => { const n = new Kit(); n.cyl([-0.066, 0, 0], [0.050, 0, 0], 0.0044, P.plastic, 24, C(0.05, 0.10, 0.30)); n.cyl([0.050, 0, 0], [0.066, 0, 0], 0.0044, P.metal, 24, null, 0.0010); n.cyl([-0.066, 0, 0], [-0.072, 0, 0], 0.0032, P.metal, 20); n.box([-0.046, 0.0056, 0], [0.036, 0.0012, 0.0036], P.metal); return n.build('loose-pen'); })();
+  const card = new THREE.Group(); { const t = mk({ map: text(512, 720, (c) => { c.fillStyle = '#ece8dc'; c.fillRect(0, 0, 512, 720); c.fillStyle = '#16181a'; c.font = '700 40px "Segoe UI", Arial, sans-serif'; c.fillText('POD: GOING HOME', 40, 74); c.fillRect(40, 96, 432, 4); c.font = '400 32px "Segoe UI", Arial, sans-serif'; ['1  Straps tight', '2  Hatches shut', '3  Engine', '4  Shield to the heat', '5  Hands in, head back', '6  Wait for three pulls'].forEach((l, i) => c.fillText(l, 40, 168 + i * 72)); c.strokeStyle = '#1d3f8f'; c.lineWidth = 5; for (const i of [0, 1]) { c.beginPath(); c.moveTo(396, 154 + i * 72); c.lineTo(414, 172 + i * 72); c.lineTo(450, 128 + i * 72); c.stroke(); } }), roughness: 0.7, side: THREE.DoubleSide }), gm = new THREE.PlaneGeometry(0.10, 0.14, 10, 14), p = gm.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.010 * Math.cos(p.getX(i) * 22) - 0.010); gm.computeVertexNormals(); card.add(new THREE.Mesh(gm, t)); }
+  const nut = (() => { const n = new Kit(); n.cyl([0, -0.006, 0], [0, 0.006, 0], 0.0115, P.metal, 6); n.cyl([0, -0.0064, 0], [0, 0.0064, 0], 0.0062, P.darkMetal, 28); return n.build('loose-nut'); })();
+  const loose = [[pen, V(14.98, 0.21, -0.17), 0.06, 'plastic'], [card, V(14.93, 0.30, -0.60), 0.4, 'paper'], [nut, V(15.06, 0.02, -0.12), 0.02, 'metal']].map(([o, at, drag, name], i) => { const h = new THREE.Group(); h.add(o); root.add(h); return { o: h, home: at, drag, name, i, p: at.clone(), v: V(), w: V(0.10 + 0.05 * i, 0.13, 0.07 - 0.03 * i), down: false }; });
+  root.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); root.visible = false;
+  return {
+    root, materials, neck, stick, cap, red, loose,
+    /** x, y: how far the hand control leans, each -1 to 1. */
+    lean(x, y) { stick.rotation.set(-0.26 * x, 0, 0.26 * y); stick.updateMatrixWorld(); },
+    /** Where the grip's middle is now. */
+    grip: () => V(-0.004, 0.092, 0).applyMatrix4(stick.matrixWorld),
+    reset() { for (const l of loose) { l.p.copy(l.home); l.v.set(0, 0, 0); l.down = false; l.o.rotation.set(l.i, 0.6 * l.i, 0.4); } },
+    /** Adrift without weight; with it they fall towards the back of the cabin. Calls hit(name, place, speed) where one lands. */
+    drop(dt, t, weight, hit) { for (const l of loose) { if (weight < 0.02 && !l.down) { l.p.copy(l.home).add(V(0.018 * Math.sin(t * 0.21 + l.i), 0.022 * Math.sin(t * 0.17 + 2 * l.i), 0.014 * Math.sin(t * 0.25 + l.i))); } else { const end = l.i === 1 ? 15.93 : 15.98; if (l.p.x < end) { l.v.x += (9.8 * weight - l.drag * 9 * l.v.x) * dt; l.p.addScaledVector(l.v, dt); if (l.p.x >= end) { l.p.x = end; hit(l.name, l.p, l.v.x); l.down = true; l.v.set(0, 0, 0); } } }
+      const k = l.down ? 0 : 1 + 3 * Math.min(1, l.v.length()); l.o.position.copy(l.p); l.o.rotation.x += l.w.x * dt * k; l.o.rotation.y += l.w.y * dt * k; l.o.rotation.z += l.w.z * dt * k; } },
+  };
+}
+void SEAT;
