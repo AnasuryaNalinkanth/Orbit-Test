@@ -156,3 +156,8 @@ From space, 85 to 90% of the light over open sea comes from the **air**, not the
 - The glow is marched through a shell that hugs the hull (soft bands around the drawn radius), with noise stretched along the flow, plus a heated term on surfaces that face forward. Marching without following the hull reads as fog.
 - A helmet lamp at full power sets the exposure and hides the glow. At a quarter of the power, with exposure capped, the fire carries the picture.
 - The hole in the hull is cut in the fragment shader with the same edge table that shapes the petals, so the two always meet.
+
+## Chapter 11: two things drifting apart
+- Baked and probe light belongs to a place. While he flies, the pod is moved; from the moment he holds it, the pod goes back to its own place and the station is moved instead. The body has to be settled in the same frame, or its arms stretch across the jump.
+- A light a hand's width from the camera turns cloth into black and white stripes. The cabin's stand-in lamp is moved behind the seat while he works at the hatch, and his helmet lamp goes off.
+- When the view turns over quickly, the body must turn with the head (`body.sit.q`), or a sleeve cuts through the picture.

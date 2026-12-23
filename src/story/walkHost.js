@@ -14,7 +14,7 @@ const BACK = [[[-7.2, 0.1, 6.6], [-7, 0.4, 9]], [onHull(-2.75, 0.05, 2.75).toArr
 export class WalkHost {
   constructor(host, props) {
     this.host = host; this.props = props; this.on = false; this.kick = 0; this.sun = HIGH; this.dark = 0;
-    const line = (i) => { const it = { kind: 'story', id: `place-${i}`, v: PLACES[i][0], label: 'Safety line', act: () => this.use(i), on: () => this.on && this.ch.done === null && (i === 0 || this.host.outside()) && !!this.ch.line.can(i) }; Object.defineProperty(it, 'reach', { get: () => (this.ch?.line.can(i) === 'free' ? 4 : 2.2) }); /* a tug on the line opens the hook behind him */ Object.defineProperty(it, 'verb', { get: () => ({ hook: 'hook on', free: 'let go of this hook', loose: 'let go' })[this.ch?.line.can(i)] ?? '' }); return it; };
+    const line = (i) => { const it = { kind: 'story', id: `place-${i}`, v: PLACES[i][0], label: 'Safety line', act: () => this.use(i), on: () => this.on && !this.host.gap?.on && this.ch.done === null && (i === 0 || this.host.outside()) && !!this.ch.line.can(i) }; Object.defineProperty(it, 'reach', { get: () => (this.ch?.line.can(i) === 'free' ? 4 : 2.2) }); /* a tug on the line opens the hook behind him */ Object.defineProperty(it, 'verb', { get: () => ({ hook: 'hook on', free: 'let go of this hook', loose: 'let go' })[this.ch?.line.can(i)] ?? '' }); return it; };
     this.items = PLACES.map((_, i) => line(i));
   }
   begin(at = '10.1') {
@@ -57,7 +57,7 @@ export class WalkHost {
     // the Sun goes down along the way, mostly while he crosses the tear
     const want = c.mission === 'end' || c.dusk !== null ? SET : c.line.last > 4 ? SET : HIGH - (HIGH - LOWEST) * ease(Math.max(c.along * 2.25, (eye.x + 5) / 3.5)), rate = want === SET ? 1.7 : 0.9; this.sun += clamp(want - this.sun, -rate * dt, rate * dt); h.clock.sunHeight = this.sun;
     c.update(dt, { grip: !!pl.rail, away: out ? Math.hypot(pl.pos.y, pl.pos.z) - 2.3 : 0, out, dark: this.sun < -8 && h.clock.out.sunVisible < 0.03 }); this.drain(); if (!this.on) return;
-    h.pass.ch.left = Math.max(FLOOR, h.pass.ch.left); if (out && !this.was) pl.vel.clampLength(0, 0.4); this.was = out; // he slows himself on the hatch's rim as he comes out
+    if (c.mission !== 'end') h.pass.ch.left = Math.max(FLOOR, h.pass.ch.left); if (out && !this.was) pl.vel.clampLength(0, 0.4); this.was = out; // he slows himself on the hatch's rim as he comes out
     if (out) { for (const o of [h.labProps.root, h.burst.root, h.unityProps.root, h.mei?.group, h.ines.group, h.nodeProps.root]) if (o) o.visible = false; if (h.pass.props.root.visible && !h.pass.ch?.live) h.pass.props.root.visible = false; }
     this.line(dt); this.shaking(dt); this.falling(dt); this.props.root.visible = true; this.props.update(h.time, out ? c.glow : 0, eye); if (c.time < 0.5) { this.props.glow.visible = true; for (const p of this.props.parts.slice(0, 4)) p.g.visible = true; } else if (!this.ready) { this.ready = true; for (const p of this.props.parts) if (p.t === null) p.g.visible = false; } // drawn once unseen, so nothing stalls later
   }

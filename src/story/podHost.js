@@ -14,7 +14,7 @@ const mm = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.
 export class PodHost {
   constructor(host, props, hatch) {
     this.host = host; this.props = props; this.hatch = hatch; this.on = this.open = false; this.angle = OPEN; this.kick = 0; props.root.visible = false; this.handle = V();
-    const item = (o) => ({ kind: 'story', ...o }), at = (f) => () => this.on && f(this.ch), P = props;
+    const item = (o) => ({ kind: 'story', ...o }), at = (f) => () => this.on && !host.gap?.on && f(this.ch), P = props;
     this.items = [
       item({ id: 'pod-door', v: this.handle, label: 'Pod hatch', act: () => this.use('door'), on: at((c) => host.player.pos.x > 13.2 && !c.seated && (c.mission === '7.1' ? !c.shut : c.bent)) }),
       item({ id: 'pod-seat', v: V(15.55, -0.15, SEAT.z), label: 'Seat', verb: 'strap in', act: () => this.use('sit'), on: at((c) => c.mission === '7.1' && c.shut && !c.seated) }),
@@ -68,7 +68,7 @@ export class PodHost {
   update(dt) {
     if (!this.open) return; const h = this.host, c = this.ch, P = this.props, pl = h.player, cam = h.camera, a = h.audio, eye = cam.position, t = h.time, inside = eye.x > 12.2; P.root.visible = eye.x > -3; if (!P.root.visible) return;
     if (this.on) { c.update(dt, { inside: pl.pos.x > 14.1 }); this.drain(); if (!this.on) return; }
-    const want = c?.shut ? 0 : OPEN; this.angle += (want - this.angle) * damp(3.4, dt); P.door.rotation.y = this.angle; P.door.updateMatrixWorld(); this.handle.set(0.06, 0, -0.91).applyMatrix4(P.door.matrixWorld);
+    const want = c?.shut || h.gap?.on ? 0 : OPEN; this.angle += (want - this.angle) * damp(3.4, dt); P.door.rotation.y = this.angle; P.door.updateMatrixWorld(); this.handle.set(0.06, 0, -0.91).applyMatrix4(P.door.matrixWorld);
     this.paint(); const blink = (t * 1.6) % 1 < 0.55; for (let i = 0; i < HOOKS; i++) { const s = c?.light(i) ?? 'off'; if (s === 'green') P.colour(i, 0.03, 0.62, 0.12); else if (s === 'steady') P.colour(i, 0.95, 0.012, 0.006); else if (s === 'red') P.colour(i, blink ? 1.0 : 0.09, blink ? 0.012 : 0.004, 0.003); else P.colour(i, 0.035, 0.04, 0.045); }
     P.lever.quaternion.copy(P.lever.userData.rest).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -1.5 * ease(c?.lever ?? 0)));
 

@@ -125,3 +125,10 @@ Frame times in ms, from `requestAnimationFrame` during a scripted play-through (
 One 365 ms frame about five seconds after loading is the live ray pass being built; it falls in the menu when a person takes longer to press play.
 First-sight stalls (0.2 to 0.4 s) came from the suit swapping to its outside material and from the Sun's lights going away: both sets of shaders are now asked for when the story starts (`warmOutside` in main.js).
 Do not draw the whole scene unseen to warm it: that left every later frame at about 35 ms. Cause not found.
+
+## Chapter 11, "The gap" (2026-12-23)
+
+`node dev/gap-play.mjs captures/x big`: 1920x1080, real keys, hook 7 to the air valve, RTX 5060 Ti. Frame time in ms, median / 95%:
+hook 8.1 / 10.6, line 8.2 / 10.6, flight 5.9 / 8.1, rail 6.8 / 10.4, climb 6.7 / 10.3, cabin 5.8 to 6.8 / 6.7 to 9.5.
+Single slow frames: 368 ms about 5 s after loading (the live ray pass being built, as in chapter 10), 55 ms at the catch, 59 ms on entering the cabin.
+Do not run two play scripts at once: the story starts late and the keys go nowhere.

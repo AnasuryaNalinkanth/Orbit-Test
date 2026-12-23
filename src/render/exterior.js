@@ -105,8 +105,9 @@ export function buildExterior(mats, station, seed = 1998) {
   root.add(arm);
 
   // ---- docked crew vehicle at the forward port (generic capsule) + adapter
+  let pod, podHatch;
   {
-    root.add(buildVehicle(P, 11.85));
+    const v = buildVehicle(P, 11.85); root.add(v.dock); pod = new THREE.Group(); pod.name = 'pod-hull'; pod.add(v.pod, v.hatch); podHatch = v.hatch;
   }
   // ---- aft segment (generic): adapter + two modules with small arrays
   {
@@ -151,7 +152,7 @@ export function buildExterior(mats, station, seed = 1998) {
 
   const tmpV = new THREE.Vector3();
   return {
-    root, wings, radiators, arm, joints, site,
+    pod, podHatch, root, wings, radiators, arm, joints, site,
     /** Track the sun with the arrays (alpha about z, beta about the wing axis). */
     update(sunDir, armPose) {
       const az = Math.atan2(sunDir.x, sunDir.y); // sun direction projected on the x–y plane, from +y

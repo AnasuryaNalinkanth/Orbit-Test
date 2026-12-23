@@ -44,6 +44,7 @@ import { buildPod } from './story/podProps.js';
 import { buildAir } from './story/airProps.js';
 import { buildGlove, pierce } from './story/gloveProps.js';
 import { buildWalk } from './story/walkProps.js';
+import { buildGap } from './story/gapProps.js';
 import { createTomas } from './story/tomas.js';
 import { ReflectionProbes, LightState } from './render/reflections.js';
 import { createDust } from './render/dust.js';
@@ -92,13 +93,14 @@ async function main() {
   const props = buildProps(station, mats, screens, fronts.sockets);
   R.scene.add(props.root);
   const exterior = buildExterior(mats, station);
-  R.scene.add(exterior.root);
+  R.scene.add(exterior.root, exterior.pod);
   // EVA hatch door
   const hatchDoor = (() => { const k = new Kit(); k.frame(station.evaHatch.p, [0, 0, -1]); k.cyl([0, 0, -0.02], [0, 0, 0.06], 0.5, mats.props.white, 40); k.cyl([0, 0, 0.06], [0, 0, 0.09], 0.3, mats.props.metal, 32); k.cyl([-0.18, 0, 0.11], [0.18, 0, 0.11], 0.02, mats.props.metal); k.pop(); return k.build('eva-hatch'); })();
   R.scene.add(hatchDoor);
   const dropMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0.0, transparent: true, opacity: 0.45, envMapIntensity: 2.5 });
   props.floating.push(...medicalItems(mats.props)); const storyProps = buildHarmonyStory(mats), burst = buildBurst(mats); storyProps.root.add(burst.root); storyProps.materials.push(...burst.materials); const labProps = buildLabStory(mats); labProps.root.visible = labProps.watch.visible = false; storyProps.root.add(labProps.root); storyProps.materials.push(...labProps.materials); const unityProps = buildUnityStory(mats); unityProps.root.visible = false; storyProps.root.add(unityProps.root); const nodeProps = buildNodeStory(mats, station); nodeProps.root.visible = false; storyProps.root.add(nodeProps.root); storyProps.materials.push(...nodeProps.materials); const podProps = buildPod(mats); podProps.root.visible = false; R.scene.add(podProps.root); storyProps.materials.push(...podProps.materials); const airProps = buildAir(mats, storyProps.door); R.scene.add(airProps.root); storyProps.materials.push(...airProps.materials); R.scene.add(storyProps.root);
   const walkProps = buildWalk(mats, built, burst); storyProps.materials.push(...walkProps.materials); R.scene.add(walkProps.root);
+  const gapProps = buildGap(mats, podProps, exterior); storyProps.materials.push(...gapProps.materials); R.scene.add(gapProps.root);
   const gloveProps = buildGlove(mats, storyProps.door, glass); built.root.add(gloveProps.fixed); gloveProps.root.visible = false; R.scene.add(gloveProps.root, gloveProps.out); storyProps.materials.push(...[built.root, fronts.root, props.root].flatMap(pierce)); // the airlock's window
   const floating = new FloatingObjects(R.scene, [...station.colliders, hatchBox], props.floating, { dropletMaterial: dropMat, seedRng: new RNG(77), useWorker: !params.has('noworker') });
   for (const f of props.floating) { f.object.position.set(...f.p); f.object.quaternion.fromArray(f.q); R.scene.add(f.object); }
@@ -202,7 +204,7 @@ async function main() {
   const choose = (label, note, run) => { const b = document.createElement('button'); b.type = 'button'; b.append(label, Object.assign(document.createElement('span'), { textContent: note })); b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); chosen = true; run(); lockCursor(); }); menu.append(b); };
   const fillMenu = () => {
     menu.replaceChildren(); const at = saved(), going = story?.active;
-    if (!going && at && at !== '1.1') choose('Continue the story', `Chapter ${parseInt(at, 10)}, part ${at.split('.')[1]} of ${{ 1: 5, 2: 3, 3: 2, 4: 3, 5: 1, 6: 2, 7: 2, 8: 2, 9: 2, 10: 1 }[parseInt(at, 10)]}`, () => play(at));
+    if (!going && at && at !== '1.1') choose('Continue the story', `Chapter ${parseInt(at, 10)}, part ${at.split('.')[1]} of ${{ 1: 5, 2: 3, 3: 2, 4: 3, 5: 1, 6: 2, 7: 2, 8: 2, 9: 2, 10: 1, 11: 2 }[parseInt(at, 10)]}`, () => play(at));
     choose(going || (at && at !== '1.1') ? 'Start chapter 1 again' : 'Story: chapter 1', going ? 'From the beginning' : 'Wake up on the station', () => play('1.1'));
     if (!chosen || going) choose('Explore freely', 'The whole station and a spacewalk', () => { const was = story.active; story.stop(); if (was) player.spawn(station.spawn.p, station.spawn.lookAt); guide.set(true); interaction.notify('The marker leads to the Cupola, the best view of the Earth. G hides it.', 7000); });
   };
@@ -259,7 +261,7 @@ async function main() {
   // two lights the story borrows, always in the scene so nothing has to be compiled again: the fire's glow and the Sun through a porthole
   const fire = new THREE.PointLight(0xff6a1c, 0, 6, 2), beam = new THREE.SpotLight(0xfff1dd, 0, 9, 0.12, 0.12, 0); fire.name = 'fire'; beam.name = 'beam'; R.scene.add(fire, beam, beam.target);
   if (body) { const solid = api.solid; body.fig.bone.twistR.add(labProps.watch); labProps.watch.position.copy(body.fig.bone.handR.position); /* on the forearm, so that bending the wrist leaves it in place */ solid.addMeshes(labProps.root, { on: () => story?.active }); solid.addMeshes(nodeProps.root, { on: () => story?.active, skip: (o) => /shutter|unit-|straps|tag|crank-handle/.test(o.name + (o.parent?.name ?? '')) }); solid.addMeshes(unityProps.root, { on: () => story?.active && unityProps.root.visible, skip: (o) => /frost/.test(o.name) }); solid.addMeshes(burst.root, { on: () => story?.active && burst.root.visible, skip: (o) => /fire|sparks|drops|crumbs|lights/.test(o.name) }); }
-  const passProps = buildPass(burst, exterior, station.cupolaCenter, mats); R.scene.add(passProps.root); story = new StoryHost({ mats, setFov: (v) => { if (Math.abs(R.camera.fov - v) > 0.01) { R.camera.fov = v; R.camera.updateProjectionMatrix(); } }, labProps, mei, unityProps, ines, nodeProps, passProps, podProps, vehicleHatch, airProps, gloveProps, tomas, walkProps, warmOutside: () => { // every shader for outside, with the Sun up and with it gone, asked for ahead so that nothing stalls on first sight
+  const passProps = buildPass(burst, exterior, station.cupolaCenter, mats); R.scene.add(passProps.root); story = new StoryHost({ mats, setFov: (v) => { if (Math.abs(R.camera.fov - v) > 0.01) { R.camera.fov = v; R.camera.updateProjectionMatrix(); } }, labProps, mei, unityProps, ines, nodeProps, passProps, podProps, vehicleHatch, airProps, gloveProps, tomas, walkProps, gapProps, podHull: exterior.pod, stationGroups: [exterior.root, built.root, fronts.root, props.root, storyProps.root, walkProps.root, gapProps.root, gloveProps.out, gloveProps.root, hatchDoor], warmOutside: () => { // every shader for outside, with the Sun up and with it gone, asked for ahead so that nothing stalls on first sight
     const was = sun.visible, gl = R.gl, t = gl.getRenderTarget(), body = story.body; body?.wearOutside(true); walkProps.tear(true); gl.setRenderTarget(R.composer.readBuffer); for (const on of [true, false]) { sun.visible = on; if (sunNear) sunNear.visible = on; gl.compile(R.scene, R.camera); }
     walkProps.tear(false); body?.wearOutside(eva); sun.visible = was; if (sunNear) sunNear.visible = was; gl.setRenderTarget(t); }, setEva: (on) => setEva(on, true), outside: () => eva, hanging, spacewalk, sys, scene: R.scene, cities: earth.uniforms.uCityLight, burst, fire, beam, hud: document.getElementById('hud'), props: storyProps, floating, interaction, station, colliders: [...station.colliders, hatchBox], player, body, audio, clock, camera: R.camera, grade: R.grade, lamp: spacewalk.lamp, lampLent: () => spacewalk.walk.suited && (eva || spacewalk.lampOn),
     setTime: (t) => { clock.setTime(t); envDirty = true; }, resetExposure: () => { if (R.taa) R.taa.reset = true; R.exposure.reset = true; } });
@@ -336,7 +338,7 @@ async function main() {
     if (!!player.rail !== gripping) { gripping = !!player.rail; if (!api.manual) audio.play(gripping ? 'grab' : 'release'); }
     audio.update(dt, R.camera, { eva, suited: spacewalk.walk.suited || !!story.cross?.masked, breath: story.cross?.masked ? story.cross.breath : spacewalk.breath, effort: story.cross?.masked ? story.cross.effort : spacewalk.effort, sunVisible: clock.out.sunVisible });
     if (!story.active && zoneAt(R.camera.position)?.id === 'cupola') audio.music('earth');
-    if (!eva) audio.setAmbientPressure(zoneAt(R.camera.position)?.id === 'crewlock' ? sys.airlock / 101.3 : story.cross?.pressure ?? 1);
+    if (!eva) audio.setAmbientPressure(zoneAt(R.camera.position)?.id === 'crewlock' ? sys.airlock / 101.3 : story.gap?.pressure ?? story.cross?.pressure ?? 1);
     // shadows: re-render when the sun has moved or every few frames for floating objects
     const outside = eva || !zoneAt(R.camera.position);
     placeNearShadow(o.sunDir, outside ? 2 * NEAR_HALF : NEAR_HALF);
