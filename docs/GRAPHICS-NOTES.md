@@ -149,3 +149,10 @@ From space, 85 to 90% of the light over open sea comes from the **air**, not the
 - Things that hang on a line indoors need the room's light. A material patched as `exterior` glows white in a dark room.
 - The one cut keeps the same framing on both sides (arm left, window right) and lands exactly on the wrist lock's click.
 - Text: the suit's countdown sits under the hints, never on the same line.
+
+## Night side and air that burns (chapter 10)
+
+- From this height the horizon lies about 14 degrees below level, so the Sun sets at -14, not at 0.
+- The glow is marched through a shell that hugs the hull (soft bands around the drawn radius), with noise stretched along the flow, plus a heated term on surfaces that face forward. Marching without following the hull reads as fog.
+- A helmet lamp at full power sets the exposure and hides the glow. At a quarter of the power, with exposure capped, the fire carries the picture.
+- The hole in the hull is cut in the fragment shader with the same edge table that shapes the petals, so the two always meet.

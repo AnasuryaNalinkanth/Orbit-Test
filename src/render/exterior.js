@@ -127,6 +127,11 @@ export function buildExterior(mats, station, seed = 1998) {
       for (const ang of [0.5, 2.6, -0.6, -2.5]) for (let u = -len / 2 + 0.5; u < len / 2 - 0.6; u += 0.8) { const n = [0, Math.cos(ang), Math.sin(ang)]; addRail([cx + u, n[1] * R, n[2] * R], [cx + u + 0.55, n[1] * R, n[2] * R], n); }
     }
     for (let z = 2.2; z < 4.2; z += 0.8) for (const ang of [0.9, -0.9, 2.4]) { const n = [Math.sin(ang), Math.cos(ang), 0]; addRail([-7.2 + n[0] * 2.05, n[1] * 2.05, z], [-7.2 + n[0] * 2.05, n[1] * 2.05, z + 0.55], n); }
+    // from the airlock to the pod: round the crew lock and Quest, along the side of Unity, the Lab and Harmony, and down onto the pod's docking cone
+    { const s = [0.866, 0.5, 0], q = (r, z) => [-7.2 + s[0] * r, s[1] * r, z], h = (a, r, x) => [x, Math.cos(a) * r, Math.sin(a) * r], line = (x0, x1, r0, r1 = r0, a0 = 1.3, a1 = a0) => { const m = (a0 + a1) / 2, t = (r0 - r1) / (x1 - x0), l = Math.hypot(1, t); addRail(h(a0, r0, x0), h(a1, r1, x1), [t / l, Math.cos(m) / l, Math.sin(m) / l]); };
+      for (const [a, b, r] of [[7.22, 6.98, 1.62], [6.76, 6.20, 1.62], [6.02, 5.46, 1.62], [5.30, 4.86, 1.62], [4.52, 3.97, 2.05], [3.77, 3.22, 2.05], [3.02, 2.55, 2.05]]) addRail(q(r, a), q(r, b), s);
+      addRail([-6.66, 1.02, 7.46], [-6.04, 0.86, 7.46], [0, 0, 1]); line(-5.06, -4.52, 2.33); for (let i = 0; i < 10; i++) line(-4.02 + i * 0.8, -3.47 + i * 0.8, 2.19); for (let i = 0; i < 7; i++) line(4.48 + i * 0.8, 5.03 + i * 0.8, 2.34);
+      line(10.06, 10.50, 2.34); line(10.72, 11.36, 2.12, 1.52, 1.2, 0.98); line(11.52, 12.26, 1.38, 1.08, 0.92, 0.80); line(12.42, 13.02, 1.03, 0.90, 0.80); }
     const ri = new THREE.InstancedMesh(railBar(), P.rail, rails.length), feet = new THREE.InstancedMesh(railFoot(RAIL_OUT), P.rail, rails.length * 2), one = new THREE.Vector3(1, 1, 1);
     rails.forEach((r, i) => {
       const A = new THREE.Vector3(...r.a), B = new THREE.Vector3(...r.b), n = new THREE.Vector3(...r.n), d = B.clone().sub(A), len = d.length(); d.divideScalar(len);
@@ -136,7 +141,10 @@ export function buildExterior(mats, station, seed = 1998) {
     });
     ri.castShadow = feet.castShadow = true; ri.name = 'eva-rails';
     root.add(ri, feet);
-    station.evaRails = rails;
+    station.evaRails = rails; feet.name = 'eva-feet';
+    const kept = rails.map((_, i) => { const m = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()]; ri.getMatrixAt(i, m[0]); feet.getMatrixAt(i * 2, m[1]); feet.getMatrixAt(i * 2 + 1, m[2]); return m; }), none = new THREE.Matrix4().makeScale(0, 0, 0);
+    /** Rails torn off, or put back. which: (rail) => true for those that go. */
+    station.tearRails = (which) => { rails.forEach((r, i) => { const off = which?.(r); ri.setMatrixAt(i, off ? none : kept[i][0]); feet.setMatrixAt(i * 2, off ? none : kept[i][1]); feet.setMatrixAt(i * 2 + 1, off ? none : kept[i][2]); }); ri.instanceMatrix.needsUpdate = feet.instanceMatrix.needsUpdate = true; return rails.filter((r) => !which?.(r)); };
   }
   const site = buildWorksite(P, kit, root);
   root.add(kit.build('truss-equipment'));

@@ -35,7 +35,7 @@ export class GloveHost {
   /** Tomas is there for the whole story, whether or not Dev has come this far. */
   present(on) { const h = this.host; this.tomas.group.visible = this.props.root.visible = this.props.out.visible = on; if (on) { h.hanging.hang(0, false); h.floating.items.forEach((it, i) => { const o = i * 16, S = h.floating.state; if (!it.story && Math.abs(S[o] + 7.2) < 1.1 && S[o + 2] > 1.6 && S[o + 2] < 5) h.floating.put(i, [-7.75, -0.55, 6.1 + 0.25 * (i % 3)]); }); } h.hanging.hang(1, !on); const H = this.hoses ??= ['a', 'b'].map((n) => h.scene.getObjectByName(`hose-suit-${n}`)); H[0].visible = !on; H[1].visible = true; if (on && !this.on) this.tomas.set({}); }
   begin(at = '9.1') {
-    const h = this.host; this.ch = new Chapter9(at); this.on = true; this.peek = this.hand = this.lead = null; this.zoom = 0; this.swing = this.ch.inner ? 1 : 0; h.pass.ch.left = this.ch.suited ? SUITED : Math.max(WAIT, h.pass.ch.left); this.tomas.set({ taken: [...this.ch.has], laid: this.ch.suited });
+    const h = this.host; this.ch = new Chapter9(at); if (at === 'end') this.ch.events.length = 0; this.on = true; this.peek = this.hand = this.lead = null; this.zoom = 0; this.swing = this.ch.inner ? 1 : 0; h.pass.ch.left = this.ch.suited ? SUITED : Math.max(WAIT, h.pass.ch.left); this.tomas.set({ taken: [...this.ch.has], laid: this.ch.suited });
     if (this.ch.suited) this.dress(); this.place(); this.drain(); for (const l of this.lines) l.rope.fresh = true;
   }
   end() {
@@ -106,10 +106,14 @@ export class GloveHost {
   }
   /** Two short lines from his waist to whatever they are hooked to. */
   tie(dt) {
-    const c = this.ch, h = this.host, on = c.suited ? c.hooks.on : []; const waist = [1, -1].map((s) => V(0.13 * s, -0.62, -0.13).applyQuaternion(h.body?.frame ?? h.player.quat).add(h.camera.position));
-    this.lines.forEach((l, i) => { const r = on[i], H = this.props.hooks[i], m = l.cord.mesh; m.visible = H.visible = r !== undefined; if (r === undefined) { l.rope.fresh = true; return; } const a = RINGS[r], d = waist[i].clone().sub(a).normalize(); H.position.copy(a).addScaledVector(d, 0.036); H.quaternion.setFromUnitVectors(V(0, -1, 0), d); const e = a.clone().addScaledVector(d, 0.155); l.rope.step(Math.min(dt, 1 / 30), e.toArray(), waist[i].toArray(), e.distanceTo(waist[i]) + 0.22); l.cord.set(l.rope.p); });
+    const c = this.ch, h = this.host, on = c.suited ? c.hooks.on : []; if (this.walking) return; this.string(on, RINGS, dt);
     // one short line holds him: he cannot go further than it reaches
     if (on.length && !c.led) { const a = RINGS[on[0]], p = h.player.pos, d = p.clone().sub(a), l = d.length(); if (l > 2.5) { d.divideScalar(l); p.addScaledVector(d, 2.5 - l); const v = h.player.vel.dot(d); if (v > 0) { h.player.vel.addScaledVector(d, -v * 1.2); if (v > 0.25) h.audio.play('bump'); } } }
+  }
+  /** Draws them from his waist to the places in `at` they are hooked to. */
+  string(on, at, dt, most = 9) {
+    const h = this.host, waist = [1, -1].map((s) => V(0.13 * s, -0.62, -0.13).applyQuaternion(h.body?.frame ?? h.player.quat).add(h.camera.position));
+    this.lines.forEach((l, i) => { const r = on[i], H = this.props.hooks[i], m = l.cord.mesh; m.visible = H.visible = r !== undefined; if (r === undefined) { l.rope.fresh = true; return; } const a = at[r], d = waist[i].clone().sub(a).normalize(); H.position.copy(a).addScaledVector(d, 0.036); H.quaternion.setFromUnitVectors(V(0, -1, 0), d); const e = a.clone().addScaledVector(d, 0.155); l.rope.step(Math.min(dt, 1 / 30), e.toArray(), waist[i].toArray(), Math.min(most, e.distanceTo(waist[i]) + 0.22 + (most < 9 ? 0.25 : 0))); l.cord.set(l.rope.p); });
   }
   /** Which part the story's one lamp plays here, if any: [from, towards, power, colour, angle]. */
   get light() { const h = this.host, e = h.camera.position; return e.x > -5.5 || e.z < (this.on && Math.abs(e.x + 7.2) < 0.95 ? 0.35 : 1.15) ? null : e.z > 4.9 ? [V(-7.75, 0.66, 5.35), V(-7.1, -0.1, 6.9), 0.9, this.ch?.inner && this.ch.air > 0 ? 0xffb46a : 0xf1ecff, 1.0] : [V(-7.85, 0.86, 4.05), this.ch?.suited ? V(-6.75, 0.45, 3.45) : V(-6.75, 0.10, 3.75), this.ch?.suited ? 1.9 : this.hand ? 1.5 : 1.25, 0xfff0dc, 0.95]; }

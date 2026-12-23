@@ -37,7 +37,7 @@ export class SpacewalkHost {
     this.task = el('task', hud); this.ring = el('hold', hud, '<i></i><span></span>'); this.fade = el('fade', document.body);
     this.rope = new Rope(30, 4.4); this.cord = new Cord(30, 0.0055, cordMaterial); this.reelRope = new Rope(44, 8); this.reelCord = new Cord(44, 0.004, cordMaterial);
     // helmet lamps: always present so shaders never recompile, dark until switched on
-    this.lamp = new THREE.SpotLight(0xf2f6ff, 0, 14, 0.62, 0.75, 2); this.lampOn = false; this.look = new THREE.Vector3(0, 0, -1); this.helmet = 0; this.breath = 0;
+    this.lamp = new THREE.SpotLight(0xf2f6ff, 0, 14, 0.62, 0.75, 2); this.lampOn = false; this.power = 9; this.look = new THREE.Vector3(0, 0, -1); this.helmet = 0; this.breath = 0;
     scene.add(this.cord.mesh, this.reelCord.mesh, this.lamp, this.lamp.target);
     addEventListener('keydown', (e) => { if (!player.enabled || e.repeat) return; if (e.code === 'KeyT') this.hookKey(); if (e.code === 'KeyL' && this.walk.suited) { this.lampOn = !this.lampOn; audio.play('click'); } if (e.code === 'KeyJ' && this.walk.outside) this.jet(!player.jet); });
   }
@@ -78,7 +78,7 @@ export class SpacewalkHost {
 
     // helmet: edge of the opening, breath on the glass that follows effort, lamps on the brow
     const dark = this.clock.out.sunVisible < 0.5 && w.outside; if (dark && !this._dark && !this.lampOn) { this.lampOn = true; this.interaction.notify('Sunset. Helmet lamps on (L).', 4000); } if (!dark && this._dark) this.lampOn = false; this._dark = dark;
-    this.lamp.intensity += ((w.suited && this.lampOn ? 9 : 0) - this.lamp.intensity) * Math.min(1, dt * 12);
+    this.lamp.intensity += ((w.suited && this.lampOn ? this.power : 0) - this.lamp.intensity) * Math.min(1, dt * 12);
     this.lamp.position.copy(this.camera.position).add(new THREE.Vector3(0.09, 0.16, -0.05).applyQuaternion(this.camera.quaternion)); this.lamp.target.position.copy(this.camera.position).addScaledVector(dir, 2).add(new THREE.Vector3(0, -0.1, 0).applyQuaternion(this.camera.quaternion));
     this.lamp.updateMatrixWorld(); this.lamp.target.updateMatrixWorld();
     this.helmet += ((w.suited ? 1 : 0) - this.helmet) * Math.min(1, dt * 2.5);

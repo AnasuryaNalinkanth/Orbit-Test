@@ -122,10 +122,12 @@ export class Body {
   /** What hands and limbs may not pass through: the drawn shapes if known, else the rough boxes. */
   get touch() { return this.solid ?? this.player.world; }
 
+  /** The suit's look in sunlight or under the cabin's lamps. */
+  wearOutside(on) { for (const n of ['suit', 'gloves']) if (this.fig.meshes[n]) this.fig.meshes[n].material = on ? this.materials.suitOut : this.materials.suit; this.unit?.outside(on); }
+
   update(dt) {
     this.root.visible = this.suit || (!this.player.eva && !this.outside); // no bare skin in space
-    if (this.suit) for (const n of ['suit', 'gloves']) if (this.fig.meshes[n]) this.fig.meshes[n].material = this.player.eva ? this.materials.suitOut : this.materials.suit;
-    if (this.suit) this.unit?.outside(!!this.player.eva);
+    if (this.suit) this.wearOutside(!!this.player.eva);
     if (this.suit && dt > 0) { this.worn = (this.worn ?? 0) + dt / 60; this.unit?.set({ oxygen: 1 - this.worn / 420, power: 1 - this.worn / 450, minutes: Math.max(0, 390 - this.worn) }); } // supplies for about seven hours
     if (!this.root.visible || dt <= 0) { this.item = null; return; }
     this.time += dt;

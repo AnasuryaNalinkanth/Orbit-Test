@@ -59,7 +59,7 @@ export class Interaction {
     for (const it of this.items) {
       if (it.on && !it.on()) continue;
       const to = it.v.clone().sub(o); const dist = to.length();
-      if (dist > REACH + 0.6) continue;
+      if (dist > (it.reach ?? REACH + 0.6)) continue;
       const s = to.normalize().dot(dir);
       const score = s - dist * 0.05;
       if (s > 0.9 && score > bs) { bs = score; best = it; }

@@ -15,6 +15,7 @@ export const lighting = {
   uSuitFill: { value: 0 },   // sunlight the white suit throws back onto itself
   uEnvArray: { value: null }, uZoneN: { value: 0 }, uZoneMin: { value: vecs() }, uZoneMax: { value: vecs() }, uZonePos: { value: vecs() },
   uEarthshine: { value: new THREE.Vector3(0, 0, 0) },
+  uBurn: { value: 0 }, // how hot the front of the station is, 0 to 1 (chapters 10 and 11)
   uProbe0: { value: null }, uProbe1: { value: null }, uProbe2: { value: null }, uProbe3: { value: null },
   uProbeMin: { value: new THREE.Vector3() }, uProbeSize: { value: new THREE.Vector3(1, 1, 1) },
   uProbeOn: { value: 0 },
@@ -117,6 +118,7 @@ export function patchMaterial(mat, opts = {}) {
         uniform highp sampler3D uProbe0, uProbe1, uProbe2, uProbe3;
         uniform sampler2D uDetail, uSmudge, uAO, uRt; uniform float uAoOn, uRtOn; uniform vec2 uRtRes;
         #ifdef EXTERIOR
+          uniform float uBurn;
           #define LAMP_POWER 1.0
         #else
           #define LAMP_POWER vPower
@@ -194,6 +196,11 @@ export function patchMaterial(mat, opts = {}) {
           float k = min( 0.5 * ( dot( du, du ) + dot( dv, dv ) ), 0.18 );
           material.roughness = sqrt( sqrt( saturate( pow4( material.roughness ) + k ) ) ); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        #ifdef EXTERIOR
+        if (uBurn > 0.0) { // thin air rams into whatever faces forward (+x) and heats it, hardest on edges and at the very front
+          vec3 bn = inverseTransformDirection(normal, viewMatrix); float lead = smoothstep(1.0, 15.0, vWorldP.x), ram = pow(max(bn.x * 0.92 + 0.10, 0.0), 1.6), b = uBurn * lead * ram * (0.80 + 0.20 * sin(uBurn * 40.0 + vWorldP.y * 5.0 + vWorldP.z * 4.0));
+          totalEmissiveRadiance += mix(vec3(0.55, 0.035, 0.006), vec3(1.0, 0.24, 0.06), min(1.0, b * 1.6)) * b * 1.3; }
+        #endif
         #ifdef USE_EMISSIVEMAP
           totalEmissiveRadiance *= diffuseColor.rgb / max( max( diffuseColor.r, diffuseColor.g ), max( diffuseColor.b, 0.01 ) ); // lamps glow in their own colour
         #endif`)

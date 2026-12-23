@@ -102,7 +102,7 @@ export function buildVehicle(P, x0) {
   const k = new Kit(), PI = Math.PI, ring = (x, r, t, mat, seg = 96) => k.torus([x, 0, 0], r, t, mat, [1, 0, 0], null, seg);
   const polar = (x, r, a) => [x, Math.cos(a) * r, Math.sin(a) * r];
   // adapter: ribbed cone with a crowded skirt of cables, boxes and hooks
-  turned(k, P.hull, [[x0, 1.12], [x0 + 0.10, 1.12], [x0 + 0.16, 1.07], [x0 + 1.30, 0.80], [x0 + 1.42, 0.80]]);
+  turned(k, P.metal, [[x0 - 0.012, 0.74], [x0 - 0.012, 1.10], [x0 + 0.004, 1.12]]); turned(k, P.hull, [[x0, 1.12], [x0 + 0.10, 1.12], [x0 + 0.16, 1.07], [x0 + 1.30, 0.80], [x0 + 1.42, 0.80]]);
   for (const t of [0.35, 0.65, 0.95, 1.2]) ring(x0 + t, 1.11 - (t - 0.1) * 0.235, 0.014, P.metal);
   for (let i = 0; i < 12; i++) {
     const a = i / 12 * PI * 2 + 0.13, w = hash(i, 2, 5);

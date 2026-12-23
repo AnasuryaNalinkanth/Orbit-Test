@@ -118,3 +118,10 @@ Frame times in ms, from `requestAnimationFrame` during a scripted play-through (
 - **One 45 ms frame every second, in every chapter with a countdown.** The countdown screens are canvas textures without `willReadFrequently: true`, so each new number waited for the graphics card, even out of sight. All story screens have it now. `dev/hitch.mjs [mission] [pump] [try]` names what runs inside slow frames and turns suspects off one by one. "Before the suit" was measured before this fix.
 - If the profile says `(idle)` during a slow frame, it is not the game's own code: suspect canvas uploads or the browser repainting the page.
 - The first drawing of the blanket and the player's suit stopped the picture for 755 ms at the cut. `GloveHost.warm` draws both once, unseen, as the chapter opens.
+
+## Chapter 10 (the walk outside), 1080p, high
+
+`node dev/walk-play.mjs captures/x big`, real keys from the airlock to the pod: sheltered stretch median 8.8 ms, 95% 14.2; the tear 8.2 / 13.0; the burning end 6.4 / 10.1.
+One 365 ms frame about five seconds after loading is the live ray pass being built; it falls in the menu when a person takes longer to press play.
+First-sight stalls (0.2 to 0.4 s) came from the suit swapping to its outside material and from the Sun's lights going away: both sets of shaders are now asked for when the story starts (`warmOutside` in main.js).
+Do not draw the whole scene unseen to warm it: that left every later frame at about 35 ms. Cause not found.

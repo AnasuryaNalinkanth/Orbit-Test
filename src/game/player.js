@@ -158,7 +158,11 @@ export class Player {
     if (k.has('KeyR')) input.add(upv);
     if (k.has('KeyC')) input.sub(upv);
     if (input.lengthSq() > 0) input.normalize();
-    if (!wantGrip) this.leftRail = null;
+    // indoors, pushing on for a while from a rail that leads nowhere that way: he lets go and pushes off it
+    this.stuck = this.rail && !this.eva && !this.thrown && input.lengthSq() > 0 && this.vel.dot(input) < 0.1 ? (this.stuck ?? 0) + dt : 0; this.free = Math.max(0, (this.free ?? 0) - dt);
+    if (this.stuck > 0.6) { this.rail = null; this.stuck = 0; this.free = 0.9; this.vel.addScaledVector(input, 0.45); this.events.push({ type: 'release' }); }
+    if (!wantGrip) { this.leftRail = null; this.free = 0; }
+    else if (this.free > 0) { /* on his way past */ }
     else if (!this.rail) this.#take(this.#findRail(input, this.leftRail));
     else if (input.lengthSq() > 0) { // pushing across the rail: hand over to one that lies that way
       const along = Math.abs(this._tmp.copy(this.rail.b).sub(this.rail.a).normalize().dot(input));

@@ -7,7 +7,7 @@ export class ExteriorWorld {
   constructor(extraBoxes = []) { // axis-aligned boxes: truss, boom, equipment
     this.cyl = MODULES.map((m) => ({ c: m.center, a: m.axis, r: m.hullR + 0.06, h: m.length / 2 + (m.kind === 'node' ? 0.3 : 0.15) }));
     // aft segment and visiting vehicle
-    this.cyl.push({ c: [-24.8, 0, 0], a: [1, 0, 0], r: 2.1, h: 13.2 }, { c: [15.5, 0, 0], a: [1, 0, 0], r: 2.0, h: 3.7 });
+    this.cyl.push({ c: [-24.8, 0, 0], a: [1, 0, 0], r: 2.1, h: 13.2 }, ...[[11.8, 13.1, 1.16], [13.1, 14.2, 0.98], [14.2, 14.9, 1.42], [14.9, 15.6, 1.72], [15.6, 19.2, 2.0]].map(([a, b, r]) => ({ c: [(a + b) / 2, 0, 0], a: [1, 0, 0], r, h: (b - a) / 2 })));
     this.boxes = extraBoxes; // axis-aligned {min,max}
   }
   _closest(p, res) {
