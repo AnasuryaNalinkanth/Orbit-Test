@@ -7,7 +7,7 @@ import { HAND_REST } from '../scene/skeleton.js';
 const V = (...a) => new THREE.Vector3(...a), C = (r, g, b) => new THREE.Color(r, g, b), TAU = Math.PI * 2;
 export const CLOCK = V(2.3, 0.36, 0.72), PANEL_AT = V(-2.45, 0.12, -0.985), LOCKS = { left: V(-3.45, 0.12, -0.9), right: V(-1.45, 0.12, -0.9) };
 
-function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { c, ctx: c.getContext('2d'), t }; }
+function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { c, ctx: c.getContext('2d', { willReadFrequently: true }), t }; }
 /** A dial: ticks and numbers, no name on it. */
 function dial(size, { back, ink, numbers, minutes }) {
   const { ctx: g, t } = canvas(size, size), R = size / 2; g.fillStyle = back; g.fillRect(0, 0, size, size); g.translate(R, R); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';

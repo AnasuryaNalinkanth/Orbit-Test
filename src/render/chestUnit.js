@@ -14,7 +14,7 @@ function knurled(r, h, teeth) {
   const s = new THREE.Shape(), n = teeth * 6; for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2, q = r * (1 - 0.06 * (0.5 - 0.5 * Math.cos(a * teeth))); s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); }
   return new THREE.ExtrudeGeometry(s, { depth: h - 0.0016, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelSegments: 2 }).rotateX(-Math.PI / 2);
 }
-const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { t, g, c }; };
+const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { t, g, c }; };
 const label = (g, text, x, y, size, color = '#1b1c1e') => { g.fillStyle = color; g.font = `600 ${size}px "Arial Narrow", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y); };
 
 const TRAY = { x: 0.070, z: -0.1215, w: 0.112, d: 0.094 }, GAUGE = { x: -0.1065, y: -0.3805, z: -0.115 };

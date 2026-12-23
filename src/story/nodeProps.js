@@ -10,7 +10,7 @@ export const CRANK = V(-7.2, -2.50, -5.46), CONSOLE = V(-7.2, -2.46, -3.62);
 export const FRAMES = [{ p: [-8.01, 0.12, -3.05], n: 1 }, { p: [-8.01, 0.12, -5.70], n: 1 }, { p: [-6.39, 0.12, -4.10], n: -1 }, { p: [-6.39, 0.12, -5.35], n: -1 }];
 const SIZE = [0.46, 0.50, 0.34]; // of a unit: along the wall, up, out from the wall
 
-function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { c, g: c.getContext('2d'), t }; }
+function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { c, g: c.getContext('2d', { willReadFrequently: true }), t }; }
 
 export function buildNodeStory(mats, station) {
   const P = mats.props, root = new THREE.Group(), materials = []; root.name = 'node-story'; const mk = (m, o) => { patchMaterial(m, { probes: true, detailStrength: 0.05, smudge: 0, ...o }); materials.push(m); return m; };

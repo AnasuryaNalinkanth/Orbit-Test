@@ -141,3 +141,11 @@ From space, 85 to 90% of the light over open sea comes from the **air**, not the
 - Starlight through holes: 40% of the holes get a thread, 0.3 of the hole's width, very faint. All of them at full width looked like a laser maze.
 - No air: colour down 72%, all cabin sound gone, only breath and the gauge left; then colour and sound return together with the wind.
 - Script lesson: `go()` must brake with S at the end, or he drifts past his mark and the test fails for the wrong reason.
+
+## A window, and a cut (chapter 9)
+
+- A view through a small port: a straight tube hides everything off its axis. Let the tube flare outwards (0.13 per metre) and bring the eye to 0.36 m from the glass, then narrow the lens to 19 degrees and cap the exposure at 0.9 so sunlit white keeps its panel lines.
+- An object that must be recognised far away should break the outline against black sky, not lie in front of a white hull.
+- Things that hang on a line indoors need the room's light. A material patched as `exterior` glows white in a dark room.
+- The one cut keeps the same framing on both sides (arm left, window right) and lands exactly on the wrist lock's click.
+- Text: the suit's countdown sits under the hints, never on the same line.

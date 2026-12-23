@@ -95,3 +95,9 @@ Pages that refused automated reading: Pluralsight on fold types, 3D World on scu
 - Near an empty frame the unit is steered into place and he braces 0.8 m in front of it. Without that, people fly past the frame while the unit drags behind.
 - Both hands are placed on whichever handles are towards him, every frame, so the grip survives the unit turning over.
 - An elbow must stay below the eyes when a hand works in front of the face (`act.low` in `body.js`); otherwise the forearm hides the work.
+
+## Tomas (chapter 9)
+
+- An open suit collar cut from a solid shows torn edges. Hide the cut under a modelled neck ring with a padded collar.
+- A blanket reads as cloth when it is gathered: sharp folds (squared sine) that run between the straps, bunching near each strap, and a woven band near the hems. Smooth noise alone reads as plastic.
+- A hose needs an end: rubber boot, metal collar, locking ring, dark bore. An open tube looks broken as soon as it is unplugged.

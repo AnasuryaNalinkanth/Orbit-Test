@@ -62,12 +62,13 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
 
   /** A cable whose far end runs on to the nearest wall or rack and plugs into a socket there. */
   const walls = new StaticWorld(station.colliders);
-  const lead = (points, r, color, seg = 10) => {
-    const at = new THREE.Vector3(...points.at(-1)).applyMatrix4(kit.M), hit = walls.nearestSurface(at.toArray(), 1.2), back = kit.M.clone().invert();
-    if (!hit.n || !(hit.dist > 0) || hit.dist > 1.2) { kit.tube(points, r, P.cable, color, seg); return; }
+  const hoses = [];
+  const lead = (points, r, color, seg = 10, k = kit) => {
+    const at = new THREE.Vector3(...points.at(-1)).applyMatrix4(k.M), hit = walls.nearestSurface(at.toArray(), 1.2), back = k.M.clone().invert();
+    if (!hit.n || !(hit.dist > 0) || hit.dist > 1.2) { k.tube(points, r, P.cable, color, seg); return; }
     const n = new THREE.Vector3(...hit.n), wall = at.addScaledVector(n, -hit.dist), local = (d) => wall.clone().addScaledVector(n, d).applyMatrix4(back).toArray();
-    kit.tube([...points.slice(0, -1), local(Math.min(0.09, hit.dist + 0.05)), local(0.03), local(0.004)], r, P.cable, color, seg);
-    kit.cyl(local(-0.002), local(0.014), r * 2.6, P.metal, 20); kit.cyl(local(0.012), local(0.05), r * 1.7, P.plastic, 16, BLACK);
+    k.tube([...points.slice(0, -1), local(Math.min(0.09, hit.dist + 0.05)), local(0.03), local(0.004)], r, P.cable, color, seg);
+    k.cyl(local(-0.002), local(0.014), r * 2.6, P.metal, 20); k.cyl(local(0.012), local(0.05), r * 1.7, P.plastic, 16, BLACK);
   };
   const panelLEDs = (w, h, n, z = 0.002) => {
     for (let i = 0; i < n; i++) {
@@ -431,7 +432,8 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       const cloth = (folds, amp) => (t, a) => 1 + amp * Math.sin(t * folds + Math.sin(a * 2 + t * 9) * 0.9) * (0.7 + 0.3 * Math.sin(a + t * 5));
       for (const x of [-0.24, 0.24]) kit.cyl([x, -0.95, -0.22], [x, 0.78, -0.22], 0.018, P.metal, 14); // mount
       for (const y of [-0.3, 0.5]) kit.box([0, y, -0.2], [0.56, 0.05, 0.03], P.metal);
-      lead([[0.09, 0.42, 0.40], [0.16, 0.25, 0.51], [0.3, -0.15, 0.4], [0.5, -0.4, 0.05], [0.48, -0.3, -0.24]], 0.018, C(0.62, 0.64, 0.66)); // umbilical to the wall
+      { const h = new Kit(), pts = [[0.09, 0.42, 0.40], [0.16, 0.25, 0.51], [0.3, -0.15, 0.4], [0.5, -0.4, 0.05], [0.48, -0.3, -0.24]], up = new THREE.Vector3(0.09, 0.42, 0.40).sub(new THREE.Vector3(0.16, 0.25, 0.51)).normalize(); h.frame(p.p, p.facing); lead(pts, 0.018, C(0.62, 0.64, 0.66), 24, h); // umbilical to the wall, with the connector that plugs into the suit
+        const e = new THREE.Vector3(...pts[0]), at = (t) => e.clone().addScaledVector(up, t).toArray(); h.cyl(at(-0.035), at(0.004), 0.0225, P.rubber, 32); h.cyl(at(0.004), at(0.040), 0.0265, P.metal, 40); h.torus(at(0.018), 0.0268, 0.0022, P.darkMetal, up.toArray(), null, 40); h.cyl(at(0.040), at(0.056), 0.0205, P.metal, 40); h.cyl(at(0.0555), at(0.0565), 0.0160, P.glassDark, 32); h.pop(); const o = h.build('hose-' + p.id); hoses.push(o); }
       if (P.visor) return kit.pop(); // in the game the sculpted suit hangs here (hangingSuit.js); what follows only blocks light in the bake
       kit.soft([0, 0.19, -0.09], [0.56, 0.76, 0.2], P.cloth, 0.05, W, 1); kit.box([0, 0.19, 0.01], [0.5, 0.7, 0.03], P.plastic, null, SOFT_WHITE);
       kit.sleeve([[0, -0.16, 0.13], [0, 0.0, 0.14], [0, 0.2, 0.14], [0, 0.4, 0.13], [0, 0.47, 0.13]], (t, a) => { const w = 0.185 + 0.075 * Math.sin(Math.min(1, t * 1.15) * 2.4) - 0.1 * Math.pow(t, 8); return w * (1 + 0.24 * Math.abs(Math.cos(a)) ** 1.5) * cloth(14, 0.012)(t, a); }, P.cloth, W, 36, 40);
@@ -636,7 +638,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
     floating.push({ name: def.name, object: group, p: F.p(u, v, w), radius: def.r, mass: def.m, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.range(0, 6), rng.range(0, 6), rng.range(0, 6))).toArray() });
   });
 
-  const root = kit.build('props');
+  const root = kit.build('props'); root.add(...hoses);
   // screens
   if (screenMeshes.length) {
     const g = mergeSimple(screenMeshes);

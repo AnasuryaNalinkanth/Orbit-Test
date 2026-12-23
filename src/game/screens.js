@@ -13,7 +13,7 @@ export class Screens {
     const rows = Math.ceil(SLOTS.length / COLS);
     this.canvas = document.createElement('canvas');
     this.canvas.width = SLOT_W * COLS; this.canvas.height = SLOT_H * rows;
-    this.ctx = this.canvas.getContext('2d');
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.flipY = true;

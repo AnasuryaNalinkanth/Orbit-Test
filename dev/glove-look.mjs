@@ -1,0 +1,11 @@
+// Close pictures of chapter 9's things: node dev/glove-look.mjs outDir [mission]
+import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+const out = process.argv[2] ?? 'captures/glove', at = process.argv[3] ?? '9.1'; fs.mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 700))); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && console.log(m.text().slice(0, 900)));
+await p.addInitScript((c) => localStorage.setItem('story', c), at); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 90000 }).catch(() => {});
+if (!(await p.evaluate(() => window.__iss?.ready))) { console.log(await p.evaluate(() => String(window.__iss?.error?.stack ?? 'not ready'))); await b.close(); process.exit(1); }
+await p.click('button:visible >> nth=0'); await p.waitForTimeout(9000); console.log(await p.evaluate(() => JSON.stringify({ m: __iss.story.glove.ch?.mission, pos: __iss.player.pos.toArray(), sun: __iss.clock.out.sunDir, vis: __iss.clock.out.sunVisible })));
+const views = { start: [[-7.2, 0.1, 0.9], [-6.95, 0.2, 4.0]], tomas: [[-7.75, 0.3, 3.9], [-6.75, 0.25, 3.75]], face: [[-7.32, 0.72, 3.45], [-6.85, 0.66, 3.26]], side: [[-7.05, 0.75, 3.85], [-6.88, 0.66, 3.25]], glove: [[-7.42, 0.28, 4.05], [-6.93, 0.10, 4.05]], chest: [[-7.5, 0.42, 3.3], [-7.0, 0.22, 3.24]], pane: [[-6.9, 0.45, 4.3], [-6.2, 0.43, 4.43]], along: [[-6.81, 0.413, 4.496], [-6.2, 0.43, 4.43]], lock: [[-7.2, 0.1, 4.2], [-7.1, -0.1, 7]] }, files = [];
+for (const [n, [q, l]] of Object.entries(views)) { await p.evaluate(([q, l]) => { const a = __iss; a.player.spawn(q, l); a.player.locked = q; }, [q, l]); await p.waitForTimeout(900); await p.screenshot({ path: `${out}/${n}.png` }); files.push(`${n}.png`); }
+await b.close(); process.chdir(out); execFileSync('node', ['../../tools/sheet.mjs', `../${out.split('/').pop()}.png`, '3', ...files]);

@@ -69,3 +69,6 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .mask path { fill: none; stroke: #7fbf9a; stroke-width: 5; } .mask .low { stroke: #ff4a30; }
 .mask line { stroke: #f2f4f2; stroke-width: 3.4; stroke-linecap: round; }
 .mask text { fill: #e8eeea; font: 700 21px "Segoe UI", system-ui, sans-serif; text-anchor: middle; } .mask.late text { fill: #ff6a4d; }
+
+.suitclock { position: absolute; left: calc(50% - 60px); bottom: 8px; width: 120px; height: 48px; line-height: 48px !important; text-align: center; contain: strict; will-change: transform, opacity; /* its own small layer: a new number each second must not repaint the whole screen */ font: 500 19px/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0.06em; color: #ffb45e; text-shadow: 0 0 9px rgba(255, 150, 60, 0.55); opacity: 0; transition: opacity 0.6s; }
+.suitclock.on { opacity: 0.85; }

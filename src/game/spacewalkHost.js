@@ -11,7 +11,7 @@ const el = (cls, parent, html = '') => { const d = document.createElement('div')
 const SIDES = 7;
 
 /** A tube mesh whose centre line can be rewritten every frame. */
-class Cord {
+export class Cord {
   constructor(n, radius, material) {
     this.n = n; this.r = radius;
     const g = new THREE.BufferGeometry(), idx = [];
@@ -41,7 +41,7 @@ export class SpacewalkHost {
     scene.add(this.cord.mesh, this.reelCord.mesh, this.lamp, this.lamp.target);
     addEventListener('keydown', (e) => { if (!player.enabled || e.repeat) return; if (e.code === 'KeyT') this.hookKey(); if (e.code === 'KeyL' && this.walk.suited) { this.lampOn = !this.lampOn; audio.play('click'); } if (e.code === 'KeyJ' && this.walk.outside) this.jet(!player.jet); });
   }
-  get busy() { return !!this.walk.target; }
+  get busy() { return !this.story && !!this.walk.target; }
   jet(on) { this.player.jet = on; this.audio.play('click'); this.interaction.notify(on ? `Emergency jetpack on: ${(this.player.propellant * 3).toFixed(1)} m/s left. WASD, R and C to thrust.` : 'Jetpack stowed.', 3500); }
   hookKey() { if (this.walk.outside && this.walk.moveHook(this.player.pos) === null) this.interaction.notify('No tether ring within reach.', 2000); }
 
@@ -58,15 +58,15 @@ export class SpacewalkHost {
 
   update(dt) {
     const w = this.walk, p = this.player, dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-    w.update(dt, { pos: p.pos, vel: p.vel, dir, holding: p.enabled && p.keys.has('KeyE'), outside: p.eva });
+    if (!this.story) w.update(dt, { pos: p.pos, vel: p.vel, dir, holding: p.enabled && p.keys.has('KeyE'), outside: p.eva });
     this.near = Math.abs(p.pos.x - HATCH.x) < 1.6 && p.pos.z > 1.7; // in the airlock
-    p.locked = w.locked ? FOOT.eye : null;
+    if (!this.story) p.locked = w.locked ? FOOT.eye : null;
     if (this.body) { if (w.hold) this.body.press ??= { p: new THREE.Vector3(...w.target.p), t: 0, keep: true }; if (this.body.press?.keep && !w.hold) this.body.press.keep = false; }
     for (const e of w.events.splice(0)) this.on(e);
     if (!w.hold && this.work) { this.work.stop(); this.work = null; } // let go halfway: the ratchet stops too
 
     // ropes: a short hook line to the last ring, and the long reel back to the hatch
-    const out = w.outside && w.reel, waist = out && new THREE.Vector3(0.14, -0.62, -0.12).applyQuaternion(this.body?.frame ?? p.quat).add(this.camera.position).toArray();
+    const out = !this.story && w.outside && w.reel, waist = out && new THREE.Vector3(0.14, -0.62, -0.12).applyQuaternion(this.body?.frame ?? p.quat).add(this.camera.position).toArray();
     this.cord.mesh.visible = out && w.hook >= 0; this.reelCord.mesh.visible = out;
     if (this.cord.mesh.visible) { const a = ANCHORS[w.hook]; this.rope.step(Math.min(dt, 1 / 30), [a[0], a[1] + 0.03, a[2] + 0.01], waist, Math.min(4.4, Math.hypot(...a.map((v, i) => v - waist[i])) + 0.5)); this.cord.set(this.rope.p); } else this.rope.fresh = true;
     if (out) { const a = ANCHORS[0]; this.reelRope.step(Math.min(dt, 1 / 30), a, waist, Math.hypot(...a.map((v, i) => v - waist[i])) * 1.06 + 0.25); this.reelCord.set(this.reelRope.p); } else this.reelRope.fresh = true;
@@ -122,10 +122,10 @@ export class SpacewalkHost {
     if (e.type === 'power') { this.sys.fault = false; a.play('chime'); say('The unit is alive. Power is climbing.', 5000); }
   }
   show() {
-    const w = this.walk, near = w.step !== 'suitup' && w.step !== 'done' || (w.step === 'suitup' && this.near);
+    const w = this.walk, near = !this.story && (w.step !== 'suitup' && w.step !== 'done' || (w.step === 'suitup' && this.near));
     const pressure = w.step.startsWith('venting') || w.step === 'repress' ? ` <b>${this.sys.airlock.toFixed(0)} kPa</b>` : '';
     const html = near ? w.text + pressure : ''; if (html !== this._html) { this.task.innerHTML = this._html = html; this.task.classList.toggle('on', !!html); }
-    const t = w.target; this.ring.classList.toggle('on', !!t);
+    const t = this.story ? null : w.target; this.ring.classList.toggle('on', !!t);
     if (t) { this.ring.style.setProperty('--p', w.progress); const l = `Hold E: ${t.label}`; if (l !== this._l) this.ring.lastChild.textContent = this._l = l; }
   }
 }

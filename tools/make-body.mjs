@@ -321,6 +321,53 @@ function inesCol(X, y, z) {
   const m = 1 + 0.045 * N(X * 60, y * 60, z * 60); tint(m, m, m, 1); const h = inesHair(X, y, z), g = 0.05 * (0.75 + 0.6 * N(X * 420, y * 420, z * 420)), grey = step(0.55, 0.9, N(X * 260, y * 260, z * 260 + 40)) * (x > 0.045 && z < 0.09 ? 0.16 : 0.03); return c.map((v) => mix(v, g + grey, h)); // a little grey at the temples
 }
 
+// ---------------------------------------------------------------- Tomas: fifties, long narrow face, straight nose, deep-set eyes, short beard, thin hair gone back at the temples. Eyes closed.
+function tomasSdf(X, y, z) {
+  const x = abs(X), e = X > 0 ? 1 : -1;
+  let d = egg(x, y, z, [0, 0.040, 0.101], [0.0725, 0.096, 0.098]);
+  d = smin(d, egg(x, y, z, [0, 0.044, 0.044], [0.055, 0.058, 0.047]), 0.03); // forehead, tall
+  d = smin(d, egg(x, y, z, [0, -0.040, 0.046], [0.050, 0.066, 0.049]), 0.028);
+  d = smin(d, cone(x, y, z, [0.054, -0.052, 0.088], [0.0165, -0.098, 0.022], 0.0135, 0.0130), 0.020); // jaw, long
+  d = smin(d, egg(x, y, z, [0, -0.0985, 0.0175], [0.0190, 0.0135, 0.0150]), 0.016); // chin
+  d = smin(d, egg(x, y, z, [0.0425, -0.0170, 0.0225], [0.0180, 0.0115, 0.0155]), 0.014); // cheekbone, with the cheek hollow under it
+  d = smin(d, egg(x, y, z, [0.027, -0.050, 0.0245], [0.016, 0.022, 0.0165]), 0.02);
+  d = smin(d, egg(x, y, z, [0.0265, 0.0215, 0.0050], [0.0270, 0.0075, 0.0105]), 0.013); // brow, heavy
+  d = smax(d, -egg(x, y, z, [0.0315, 0.0025, -0.0050], [0.0175, 0.0120, 0.0145]), 0.011); // socket, deep
+  d = smin(d, egg(x, y, z, [0.0315, -0.0008, 0.0185], [0.0148, 0.0108, 0.0126]), 0.0045); // the eye under its lid
+  { const lid = 0.0078 - 3.2 * (x - 0.0312) ** 2; d += 0.0012 * gauss(y - lid, 0.0010) * step(0.016, 0.020, x) * (1 - step(0.043, 0.048, x)) * (1 - step(0.020, 0.028, z)); }
+  { const seam = -0.0062 + 9.0 * (x - 0.0316) ** 2; d += 0.0010 * gauss(y - seam, 0.0007) * step(0.0160, 0.0180, x) * (1 - step(0.0452, 0.0472, x)) * (1 - step(0.022, 0.032, z)); }
+  { const bag = -0.0150 + 6.0 * (x - 0.030) ** 2; d += 0.0006 * gauss(y - bag, 0.0013) * step(0.016, 0.022, x) * (1 - step(0.042, 0.050, x)) * (1 - step(0.024, 0.034, z)); }
+  d = smin(d, cone(x, y, z, [0, 0.0145, 0.0030], [0, -0.028, -0.0140], 0.0060, 0.0068), 0.010); // nose: long, straight, narrow
+  d = smin(d, egg(x, y, z, [0, -0.0310, -0.0140], [0.0080, 0.0076, 0.0082]), 0.007); d = smin(d, egg(x, y, z, [0.0112, -0.0335, -0.0015], [0.0060, 0.0062, 0.0090]), 0.005);
+  d = smax(d, -egg(x, y, z, [0.0058, -0.0398, -0.0060], [0.0030, 0.0034, 0.0058]), 0.002); // nostrils
+  d = smax(d, -cone(x, y, z, [0, -0.0430, -0.0035], [0, -0.0525, -0.0040], 0.0020, 0.0028), 0.005);
+  d = smin(d, egg(x, y, z, [0, -0.0585, 0.0040], [0.0225, 0.0040, 0.0085]), 0.004); d = smin(d, egg(x, y, z, [0, -0.0680, 0.0042], [0.0190, 0.0052, 0.0088]), 0.004); // thin lips
+  d += 0.0015 * gauss(y + 0.0628 - 4 * x * x, 0.0008) * (1 - step(0.0225, 0.026, x)) * (1 - step(0.014, 0.022, z));
+  d = smax(d, -egg(x, y, z, [0, -0.0800, -0.0035], [0.017, 0.0036, 0.0045]), 0.007);
+  if (z < 0.05) { // the lines of fifty years
+    d += 0.0013 * gauss(hypot(x - 0.0165 - 0.34 * (-0.036 - y), 0), 0.0026) * step(-0.066, -0.056, y) * (1 - step(-0.038, -0.030, y));
+    for (const k of [0.046, 0.0565, 0.067]) d += 0.0005 * gauss(y - k - 0.0022 * sin(X * 70 + k * 300) + 3 * x * x, 0.0011) * (1 - step(0.030, 0.044, x));
+    d += 0.0006 * gauss(x - 0.0048 - 0.0006 * e, 0.0009) * step(0.013, 0.018, y) * (1 - step(0.028, 0.036, y)); }
+  if (x > 0.044 && x < 0.066) for (const a of [-0.42, 0, 0.42]) d += 0.00055 * gauss((y + 0.001) - (x - 0.046) * a, 0.0008) * step(0.046, 0.050, x) * (1 - step(0.058, 0.066, x)); // at the corners of the eyes
+  let ear = egg(x, y, z, [0.0745, -0.008, 0.101], [0.0066, 0.0315, 0.0180]); ear = smax(ear, -egg(x, y, z, [0.0806, -0.003, 0.0985], [0.0052, 0.0205, 0.0104]), 0.003); ear = smin(ear, cone(x, y, z, [0.0765, -0.016, 0.0910], [0.0765, 0.004, 0.0890], 0.0022, 0.0018), 0.003); ear = smin(ear, egg(x, y, z, [0.0728, -0.037, 0.0960], [0.0046, 0.0085, 0.0074]), 0.005); d = smin(d, ear, 0.006);
+  d = smin(d, cone(x, y, z, [0, -0.24, 0.107], [0, -0.06, 0.098], 0.057, 0.053), 0.030); d = smin(d, cone(x, y, z, [0.051, -0.032, 0.110], [0.013, -0.222, 0.060], 0.0085, 0.007), 0.022); d = smin(d, egg(x, y, z, [0, -0.140, 0.0475], [0.010, 0.013, 0.010]), 0.014); // neck, Adam's apple
+  const h = tomasHair(X, y, z), b = tomasBeard(X, y, z), lay = N(X * 260 + y * 30, y * 34, z * 60), fine = N(X * 760, y * 130, z * 220);
+  d -= h * (0.0046 + 0.0014 * lay + 0.0007 * fine) + b * (0.0026 + 0.0010 * N(X * 420, y * 170, z * 300) + 0.0007 * N(X * 900, y * 420, z * 700));
+  return d - 0.00018 * N(X * 140, y * 140, z * 140) - 0.0005 * N(X * 22 + e, y * 22, z * 22);
+}
+const tomasHair = (X, y, z) => { const x = abs(X), line = max(-0.030 + 0.6 * max(0, 0.125 - z), 0.090 - 3.0 * x * x - 0.016 * gauss(x, 0.017) + 0.0030 * N(X * 150, 7, 2) - max(0, z - 0.038) * (x > 0.045 ? 1.9 : 0.35)), behind = step(0.116, 0.126, z); return max(step(-0.004, 0.007, y - line) * step(0.010, 0.026, z), behind * step(-0.072, -0.056, y + 0.003 * N(X * 120, 1, 9))) * (x > 0.066 && hypot((y + 0.008) / 0.039, (z - 0.100) / 0.023) < 1 ? 0 : 1); };
+const tomasBeard = (X, y, z) => { const x = abs(X), top = mix(-0.0455, -0.018, step(0.030, 0.064, x)) + 0.002 * N(X * 170, y * 60, 3), lips = 1 - (1 - step(0.80, 1.12, hypot(x / 0.0235, (y + 0.0635) / 0.0100))) * (z < 0.022 ? 1 : 0), under = step(-0.142, -0.118, y + 0.25 * (z - 0.05)); return (1 - step(top - 0.004, top + 0.003, y)) * lips * under * (1 - step(0.082, 0.094, z)) * (x < 0.0045 && y > -0.052 ? 0.35 : 1); };
+function tomasCol(X, y, z) {
+  const x = abs(X), c = [1, 1, 1], tint = (r, g, b, a) => { c[0] *= mix(1, r, a); c[1] *= mix(1, g, a); c[2] *= mix(1, b, a); };
+  tint(0.84, 0.72, 0.74, gauss(hypot(x - 0.0315, y + 0.001), 0.014) * 0.65); tint(1.05, 0.90, 0.88, gauss(hypot(x - 0.038, y + 0.024), 0.017) * 0.5 + gauss(hypot(x, y + 0.030), 0.012) * 0.5 * (z < 0.01 ? 1 : 0)); // weathered cheeks and nose
+  const lip = (1 - step(0.75, 1.1, hypot(x / 0.0240, (y + 0.0635) / 0.0096))) * (1 - step(0.012, 0.019, z)); tint(0.90, 0.66, 0.66, lip * 0.75); tint(0.42, 0.32, 0.33, gauss(y + 0.0628 - 4 * x * x, 0.0010) * (x < 0.0235 && z < 0.016 ? 0.75 : 0));
+  { const t = (x - 0.012) / 0.037, mid = 0.0225 + 0.0050 * t - 0.0070 * t * t, w = 0.0036 * (1 - 0.45 * t), hair = 0.55 + 0.45 * N(X * 700, y * 260, z * 300); tint(0.52, 0.45, 0.37, gauss((y - mid) / w, 1) * step(0, 0.10, t) * (1 - step(0.88, 1.08, t)) * (z < 0.04 ? 0.8 * clamp(hair + 0.25) : 0)); }
+  tint(0.34, 0.27, 0.24, gauss(y + 0.0068 - 9.0 * (x - 0.0316) ** 2, 0.0010) * (abs(x - 0.0316) < 0.0145 && z < 0.028 ? 0.9 : 0));
+  const m = 1 + 0.05 * N(X * 60, y * 60, z * 60); tint(m, m, m, 1); const spots = step(0.55, 0.72, N(X * 170 + 5, y * 170, z * 170)) * (y > 0.02 ? 0.35 : 0.12); tint(0.78, 0.66, 0.58, spots);
+  const h = tomasHair(X, y, z), b = tomasBeard(X, y, z), streak = 0.5 + 0.5 * N(X * 420, y * 60, z * 90), sand = [0.40, 0.335, 0.25], grey = [0.52, 0.505, 0.48], hc = sand.map((v, i) => mix(v, grey[i], clamp(streak * (x > 0.04 ? 1.25 : 0.7))) * (0.72 + 0.45 * (0.5 + 0.5 * N(X * 760, y * 130, z * 220)))), bc = sand.map((v, i) => mix(v * 0.92, grey[i] * 1.12, clamp(0.35 + 0.8 * gauss(x, 0.022) * (y < -0.07 ? 1 : 0.3) + 0.4 * (streak - 0.5)))); // greyest on the chin
+  return c.map((v, i) => mix(mix(v, hc[i], h), bc[i] * (0.70 + 0.5 * (0.5 + 0.5 * N(X * 900, y * 420, z * 700))), b * 0.88));
+}
+
 // ---------------------------------------------------------------- meshing (surface nets on a grid with free spacing)
 function mesh(sdf, xs, ys, zs) {
   const nx = xs.length, ny = ys.length, nzz = zs.length, V = new Float32Array(nx * ny * nzz);
@@ -412,6 +459,9 @@ if (want('mei')) { const zs = range(-0.03, 0.05, 0.0013); for (let z = 0.05, h =
   part('mei', [range(-0.092, 0.092, 0.0014), [...range(-0.285, -0.10, 0.003), ...range(-0.0986, 0.045, 0.0014).slice(0), ...range(0.0478, 0.142, 0.0028)], zs], (x, y, z) => max(meiSdf(x, y + HEAD_DROP, z), -0.255 - y), (x, y, z) => meiCol(x, y + HEAD_DROP, z), (n) => /^(neck|head|chest)$/.test(n), { eps: 0.0007, extra: (x, y, z) => meiHair(x, y + HEAD_DROP, z) }); }
 if (want('ines')) { const zs = range(-0.03, 0.05, 0.0013); for (let z = 0.05, h = 0.0013; z < 0.21;) { h = min(0.0022, h * 1.05); z += h; zs.push(z); }
   part('ines', [range(-0.094, 0.094, 0.0014), [...range(-0.285, -0.10, 0.003), ...range(-0.0986, 0.045, 0.0014), ...range(0.0472, 0.148, 0.0022)], zs], (x, y, z) => max(inesSdf(x, y + HEAD_DROP, z), -0.255 - y), (x, y, z) => inesCol(x, y + HEAD_DROP, z), (n) => /^(neck|head|chest)$/.test(n), { eps: 0.0007, extra: (x, y, z) => inesHair(x, y + HEAD_DROP, z) }); }
+
+if (want('tomas')) { const zs = range(-0.034, 0.05, 0.0013); for (let z = 0.05, h = 0.0013; z < 0.215;) { h = min(0.0022, h * 1.05); z += h; zs.push(z); }
+  part('tomas', [range(-0.094, 0.094, 0.0014), [...range(-0.285, -0.11, 0.003), ...range(-0.1086, 0.045, 0.0014), ...range(0.0472, 0.152, 0.0022)], zs], (x, y, z) => max(tomasSdf(x, y + HEAD_DROP, z), -0.255 - y), (x, y, z) => tomasCol(x, y + HEAD_DROP, z), (n) => /^(neck|head|chest)$/.test(n), { eps: 0.0007, extra: (x, y, z) => max(tomasHair(x, y + HEAD_DROP, z), 0.8 * tomasBeard(x, y + HEAD_DROP, z)) }); }
 
 // ---------------------------------------------------------------- the spacesuit (its own file, same skeleton)
 const wrS = J('handR'), cuffAt = along(el, wrS, 0.62); // the sleeve ends inside the glove's gauntlet
@@ -561,7 +611,7 @@ for (let i = parts.length - 1; i > 0; i--) { // pieces with the same name become
   const a = parts.find((p) => p.name === parts[i].name), b = parts[i]; if (a === b) continue;
   const n = a.pos.length / 3; for (const k of ['pos', 'nor', 'color', 'bi', 'bw', 'aux']) a[k] = a[k].concat(b[k]); a.idx = a.idx.concat(b.idx.map((v) => v + n)); parts.splice(i, 1);
 }
-const packAll = parts.slice(), file = (n) => (['suit', 'gloves', 'helmet'].includes(n) ? 'suit' : n === 'mei' || n === 'ines' ? 'crew' : 'body');
+const packAll = parts.slice(), file = (n) => (['suit', 'gloves', 'helmet'].includes(n) ? 'suit' : ['mei', 'ines', 'tomas'].includes(n) ? 'crew' : 'body');
 for (const out of ['body', 'suit', 'crew']) { const list = packAll.filter((p) => file(p.name) === out); if (list.length) writePack(list, out); }
 function writePack(parts, name) {
 const head = { parts: [] }, bufs = []; let off = 0;

@@ -106,3 +106,15 @@ Frame times in ms, from `requestAnimationFrame` during a scripted play-through (
 
 - A canvas used as a texture and redrawn often must be made with `willReadFrequently: true` (it stays in memory). The pod's screen redrawn 12 times a second cost 43 ms frames without it, 12 ms with it.
 - People and parts first drawn mid-scene cost 607 ms in the Lab. `StoryHost.warm` draws them once in the first 0.4 s after a checkpoint.
+
+## Chapter 9 (1920x1080, RTX 5060 Ti, `dev/glove-play … big`)
+
+| Where | median | 95% | worst |
+|---|---|---|---|
+| Quest, before the suit | 11.1 | 17.2 | 66 |
+| the cut | 11.2 | 12.8 | 28 |
+| suited, hatch, pumps, outer hatch | 10.7 | 16.0 | 24 |
+
+- **One 45 ms frame every second, in every chapter with a countdown.** The countdown screens are canvas textures without `willReadFrequently: true`, so each new number waited for the graphics card, even out of sight. All story screens have it now. `dev/hitch.mjs [mission] [pump] [try]` names what runs inside slow frames and turns suspects off one by one. "Before the suit" was measured before this fix.
+- If the profile says `(idle)` during a slow frame, it is not the game's own code: suspect canvas uploads or the browser repainting the page.
+- The first drawing of the blanket and the player's suit stopped the picture for 755 ms at the cut. `GloveHost.warm` draws both once, unseen, as the chapter opens.

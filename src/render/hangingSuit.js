@@ -36,7 +36,7 @@ export function thin(g, cell) {
 }
 
 /** Bend a skinned geometry with the figure's present pose and return a plain one. */
-function frozen(g, skeleton) {
+export function frozen(g, skeleton) {
   const P = g.attributes.position, N = g.attributes.normal, I = g.attributes.skinIndex, W = g.attributes.skinWeight, v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), t = new THREE.Vector3();
   const M = skeleton.bones.map((o, i) => new THREE.Matrix4().multiplyMatrices(o.matrixWorld, skeleton.boneInverses[i]));
   for (let i = 0; i < P.count; i++) {

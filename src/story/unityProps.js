@@ -7,7 +7,7 @@ import { RNG } from '../core/rng.js';
 const V = (...a) => new THREE.Vector3(...a), C = (r, g, b) => new THREE.Color(r, g, b), TAU = Math.PI * 2;
 export const WHEEL = V(-9.15, 0.20, -0.80), WHEEL_R = 0.125, INTERCOM = V(-8.22, 0.30, -0.985), FACE = -0.985;
 const FONT = '"Segoe UI", system-ui, sans-serif';
-function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { c, g: c.getContext('2d'), t }; }
+function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { c, g: c.getContext('2d', { willReadFrequently: true }), t }; }
 
 /** Frost as it grows on cold metal: feathers that branch and branch again, thick in the middle and thinning out. */
 function frostMap(size, seed, { spread = 0.46, feathers = 260 } = {}) {
