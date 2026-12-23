@@ -80,7 +80,7 @@ export class Interaction {
 
   click() {
     const f = this.floating;
-    if (f.held >= 0) { f.release(this.player.vel.clone(), null); this.audio?.play('release'); return; }
+    if (f.held >= 0) { f.release(this.player.vel.clone(), null, this.camera.position); this.audio?.play('release'); return; }
     if (this.focusFloat >= 0) {
       const it = f.items[this.focusFloat];
       f.grab(this.focusFloat); this.heldFor = 0;
@@ -99,7 +99,7 @@ export class Interaction {
     const m = f.items[f.held].mass;
     // conservation of momentum: the player recoils (body mass ~ 80 kg)
     this.player.vel.addScaledVector(this.dir, -(0.6 + strength * 2.2) * m / 80);
-    f.release(v, new THREE.Vector3((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4));
+    f.release(v, new THREE.Vector3((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4), this.camera.position);
     this.audio?.play('release');
     return true;
   }

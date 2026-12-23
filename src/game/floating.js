@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Bodies, STRIDE, FLAG_KINEMATIC, FLAG_LIQUID, StaticWorld, stepBodies, DEFAULT_PARAMS } from '../sim/physics.js';
 import { cabinAirflow } from '../sim/airflow.js';
+import { Touch, outline } from './touch.js';
 
 export class FloatingObjects {
   constructor(scene, staticBoxes, items, { useWorker = true, droplets = 14, dropletMaterial, seedRng } = {}) {
@@ -19,11 +20,12 @@ export class FloatingObjects {
       this.items.push({ name: 'water droplet', object: mesh, p: [anchor[0] + seedRng.range(-0.4, 0.4), anchor[1] + seedRng.range(-0.3, 0.3), anchor[2] + seedRng.range(-0.3, 0.3)], radius: r, mass: 0.004 * (r / 0.01) ** 3, liquid: true, phase: seedRng.range(0, 6) });
       scene.add(mesh);
     }
+    for (const it of this.items) if (!it.liquid) it.shape = outline(it.object); this.touch = new Touch(this.items); this.solid = null; // solid: the drawn surfaces, once they are ready
     this.bodies = new Bodies(this.items.length);
     this.items.forEach((it, i) => {
       const v = [(seedRng.next() - 0.5) * 0.03, (seedRng.next() - 0.5) * 0.03, (seedRng.next() - 0.5) * 0.03];
       const w = [(seedRng.next() - 0.5) * 0.4, (seedRng.next() - 0.5) * 0.4, (seedRng.next() - 0.5) * 0.4];
-      this.bodies.set(i, { p: it.p, v, q: it.q || [0, 0, 0, 1], w, radius: it.radius, mass: it.mass, flags: it.liquid ? FLAG_LIQUID : 0 });
+      this.bodies.set(i, { p: it.p, v, q: it.q || [0, 0, 0, 1], w, radius: it.shape?.core ?? it.radius, mass: it.mass, flags: it.liquid ? FLAG_LIQUID : 0 });
     });
     this.events = [];
     this.held = -1;
@@ -68,7 +70,7 @@ export class FloatingObjects {
     }
   }
   sync(time) {
-    const d = this.state;
+    const d = this.state; this.touch.update(d, this.solid, this.held, (i) => this.patches.set(i, d.slice(i * STRIDE, i * STRIDE + STRIDE)), (e) => this.events.push(e));
     this.items.forEach((it, i) => {
       const o = i * STRIDE;
       it.object.position.set(d[o], d[o + 1], d[o + 2]);
@@ -105,9 +107,10 @@ export class FloatingObjects {
   }
   /** The hand has it: here, turned like this, seen at once. */
   pose(i, p, q, v) { const o = i * STRIDE, d = this.state; d.set([p.x, p.y, p.z, v.x, v.y, v.z, q.x, q.y, q.z, q.w, 0, 0, 0], o); const g = this.items[i].object; g.position.copy(p); g.quaternion.copy(q); }
-  release(v, spin) {
+  release(v, spin, eye = null) {
     if (this.held < 0) return;
     const i = this.held, o = i * STRIDE, d = this.state;
+    if (eye && this.solid) { const to = [d[o] - eye.x, d[o + 1] - eye.y, d[o + 2] - eye.z], l = Math.hypot(...to), h = l > 1e-3 && this.solid.raycast(eye.toArray(), to.map((x) => x / l), l); if (h) { const k = Math.max(0.05, h.t - (this.items[i].shape?.core ?? 0.02) - 0.01) / l; d[o] = eye.x + to[0] * k; d[o + 1] = eye.y + to[1] * k; d[o + 2] = eye.z + to[2] * k; this.touch.was[i] = null; } } // let go on this side of a wall
     d[o + 15] = d[o + 15] & ~FLAG_KINEMATIC;
     d[o + 3] = v.x; d[o + 4] = v.y; d[o + 5] = v.z;
     if (spin) { d[o + 10] = spin.x; d[o + 11] = spin.y; d[o + 12] = spin.z; }
