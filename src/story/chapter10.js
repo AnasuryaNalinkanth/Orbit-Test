@@ -16,7 +16,7 @@ export class Line extends Hooks {
     if (this.on.length === 0) return Math.abs(i - this.last) <= 1 && i >= this.last ? 'hook' : null;
     if (this.on.length === 1 && i === TEAR && this.on[0] === TEAR) return 'loose';
     if (this.on.length === 1 && i === TEAR + 1 && this.on[0] === TEAR) return null; // out of reach
-    const w = super.can(i); return w === 'hook' && i < this.last ? null : w; // no going back
+    return super.can(i);
   }
   use(i) { const w = this.can(i); if (w === 'loose') this.on.length = 0; else if (w === 'hook' && this.on.length === 0) this.on.push(i); else super.use(i); if (w === 'hook') this.last = i; return w; }
 }
@@ -36,8 +36,8 @@ export class Chapter10 {
     this.t += dt; this.time += dt; if (this.mission === 'end') return this; const L = this.line;
     if (this.done !== null) { this.done += dt; if (this.done >= T.last) this.go('end'); return this; }
     if (f.dark && this.dusk === null) { this.dusk = 0; this.emit('dusk'); } else if (this.dusk !== null) { const was = this.dusk; this.dusk += dt; if (was < T.black && this.dusk >= T.black) this.emit('glow'); }
-    if (L.on.length === 2) this.hint('let', 'Hooked on. Let go of the one behind you.');
-    else if (L.at === TEAR && L.on.length === 1) this.hint('tear', 'The rails are gone and the line is too short. Let go of it, climb across, and hook on again on the far side.');
+    const freed = L.tick(dt); if (freed !== null) { this.emit('freed', { i: freed }); if (L.at === LAST) { this.done = 0; this.emit('there'); return this; } }
+    if (L.at === TEAR && L.on.length === 1) this.hint('tear', 'The line is too short to reach across. Let go of it, climb over, and hook on again on the far side.');
     else if (L.on.length === 0) this.hint('loose', 'Nothing holds you now. Keep one hand on the pipe.');
     // nothing holds him and he is out of reach of everything: back to the start of this stretch
     if (L.on.length === 0 && (f.away ?? 0) > LOST) { this.lost++; this.line = new Line(STARTS[this.stretch]); this.shake = null; this.emit('lost', { stretch: this.stretch, at: this.line.last }); return this; }
@@ -53,9 +53,8 @@ export class Chapter10 {
   }
   act(what, f = {}) {
     if (what !== 'line' || this.mission === 'end' || this.done !== null) return false; const did = this.line.use(f.i); if (!did) return false;
-    this.emit({ hook: 'hooked', free: 'freed', loose: 'loose' }[did], { i: f.i });
+    this.emit({ hook: 'hooked', loose: 'loose' }[did], { i: f.i });
     if (did === 'hook') { const s = f.i >= STARTS[2] ? 2 : f.i > TEAR ? 1 : f.i >= STARTS[1] ? 1 : 0; if (s > this.stretch) { this.stretch = s; this.emit('stretch', { n: s }); if (s === 2) this.hint('shelter', 'The front of the station is burning. Stay on this side, close to the hull.'); } }
-    if (this.line.at === LAST && this.line.on.length === 1) { this.done = 0; this.emit('there'); }
     return true;
   }
 }

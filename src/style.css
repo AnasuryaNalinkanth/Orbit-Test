@@ -16,7 +16,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .card.on { opacity: 1; }
 .card h3 { margin: 0 0 6px; font-weight: 500; font-size: 15px; letter-spacing: 0.03em; }
 .card p { margin: 0; color: #c3ced8; }
-.toast { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); max-width: 640px; text-align: center; padding: 8px 14px; background: rgba(8, 12, 18, 0.6); opacity: 0; transition: opacity 0.4s; font: 13px/1.5 "Segoe UI", system-ui, sans-serif; }
+.toast { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); max-width: 640px; text-align: center; padding: 8px 14px; background: rgba(6, 9, 14, 0.74); border-radius: 4px; opacity: 0; transition: opacity 0.4s; font: 17px/1.5 "Segoe UI", system-ui, sans-serif; }
 .toast.on { opacity: 1; }
 #help { position: absolute; left: 24px; top: 24px; font: 12px/1.6 "Segoe UI", system-ui, sans-serif; color: rgba(220, 228, 236, 0.75); background: rgba(0,0,0,0.35); padding: 10px 14px; pointer-events: none; transition: opacity 0.6s; }
 #help.off { opacity: 0; }
@@ -46,7 +46,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .mixer input { accent-color: #9fc6ee; }
 
 .goal { position: absolute; left: 50%; top: 13%; transform: translateX(-50%); font: 300 26px/1.4 "Segoe UI", system-ui, sans-serif; color: #f4f7fa; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); opacity: 0; transition: opacity 0.9s; white-space: nowrap; }
-.caption { position: absolute; left: 50%; bottom: 164px; transform: translateX(-50%); padding: 3px 12px; font: italic 14px/1.5 "Segoe UI", system-ui, sans-serif; color: #d6dee6; background: rgba(8, 12, 18, 0.5); opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
+.caption { position: absolute; left: 50%; bottom: 164px; transform: translateX(-50%); padding: 5px 16px; font: italic 18px/1.5 "Segoe UI", system-ui, sans-serif; color: #eef3f7; background: rgba(6, 9, 14, 0.74); border-radius: 4px; opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
 .ended { position: absolute; left: 50%; top: 13%; transform: translateX(-50%); text-align: center; font: 300 26px/1.5 "Segoe UI", system-ui, sans-serif; color: #f4f7fa; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); opacity: 0; transition: opacity 2s; }
 .ended b { display: block; font-weight: 400; } .ended span { font-size: 16px; opacity: 0.8; }
 .goal.on, .caption.on, .ended.on { opacity: 1; }
@@ -71,7 +71,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .mask line { stroke: #f2f4f2; stroke-width: 3.4; stroke-linecap: round; }
 .mask text { fill: #e8eeea; font: 700 21px "Segoe UI", system-ui, sans-serif; text-anchor: middle; } .mask.late text { fill: #ff6a4d; }
 
-.suitclock { position: absolute; left: calc(50% - 60px); bottom: 8px; width: 120px; height: 48px; line-height: 48px !important; text-align: center; contain: strict; will-change: transform, opacity; /* its own small layer: a new number each second must not repaint the whole screen */ font: 500 19px/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0.06em; color: #ffb45e; text-shadow: 0 0 9px rgba(255, 150, 60, 0.55); opacity: 0; transition: opacity 0.6s; }
+.suitclock { position: absolute; left: calc(50% - 130px); top: 14px; width: 260px; height: 62px; text-align: center; contain: strict; will-change: transform, opacity; /* its own small layer: a new number each second must not repaint the whole screen */ font: 600 30px/1.1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0.06em; color: #ffb45e; text-shadow: 0 0 9px rgba(255, 150, 60, 0.55); opacity: 0; transition: opacity 0.6s; }
 .suitclock.on { opacity: 0.85; }
 
 /* his heart rate, when something happens */
@@ -112,3 +112,9 @@ body:has(#gate:not(.off)) #hud { visibility: hidden; }
 .chapters summary:hover, .chapters summary:focus-visible { background: rgba(48, 72, 98, 0.6); opacity: 1; outline: none; }
 .chapters > div { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; }
 .menu .chapters button { display: flex; gap: 10px; align-items: baseline; padding: 7px 12px; }
+.suitclock::before { content: 'Until the station breaks up'; display: block; font: 500 13px/1.5 "Segoe UI", system-ui, sans-serif; letter-spacing: 0; color: #ffd9a8; }
+.suitclock.low { color: #ff6a4d; animation: low 1s ease-in-out infinite; } @keyframes low { 50% { opacity: 0.45; } }
+.clue.on.soft { opacity: 0.8; } .clue.soft i { width: 34px; height: 34px; left: -19px; top: -19px; border-width: 2px; } .clue.soft span { top: 24px; }
+.meter { position: absolute; left: calc(50% - 150px); bottom: 118px; width: 300px; padding: 9px 14px 12px; box-sizing: border-box; background: rgba(6, 9, 14, 0.74); border-radius: 6px; color: #eef4f8; font: 400 16px/1.4 "Segoe UI", system-ui, sans-serif; opacity: 0; transition: opacity 0.5s; pointer-events: none; }
+.meter.on { opacity: 1; } .meter b { float: right; font-weight: 600; font-variant-numeric: tabular-nums; } .meter i { display: block; clear: both; height: 6px; margin-top: 7px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); overflow: hidden; } .meter u { display: block; height: 100%; background: #8fd0ff; transform-origin: 0 50%; }
+@media (prefers-reduced-motion: reduce) { .suitclock.low { animation: none; } }

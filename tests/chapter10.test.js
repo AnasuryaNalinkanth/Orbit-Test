@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { Chapter10, LAST, LOST, STARTS, TEAR } from '../src/story/chapter10.js';
+import { SWAP } from '../src/story/chapter9.js';
 
 const run = (c, s, f = {}) => { const out = []; for (let t = 0; t < s; t += 0.05) { c.update(0.05, f); out.push(...c.events.splice(0)); } return out; }, types = (e) => e.map((x) => x.type);
-const step = (c, i) => { expect(c.act('line', { i: i + 1 })).toBe(true); expect(c.act('line', { i })).toBe(true); };
+const step = (c, i) => { expect(c.act('line', { i: i + 1 })).toBe(true); run(c, SWAP + 0.1, { grip: true, dark: c.dusk !== null }); };
 const toTear = () => { const c = new Chapter10(); for (let i = 0; i < TEAR; i++) step(c, i); return c; };
 const toGlow = () => { const c = toTear(); c.act('line', { i: TEAR }); c.act('line', { i: TEAR + 1 }); step(c, TEAR + 1); run(c, 20, { dark: true, grip: true }); return c; };
 
 describe('chapter 10', () => {
   it('opens with its goal and hooks forward one place at a time', () => {
     const c = new Chapter10(); expect(c.events[0]).toMatchObject({ type: 'mission', goal: 'Reach the pod.' });
-    expect(c.act('line', { i: 2 })).toBe(false); expect(c.act('line', { i: 1 })).toBe(true); expect(c.act('line', { i: 2 })).toBe(false); expect(c.act('line', { i: 0 })).toBe(true); expect(c.line.on).toEqual([1]);
+    expect(c.act('line', { i: 2 })).toBe(false); expect(c.act('line', { i: 1 })).toBe(true); expect(c.act('line', { i: 2 })).toBe(false); expect(c.act('line', { i: 0 })).toBe(false); expect(types(run(c, SWAP + 0.1))).toContain('freed'); expect(c.line.on).toEqual([1]); expect(c.act('line', { i: 0 })).toBe(false);
   });
   it('never lets go of the only hook, except at the tear', () => {
     const c = new Chapter10(); expect(c.act('line', { i: 0 })).toBe(false); const d = toTear(); expect(d.act('line', { i: TEAR + 1 })).toBe(false); expect(d.act('line', { i: TEAR })).toBe(true); expect(d.line.on).toEqual([]); expect(d.act('line', { i: TEAR + 1 })).toBe(true); expect(d.line.on).toEqual([TEAR + 1]);

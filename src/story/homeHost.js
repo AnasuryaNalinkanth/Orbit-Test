@@ -25,6 +25,11 @@ export class HomeHost {
   end() {
     const h = this.host; this.props.root.visible = this.land.root.visible = false; SORE.value = 0; h.spacewalk.bare = false; h.podProps.overSuit.visible = false; if (this.lid) this.neck(false); if (!this.on) return; this.on = false; this.ch = null; this.dark = 0; if (h.body) { h.body.sit = h.body.act = null; h.body.setSuit(false); } h.player.locked = null; h.player.eyeOffset.set(0, 0, 0); h.beam.intensity = 0; h.setFov(72); this.zoom = 0; h.pod.sit(false); if (h.body) h.body.sit = null; for (const { o, seen } of this.gone ?? []) o.visible = seen; this.gone = null; for (const l of Object.values(this.loops ?? {})) l?.stop(); this.loops = null;
   }
+  /** The next step, for the list and the marker (objectives.js). */
+  get guide() {
+    const c = this.ch; if (!c || c.mission === 'end') return null; if (c.sat === null) return { goal: 'Strap in.', v: this.items[0].v }; if (c.seated && c.run === null) return { goal: 'Press ENGINE, beside the hand control.', v: ENGINE };
+    return c.steering ? { goal: 'W A S D: keep the dot in the middle.', v: null, meter: { label: 'Until the heat fades', p: (c.run - T.steer) / (T.fade - T.steer), text: `${Math.ceil(T.fade - c.run)} s` } } : null;
+  }
   drain() { for (const e of this.ch.events.splice(0)) this.event(e); }
   belt() { const h = this.host; h.pod.sit(true); h.podProps.done.visible = false; h.podProps.overSuit.visible = true; }
   use(id) { if (!this.ch.act(id)) return; this.host.interaction.toast.classList.remove('on'); this.drain(); }
@@ -46,7 +51,7 @@ export class HomeHost {
     if (e.type === 'fire') { this.press = { t: 0 }; a.speak('Harmony, go.'); h.later(() => { a.play('click', ENGINE.toArray()); }, 0.74); h.later(() => { if (this.on) { a.once('groan-1', [15.9, 0, 0], 0.35); this.kick = 0.45; h.sound('The engine pushes him into the seat'); } }, 1.0); h.goal.classList.remove('on'); }
     if (e.type === 'cutoff') { a.play('bump', null, 0.8); h.sound('The engine stops'); }
     if (e.type === 'glow') h.sound('A whisper along the hull');
-    if (e.type === 'steer') { h.ch.goalText = 'Keep the shield to the heat.'; h.showGoal(); say('Use W A S D to keep the dot in the middle.', 7000); }
+    if (e.type === 'steer') { say('The heat turns the pod. Hold it straight until it fades.', 6000); }
     if (e.type === 'alarm') { this.beeps = 0; h.sound('The pod’s alarm'); } if (e.type === 'lost') this.back();
     if (e.type === 'roar') h.sound('The whisper has become a roar'); if (e.type === 'fading') { h.goal.classList.remove('on'); h.ch.goalText = ''; h.sound('The roar fades'); }
     if (e.type === 'tug') { this.kick = 1.1 - 0.15 * e.n; this.jerk = 1; a.play('blast-door'); a.once('blast-door', [14.0, 0, 0], 0.75); a.play('bump', null, 1.6); a.once(`strap-${e.n}`, SEAT.toArray(), 0.5); h.sound(['A parachute opens', 'The second', 'The third'][e.n - 1]); }

@@ -1,7 +1,7 @@
 // Puts chapter 10 into the game: the climb along the outside, the line, dusk, the burning front edge. Rules: chapter10.js.
 import * as THREE from 'three';
 import { tetherLimit } from '../sim/tether.js';
-import { Chapter10, LAST, LINE, STARTS, FLOOR } from './chapter10.js';
+import { Chapter10, LAST, LINE, STARTS, FLOOR, TEAR } from './chapter10.js';
 import { GONE, HOLDS, N, PLACES, on as onHull } from './walkProps.js';
 
 const V = (...a) => new THREE.Vector3(...a), clamp = THREE.MathUtils.clamp, damp = (k, dt) => 1 - Math.exp(-k * dt), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -14,7 +14,7 @@ const BACK = [[[-7.2, 0.1, 6.6], [-7, 0.4, 9]], [onHull(-2.75, 0.05, 2.75).toArr
 export class WalkHost {
   constructor(host, props) {
     this.host = host; this.props = props; this.on = false; this.kick = 0; this.sun = HIGH; this.dark = 0;
-    const line = (i) => { const it = { kind: 'story', id: `place-${i}`, v: PLACES[i][0], label: 'Safety line', act: () => this.use(i), on: () => this.on && !this.host.gap?.on && this.ch.done === null && (i === 0 || this.host.outside()) && !!this.ch.line.can(i) }; Object.defineProperty(it, 'reach', { get: () => (this.ch?.line.can(i) === 'free' ? 4 : 2.2) }); /* a tug on the line opens the hook behind him */ Object.defineProperty(it, 'verb', { get: () => ({ hook: 'hook on', free: 'let go of this hook', loose: 'let go' })[this.ch?.line.can(i)] ?? '' }); return it; };
+    const line = (i) => { const it = { kind: 'story', id: `place-${i}`, v: PLACES[i][0], label: 'Safety line', act: () => this.use(i), on: () => this.on && !this.host.gap?.on && this.ch.done === null && (i === 0 || this.host.outside()) && !!this.ch.line.can(i) }; it.reach = 2.2; Object.defineProperty(it, 'verb', { get: () => ({ hook: 'hook on', loose: 'let go of the line' })[this.ch?.line.can(i)] ?? '' }); return it; };
     this.items = PLACES.map((_, i) => line(i));
   }
   begin(at = '10.1') {
@@ -24,6 +24,12 @@ export class WalkHost {
   end() {
     const h = this.host, G = h.glove; this.props.tear(false); this.props.update(0, 0, h.camera.position); if (!this.on) return; this.on = false; this.ch = null; this.dark = 0; h.spacewalk.power = 9; G.walking = false; this.rails(false); this.hum?.level(0); h.player.eyeOffset.set(0, 0, 0); for (const p of this.props.parts) { p.t = null; p.g.visible = false; }
     for (const o of [...G.lines.map((l) => l.cord.mesh), ...G.props.hooks]) { o.visible = false; G.props.root.add(o); } for (const l of G.lines) l.cord.mesh.material = G.props.cord; if (h.outside()) h.setEva(false); h.spacewalk.lampOn = false;
+  }
+  /** The next step, for the list and the marker (objectives.js). */
+  get guide() {
+    const c = this.ch; if (!c || c.mission === 'end' || c.done !== null) return null; const L = c.line, at = (i) => PLACES[Math.min(LAST, i)][0];
+    if (!L.on.length) return { goal: 'Climb across the torn hull and hook on.', v: at(TEAR + 1) }; if (L.on.length === 1 && L.at === TEAR) return { goal: 'Let go of the line. It is too short to cross.', v: at(TEAR) };
+    return { goal: L.at === 0 ? 'Go out and hook on to the first ring.' : L.at < TEAR ? 'Climb from ring to ring.' : 'Follow the rings to the pod.', v: at(L.at + 1) };
   }
   /** Asked for once, from chapter 9 on. */
   warm() { if (this.warmed) return; this.warmed = true; this.host.warmOutside(); }

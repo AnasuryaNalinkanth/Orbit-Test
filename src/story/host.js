@@ -117,7 +117,7 @@ export class StoryHost {
   sound(text, p = null) {
     if (!this.settings.captions) return; let arrow = '';
     if (p) { const d = V().copy(p).sub(this.camera.position).applyQuaternion(this.camera.quaternion.clone().invert()); arrow = d.z < 0 && Math.abs(d.x) < -d.z * 0.7 ? '' : d.x < 0 ? '← ' : '→ '; }
-    this.caption.textContent = `${arrow}${text}`; this.caption.classList.add('on'); this.captionLeft = 4;
+    this.caption.textContent = `${arrow}${text}`; this.caption.classList.add('on'); this.captionLeft = Math.min(9, Math.max(5, 3 + text.length * 0.09));
   }
 
   on(e) {

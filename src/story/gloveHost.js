@@ -31,7 +31,12 @@ export class GloveHost {
       item({ id: 'inner', v: this.handle, label: 'Inner hatch', verb: 'pull it shut', act: () => this.use('inner'), on: at((c) => c.suited && !c.inner && c.hooks.on.length === 1 && c.hooks.at === 1 && host.player.pos.z > LOCK) }),
       item({ id: 'outer', v: OUTER, label: 'Outer hatch', verb: 'open', act: () => this.use('outer'), on: at((c) => c.inner && c.air === 0 && c.hooks.at === 2 && c.hooks.on.length === 1 && c.outer === null) }),
     ];
-    for (const i of [0, 1, 2]) Object.defineProperty(this.items.find((o) => o.id === `line-${i}`), 'verb', { get: () => (this.ch?.hooks?.can(i) === 'free' ? 'let go of this hook' : 'hook on') });
+    for (const i of [0, 1, 2]) Object.defineProperty(this.items.find((o) => o.id === `line-${i}`), 'verb', { get: () => 'hook on' });
+  }
+  /** The next step, for the list and the marker (objectives.js). */
+  get guide() {
+    const c = this.ch, k = c?.step; if (!k) return null; const meter = c.inner ? { label: 'Airlock pressure', p: c.air, text: c.air > 0 ? `${Math.ceil(101 * c.air)} kPa` : 'Empty' } : null;
+    return { in: { goal: 'Go through the hatch and hook your line inside.', v: RINGS[1] }, inner: { goal: 'Pull the inner hatch shut.', v: this.handle }, on: { goal: 'Hook your line beside the outer hatch.', v: RINGS[2], meter }, pump: { goal: 'Wait for the pump to empty the airlock.', v: null, meter }, outer: { goal: 'Open the outer hatch.', v: OUTER, meter } }[k];
   }
   /** Tomas is there for the whole story, whether or not Dev has come this far. */
   present(on) { const h = this.host; this.tomas.group.visible = this.props.root.visible = this.props.out.visible = on; if (on) { h.hanging.hang(0, false); h.floating.items.forEach((it, i) => { const o = i * 16, S = h.floating.state; if (!it.story && Math.abs(S[o] + 7.2) < 1.1 && S[o + 2] > 1.6 && S[o + 2] < 5) h.floating.put(i, [-7.75, -0.55, 6.1 + 0.25 * (i % 3)]); }); } h.hanging.hang(1, !on); const H = this.hoses ??= ['a', 'b'].map((n) => h.scene.getObjectByName(`hose-suit-${n}`)); H[0].visible = !on; H[1].visible = true; if (on && !this.on) this.tomas.set({}); }
@@ -73,7 +78,7 @@ export class GloveHost {
     // the inner hatch swings from the wall of the crew lock across the way they came
     this.swing += ((c.inner ? 1 : 0) - this.swing) * damp(3.4, dt); const D = this.props.inner; D.rotation.y = 0.03 - Math.PI + (Math.PI / 2 - 0.03) * this.swing; /* the leaf lies along its own -z */ D.updateMatrixWorld(); this.handle.set(0, 0, -0.97).applyMatrix4(D.matrixWorld);
     this.look(dt); if (this.hand) this.take(dt); if (this.lead) this.dressing(dt); this.tie(dt);
-    const left = h.pass.ch.left, show = c.suited && !!h.spacewalk.helmet; this.clockView.classList.toggle('on', show); if (show) { const s = Math.ceil(left), t = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; if (t !== this.told) this.clockView.textContent = this.told = t; }
+    const left = h.pass.ch.left, show = c.suited && !!h.spacewalk.helmet; this.clockView.classList.toggle('on', show); if (show) { const s = Math.ceil(left), t = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; if (t !== this.told) this.clockView.textContent = this.told = t; this.clockView.classList.toggle('low', s < 120); }
   }
   /** Drawn once, unseen, as the chapter opens, so that the cut does not stop the picture: the blanket, and his own suit. */
   warm(now) { const T = this.tomas, M = this.host.body?.fig.meshes; if (now && !this.warming) { this.warming = { rest: T.rest.visible, own: ['suit', 'gloves'].filter((n) => M && !M[n].visible) }; T.rest.visible = true; for (const n of this.warming.own) M[n].visible = true; } else if (!now && this.warming) { T.rest.visible = this.warming.rest; for (const n of this.warming.own) M[n].visible = this.host.body.suit; this.warming = null; } }

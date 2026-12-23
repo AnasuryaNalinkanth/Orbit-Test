@@ -28,6 +28,12 @@ export class GapHost {
       item({ id: 'air-on', v: VALVE, label: 'Air valve', verb: 'open', act: () => this.use('valve'), on: at((c) => c.phase === 'valve') }),
     ];
   }
+  /** The next step, for the list and the marker (objectives.js). */
+  get guide() {
+    const c = this.ch; if (!c || c.mission === 'end') return null;
+    if (c.mission === '11.1') return c.strut === null ? { goal: 'Pull the bent strut off hook 7.', v: ring(13.40, 1.07) } : c.socket === null ? { goal: 'Fit the socket to the bolt.', v: BOLT } : { goal: 'Hold E to turn the bolt. Ease off before it slips.', v: null };
+    return { line: { goal: 'Unhook your safety line.', v: this.clip }, push: { goal: 'Look at the pod and press Space.', v: this.pod(HANG) }, flight: { goal: 'Hold the right mouse button to catch the pod.', v: this.pod(HANG) }, rail: { goal: 'Go in through the side hatch.', v: this.hatchAt }, hatch: { goal: 'Pull the hatch shut.', v: SIDE }, valve: { goal: 'Open the air valve.', v: VALVE }, air: { goal: 'Let the air back in.', v: null, meter: { label: 'Air in the pod', p: c.air, text: `${Math.round(100 * c.air)} %` } } }[c.phase] ?? null;
+  }
   /** Air in the pod for the sound, or null where this chapter has no say. */
   get pressure() { return this.on && !this.host.outside() ? this.ch.air : null; }
   begin(at = '11.1') {
@@ -84,7 +90,7 @@ export class GapHost {
   update(dt) {
     if (!this.on) return; const h = this.host, c = this.ch, P = this.props, pl = h.player, eye = h.camera.position, keys = pl.keys, t = h.time, grip = pl.mouse.right || keys.has('KeyF');
     this.holding = c.mission === '11.1' && c.socket >= T.fit && h.interaction.task([BOLT], 0.13, c.angle / TURNS, h.settings.pressOnce).on;
-    const push = c.phase === 'push' && (keys.has('Space') || keys.has('KeyW')); if (push && !this.pushed) { const to = this.pod(HANG).sub(pl.pos), d = V(0, 0, -1).applyQuaternion(pl.quat); this.use('push', { aim: THREE.MathUtils.radToDeg(to.angleTo(d)) }); } this.pushed = push || (c.phase === 'line' && (keys.has('Space') || keys.has('KeyW')));
+    const push = c.phase === 'push' && (keys.has('Space') || keys.has('KeyW')); if (push && !this.pushed) { const to = this.pod(HANG).sub(pl.pos), d = V(0, 0, -1).applyQuaternion(pl.quat); const aim = THREE.MathUtils.radToDeg(to.angleTo(d)); if (aim > 38) h.interaction.notify('Turn to face the pod first.', 2500); else this.use('push', { aim: 0 }); } this.pushed = push || (c.phase === 'line' && (keys.has('Space') || keys.has('KeyW')));
     c.update(dt, { holding: this.holding, grip }); this.drain(); if (!this.on) return;
 
     if (c.mission !== '11.1') { if (this.fled) this.gap += 0.6 * dt; else { const g = ahead(c.loose, c.left); this.gap = this.home ? g : Math.max(g, this.gap); } this.shift(); }

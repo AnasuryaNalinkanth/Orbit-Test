@@ -252,7 +252,9 @@ async function main() {
       audio.ctx?.[on ? 'resume' : 'suspend']();
       if (on) gate.classList.add('off'); else showGate('Paused', 'Click to continue.');
     });
-    addEventListener('blur', () => { player.keys.clear(); player.charging = false; });
+    // Windows holds the mouse inside the page while it is captured, so let go of it whenever this is no longer the window in use
+    const letGo = () => { player.keys.clear(); player.charging = false; if (document.pointerLockElement) document.exitPointerLock(); };
+    addEventListener('blur', letGo); addEventListener('pagehide', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
   }
 
   // every lit part receives shadows, or the sun would shine on it straight through the hull
