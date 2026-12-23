@@ -144,3 +144,15 @@ Milliseconds per frame, median / 95%: under the hatch 8.0 / 9.3, seated 8.2 / 11
 - The search for a pose now stops scoring a pose once it has lost, and asks about neck, chest and waist once instead of four times.
 - `dev/cpu.mjs <mission> <x,y,z>` profiles the processor at one spot; `dev/lab-cost.mjs` hides one thing at a time.
 - Still there: single stops of 0.3 to 0.4 s, about five seconds after loading and on entering Unity.
+
+## Memory (2026-12-23, chapter 4, Windows' own count of the browser's processes)
+
+| | page | graphics process | together |
+|---|---|---|---|
+| before | 2.4 GB | 4.6 GB | 7.0 GB |
+| after | 1.45 GB | 4.3 GB | 5.8 GB |
+
+The page died twice in test runs when the PC had little memory left (it has 16 GB, and other programs were open). It is not a leak: the numbers stay level. Low memory is the likely reason, not a proven one.
+- `src/render/lighten.js` gives back the page's copy of big fixed shapes and of pictures once they are on the graphics card. Anything that reads a shape after loading has to be in its `keep` list, or have `userData.live`; otherwise it throws and says so.
+- The pool of sharp Earth tiles holds 13, not 20: at 420 km at most 12 are in view at any latitude the station reaches.
+- `node dev/memory.mjs [mission]` lists textures, buffers and shapes by size. Largest left: Earth tiles 256 MB, the 8192-wide maps 358 MB, the ray tree 217 MB in the page and on the card.

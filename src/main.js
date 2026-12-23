@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Renderer, GLASS_LAYER } from './render/renderer.js';
 import { loadTextures } from './render/textures.js';
+import { lighten } from './render/lighten.js';
 import { createNoiseVolume } from './render/glsl.js';
 import { createEarth } from './render/earth.js';
 import { createSky } from './render/sky.js';
@@ -272,6 +273,7 @@ async function main() {
   const hud = document.getElementById('hud');
   if (params.has('nohud')) hud.style.display = 'none';
   hud.insertAdjacentHTML('afterbegin', '<div id="crosshair"></div><div id="zone"></div><div id="prof"></div><div id="help"><b>W A S D R C</b> move hand-over-hand near surfaces · <b>hold Space</b> brace, release to push off · <b>right mouse</b> grip a handrail · <b>Z X</b> roll<br><b>E</b> use / inspect · <b>click</b> take or let go of floating objects · <b>G</b> show the way to Earth, or name the place you see · <b>[ ]</b> time warp · <b>H</b> hide help · <b>F3</b> profiler</div>');
+  api.solid?.ready?.then(() => { api.givenBack = lighten(R.gl, R.scene, Object.values(tex), [landProps.root, ...floating.items.map((f) => f.object)]); }); // after everything that reads shapes
   const zoneEl = document.getElementById('zone'), profEl = document.getElementById('prof');
   zoneEl.textContent = '';
   let showProf = params.has('prof');
