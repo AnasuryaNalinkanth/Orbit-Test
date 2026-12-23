@@ -58,6 +58,7 @@ import { Screens } from './game/screens.js';
 import { createSystems, stepSystems, commsCoverage } from './sim/systems.js';
 
 const params = new URLSearchParams(location.search);
+{ const m = params.get('mission'); if (/^\d{1,2}\.\d$/.test(m ?? '')) { try { localStorage.setItem('story', m); } catch { /* not remembered */ } params.delete('mission'); history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : '')); } } // a link straight to a mission: it becomes the checkpoint once
 const quality = pickQuality(params);
 const canvas = document.getElementById('view');
 const loadingText = document.getElementById('loading-text');
