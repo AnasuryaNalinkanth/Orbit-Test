@@ -54,17 +54,17 @@ const SKIN_GLSL = /* glsl */ `
   float gNail, gPlates, gBlood; uniform float uWet, uDried, uSore; float gWet;
 `;
 /** Woven or knitted cloth: thread relief that fades with distance, uneven dye, fuzz lit from the side. */
-/** How many times he has been burned: scorch marks on the shirt. */
-export const SCORCH = { value: 0 };
+/** How many times the cold jet has caught him: frost on the shirt. */
+export const CHILL = { value: 0 };
 function clothShader(s, kind) {
-  if (kind === 'knit') s.uniforms.uScorch = SCORCH;
+  if (kind === 'knit') s.uniforms.uChill = CHILL;
   s.fragmentShader = s.fragmentShader.replace('void main() {', SKIN_GLSL.split('float gNail')[0] + `
-  uniform float uScorch;
+  uniform float uChill;
   float weave(vec2 p) { ${{ twill: 'float d = p.x + p.y * 0.8; return (0.5 + 0.5 * sin(d * 5236.0)) * (0.75 + 0.25 * sin(p.y * 9000.0));', knit: 'vec2 q = p * vec2(780.0, 620.0); float v = abs(fract(q.x) - 0.5); return 0.5 + 0.5 * cos(6.2832 * (q.y + v * 0.9)) * smoothstep(0.5, 0.36, v);' }[kind]} }
   void main() {`)
-    .replace('#include <roughnessmap_fragment>', `{ float n = sNoise(vRest * 26.0) * 0.6 + sNoise(vRest * 190.0) * 0.4; diffuseColor.rgb *= 0.90 + 0.20 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.10 * n);${kind === 'knit' ? ` // brown at the edge, black and stiff inside
-    if (uScorch > 0.5) { float b = 1.0, w = 0.030 * sNoise(vRest * 90.0) + 0.012 * sNoise(vRest * 320.0); b = min(b, length((vRest - vec3(0.300, -0.345, 0.075)) * vec3(1.0, 1.0, 0.8)) + w); if (uScorch > 1.5) b = min(b, length(vRest - vec3(-0.318, -0.372, 0.055)) + w); if (uScorch > 2.5) b = min(b, length(vRest - vec3(0.13, -0.56, 0.0)) + w);
-      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.30, 0.22), 1.0 - smoothstep(0.050, 0.072, b)); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.10, 0.09, 0.09), 1.0 - smoothstep(0.034, 0.050, b)); }` : ''} }
+    .replace('#include <roughnessmap_fragment>', `{ float n = sNoise(vRest * 26.0) * 0.6 + sNoise(vRest * 190.0) * 0.4; diffuseColor.rgb *= 0.90 + 0.20 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.10 * n);${kind === 'knit' ? ` // white and stiff where the cold jet caught it
+    if (uChill > 0.5) { float b = 1.0, w = 0.030 * sNoise(vRest * 90.0) + 0.012 * sNoise(vRest * 320.0); b = min(b, length((vRest - vec3(0.300, -0.345, 0.075)) * vec3(1.0, 1.0, 0.8)) + w); if (uChill > 1.5) b = min(b, length(vRest - vec3(-0.318, -0.372, 0.055)) + w); if (uChill > 2.5) b = min(b, length(vRest - vec3(0.13, -0.56, 0.0)) + w);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.81, 0.86), (1.0 - smoothstep(0.034, 0.078, b)) * (0.55 + 0.45 * n)); }` : ''} }
   #include <roughnessmap_fragment>`)
     .replace('#include <lights_physical_fragment>', `{
     vec3 rx = dFdx(vRest), ry = dFdy(vRest), a = abs(cross(rx, ry)); vec2 q = a.x > a.y && a.x > a.z ? vRest.zy : a.y > a.z ? vRest.xz : vRest.xy;
@@ -141,7 +141,7 @@ export function tinted(material) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint; varying vec3 vRest;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 4.0 * vTint.rgb * vTint.rgb;');
     if (['skin', 'face'].includes(material.userData.kind)) { // someone else's skin has none of Dev's blood; on a face the fourth tint channel marks hair, not nails
       s.uniforms.uWet = material.userData.wet ?? WET; s.uniforms.uDried = DRIED; s.uniforms.uSore = material.userData.wet ? { value: 0 } : SORE; skinShader(s); if (material.userData.pale) s.fragmentShader = s.fragmentShader.replace('// a paler band where', 'gBlood *= 0.25; { float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l * vec3(1.06, 0.99, 0.90), 0.55) * 1.12; } // no blood moving under it any more\n    // a paler band where').replace('vec3( 0.42, 0.16, 0.08 )', 'vec3( 0.30, 0.18, 0.12 )'); if (material.userData.kind === 'face') s.fragmentShader = s.fragmentShader.replace('gNail = smoothstep(0.35, 0.65, vTint.a);', 'gNail = 0.0;').replace('#include <lights_physical_fragment>', 'roughnessFactor = mix(roughnessFactor, 0.5, vTint.a);\n#include <lights_physical_fragment>'); }
-    if (['twill', 'knit'].includes(material.userData.kind)) { clothShader(s, material.userData.kind); if (material.userData.unburnt) s.uniforms.uScorch = { value: 0 }; }
+    if (['twill', 'knit'].includes(material.userData.kind)) { clothShader(s, material.userData.kind); if (material.userData.unburnt) s.uniforms.uChill = { value: 0 }; }
     if (material.userData.kind === 'metalMask') s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n#ifdef EXTERIOR\nuniform float uSuitFill;\n#endif')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef EXTERIOR\ntotalEmissiveRadiance += diffuseColor.rgb * uSuitFill;\n#endif').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nfloat gRub = 1.0 - smoothstep(0.1, 0.3, abs(vTint.a - 0.5)); metalnessFactor = smoothstep(0.78, 0.95, vTint.a); roughnessFactor = mix(mix(roughnessFactor, 0.44, gRub), 0.32, metalnessFactor);'); // 0.5 marks rubber, 1 bare metal
   };

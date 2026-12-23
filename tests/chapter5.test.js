@@ -10,7 +10,7 @@ describe('chapter 5', () => {
   });
   it('plays once in order, then counts down from 88:00 until the screen is read', () => {
     const c = new Chapter5(), e = types(run(c, 72, { rail: true })); expect(e.filter((x) => ['pencil', 'bang', 'quiet', 'count'].includes(x))).toEqual(['pencil', 'bang', 'quiet', 'count']); expect(e.filter((x) => x === 'shake').length).toBe(3); expect(e).not.toContain('hint');
-    expect(c.mission).toBe('5.1'); expect(c.left).toBeLessThan(NEXT_PASS); expect(c.left).toBeGreaterThan(NEXT_PASS - 4); run(c, 3, { looks: true }); expect(c.mission).toBe('end'); const was = c.left; run(c, 1, { rate: 10 }); expect(was - c.left).toBeCloseTo(10, 0);
+    expect(c.mission).toBe('5.1'); expect(c.left).toBeLessThan(NEXT_PASS); expect(c.left).toBeGreaterThan(NEXT_PASS - 4); run(c, 3, { looks: true }); expect(c.mission).toBe('end'); const was = c.left; run(c, 1); expect(was - c.left).toBeCloseTo(1, 0);
   });
   it('starts the pass again after two hits, not one, and one blow counts once', () => {
     const c = new Chapter5(); run(c, 22); expect(c.hit('unit')).toBe(true); expect(c.hit('unit')).toBe(false); run(c, 2); expect(c.hit('wall')).toBe(true); expect(types(c.events)).toContain('down'); expect(c.pull).toBe(0); expect(types(run(c, 1.3))).toContain('again'); expect(c.t).toBeLessThan(PASS.back + 1); expect(c.hits).toBe(0); expect(types(run(c, 60)).filter((x) => x === 'shake').length).toBe(3);

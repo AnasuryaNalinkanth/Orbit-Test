@@ -2,9 +2,9 @@
 // Script: MISSIONS.md, missions 7.1 and 7.2.
 export const MISSIONS = ['7.1', '7.2', 'end'];
 const GOALS = { 7.1: 'Undock.', 7.2: 'Ask the pod what happened to hook 7.' }, LAST = 'Unlatch the side hatch, so it opens from outside.';
-export const BAD = 6, HOOKS = 12, STEP = 0.27, REPLAY = 9;
-/** The pod's own recording, in seconds: nine of them, like the run itself. */
-export const LINES = [[0.35, 'Mei', 'One. Two. There goes Neptune. Four.'], [3.9, 'Tomas', 'What is that?'], [4.9, 'Mei', 'That’s Planet Nine. That’s really it.'], [6.7, 'Ines', 'Then why has it got stars in it?']];
+export const BAD = 6, HOOKS = 12, STEP = 0.27, REPLAY = 13;
+/** The pod's own recording, in seconds. The run itself is the last nine. */
+export const LINES = [[0.35, 'Mei', 'Nine seconds for us, six days for everyone else.'], [4.2, 'Mei', 'One. Two. There goes Neptune. Four.'], [7.8, 'Tomas', 'What is that?'], [8.8, 'Mei', 'That’s Planet Nine. That’s really it.'], [10.6, 'Ines', 'Then why has it got stars in it?']];
 const T = { first: 0.6, stall: 0.6 + HOOKS * STEP + 0.5, over: 0.6 + HOOKS * STEP + 2.2, seven: 2.4, bent: REPLAY + 2.6, lever: 1.1, leave: 3.6, hint: 12 };
 
 export class Chapter7 {

@@ -59,6 +59,14 @@ export function solveArm(side, s, w, pole, stretch = 1) {
   return { elbow, wrist, upper: basis(u, hinge).multiply(REST[side].inv), fore: basis(f, hinge).multiply(REST[side].inv) };
 }
 
+/** How far, in degrees, a wrist is past what a person can do. S, elbow, wrist: the arm; q: the hand. The same rules as dev/wrist.js. */
+export function wristStrain(side, S, elbow, wrist, q) {
+  const e = side === 'L' ? -1 : 1, f = wrist.clone().sub(elbow).normalize(), fingers = V(0, 0, -1).applyQuaternion(q), palm = V(0, -1, 0).applyQuaternion(q), thumb = V(-e, 0, 0).applyQuaternion(q), deg = 180 / Math.PI, on = f.dot(fingers);
+  const bend = Math.atan2(-f.dot(palm), on) * deg, dev = Math.atan2(-f.dot(thumb), on) * deg, biceps = S.clone().sub(elbow); biceps.addScaledVector(f, -biceps.dot(f)).normalize();
+  const pn = palm.addScaledVector(f, -palm.dot(f)), turn = Math.atan2(pn.dot(biceps), pn.dot(V().crossVectors(biceps, f).multiplyScalar(e))) * deg, past = (x, lo, hi) => Math.max(0, x - hi, lo - x);
+  return past(bend, -62, 72) + 1.5 * past(dev, -32, 18) + (pn.length() > 0.3 ? past(turn, -82, 88) : 0);
+}
+
 export function createBodyMaterials(patch) {
   const std = (o, opt) => tinted(patch(new THREE.MeshPhysicalMaterial(o), { probes: true, smudge: 0, ...opt }));
   const cloth = (color, sheen, kind) => { const m = patch(new THREE.MeshPhysicalMaterial({ color, roughness: 0.88, sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color(sheen) }), { probes: true, smudge: 0, detailStrength: 0 }); m.userData.kind = kind; return tinted(m); };
@@ -262,6 +270,8 @@ export class Body {
     const near = h.mode === 'idle' || h.mode === 'item' ? 0 : 0.55 * h.dur, held = h.mode === 'rail' && this.player.vel.length() < 0.06 ? h.age - h.dur : 0; h.still = held > 0 ? (h.still ?? 0) + dt : 0;
     closeFingers(h.grip, GRIPS.relaxed, h.gripTo, h.age - near, h.still, this.time, h.e, dt);
     poseFingers(this.fig, h.s, h.grip.curl);
+    // a grip can be held from many sides: turn the hand about what it holds until the wrist is not bent sideways past its limit
+    { const ask = h.mode === 'act' || h.mode === 'plant' ? clamp(this.#sideways(h, S), -0.6, 0.6) : 0; h.yaw = (h.yaw ?? 0) + (ask - (h.yaw ?? 0)) * damp(8, dt); if (Math.abs(h.yaw) > 0.004) { const hold = V(0, -0.02, -0.095), at = hold.clone().applyQuaternion(h.q).add(h.p); h.q.multiply(Q().setFromAxisAngle(UP, h.yaw)); h.p.copy(at).sub(hold.applyQuaternion(h.q)); } }
     this.#keepOut(h, S, dt);
 
     // ---- arm
@@ -288,16 +298,21 @@ export class Body {
     bone['twist' + h.s].quaternion.copy(half); bone['hand' + h.s].quaternion.copy(inv(half).multiply(rel));
   }
 
+  /** How far to turn the hand about its back, in radians, to bring a sideways bend within limits. */
+  #sideways(h, S) {
+    const fore = h.elbow; if (!fore) return 0; const f = h.p.clone().sub(fore).normalize(), thumb = V(-h.e, 0, 0).applyQuaternion(h.q), on = f.dot(V(0, 0, -1).applyQuaternion(h.q)); if (on < 0.15) return 0;
+    const dev = Math.atan2(-f.dot(thumb), on) * 180 / Math.PI, past = dev > 18 ? dev - 16 : dev < -32 ? dev + 30 : 0; return -past * h.e * Math.PI / 180;
+  }
   /** The arm to the hand, with the elbow turned out of the way of anything it would pass through. */
   #elbow(h, S, pole, stretch, dt) {
     const W = this.touch, axis = h.p.clone().sub(S).normalize(), r = this.suit ? 0.085 : 0.058, at = (a) => solveArm(h.s, S, h.p, pole.clone().applyAxisAngle(axis, a), stretch), ray = (a, b) => { const d = b.clone().sub(a), l = d.length(); const t = W.raycast(a.toArray(), d.divideScalar(l).toArray(), l)?.t; return t === undefined || t >= l - 0.012 ? 0 : l - t; };
-    const eyes = this.camera.quaternion.clone().invert(); let best = null, low = Infinity, now = 0; for (const a of [h.swing, 0, 0.4, -0.4, 0.85, -0.85, 1.4, -1.4, 1.9]) {
+    const eyes = this.camera.quaternion.clone().invert(); let best = null, low = Infinity, now = 0; for (const a of [h.swing, 0, 0.4, -0.4, 0.85, -0.85, 1.4, -1.4, 1.9, -1.9]) {
       const p = at(a * h.e), drop = h.mode === 'act' && this.act.low ? Math.max(0, p.elbow.clone().sub(this.camera.position).applyQuaternion(eyes).y + this.act.low) * 5 : 0, on = (k) => p.elbow.clone().lerp(p.wrist, k); let c = ray(S, p.elbow) + ray(p.elbow, p.wrist); if (c < 1e-3) for (const [q, w] of [[S.clone().lerp(p.elbow, 0.6), 1], [p.elbow, 1], [on(0.35), 0.95], [on(0.75), 0.75]]) { const R = r * w, d = W.nearestSurface(q.toArray(), R).dist; if (d < R) c += (R - d) * 0.6; }
       if (best === null) now = c;
       const e = p.elbow.clone().sub(this.camera.position).applyQuaternion(eyes), face = e.z < 0.06 ? Math.max(0, 0.34 - e.length()) * 14 + (e.z < -0.05 && Math.abs(e.x) < -e.z && Math.abs(e.y) < -e.z ? 0.8 : 0) : 0; // not across the eyes
-      const score = c * (drop ? 20 : 60) + face + drop * 3 + 0.35 * Math.abs(a) + 0.3 * Math.abs(a - h.swing); if (score < low) { low = score; best = a; } if (a === 0 && c < 1e-3 && drop === 0 && Math.abs(h.swing) < 0.05) break; // the easy pose is free
+      const hurt = wristStrain(h.s, S, p.elbow, p.wrist, h.q), score = c * (drop ? 20 : 60) + face + drop * 3 + 0.03 * Math.min(hurt, 150) + 0.35 * Math.abs(a) + 0.3 * Math.abs(a - h.swing); if (score < low) { low = score; best = a; } if (a === 0 && c < 1e-3 && hurt < 1 && drop === 0 && Math.abs(h.swing) < 0.05) break; // the easy pose is free
     }
-    h.swing += (best - h.swing) * damp(now > 0.004 ? 28 : 9, dt); if (Math.abs(h.swing) < 1e-3) h.swing = 0; return at(h.swing * h.e);
+    h.swing += (best - h.swing) * damp(now > 0.004 ? 28 : 9, dt); if (Math.abs(h.swing) < 1e-3) h.swing = 0; const arm = at(h.swing * h.e); h.elbow = arm.elbow; return arm;
   }
   /** Points on the hand, in its own frame: palm, wrist, knuckles and the five fingertips as they are bent now. */
   #points(h) {

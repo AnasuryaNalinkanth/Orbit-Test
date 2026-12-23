@@ -122,15 +122,19 @@ From space, 85 to 90% of the light over open sea comes from the **air**, not the
 - Burning wreckage: dark panels with fire in front read as "on fire"; an even glow over the panel reads as orange card.
 - Everything loose is moved by one number (`weight(t)` in `chapter5.js`), used by the worker physics, the heavy units, the player and the camera tilt, so they always agree.
 
-## Two keys, and the explosion finishing (chapter 6)
+## The wrecked Lab (chapters 2 and 6)
 
-- **The hum is the sentence.** `src/audio/mei.js` makes a voice at normal speed (a throat pulse through four moving formants), then plays it at 0.17 of its speed: a 206 Hz voice becomes a 35 Hz machine. Speeding it back up over 12 seconds is the whole effect. `node dev/voice-look.mjs` draws it, so vowel shapes can be checked without ears.
+- **Nothing in the station is ever frozen or slowed.** The Lab is the aftermath of a tank that burst: things drift, slowly, for ever, and give way when they are pushed.
+- **Drift** is a slow wander round a home place plus a loose spring (`drift` in `burst.js`). The wander is what the eye reads as weightless; the spring brings pushed things back, so the way through never blocks for good. One number, `energy`, throws it all about in chapter 6.
+- **Vapour** is up to 220 soft quads, blended premultiplied so it can be white without glowing. Its brightness is set by hand: taking it from the room's red lamps turned cold gas pink.
+- **Frost needs real noise in three sizes** (patches, feathers, crystals). Products of sines look quilted.
+- **A crack** is straight pieces that change width, with two short branches. A smooth curve through the same points looks drawn on.
+- **A warning before every hazard**: one second of rising hiss and thin puffs, then the jet. The test checks the second is always there and that the jet crosses the low way in chapter 2 and clears it in chapter 6.
+- **Lamps**: one lamp lights the wreck from the hatch side; the story's point light sits in front of the tank, so the frost is the brightest thing in the room.
 - **A reach across two metres** needs the torso tilted 73 degrees and a pointed foot. Arm, trunk and leg only just cover it, so the eye's place was worked out from those lengths, not by trial. `body.reach` takes a torso turn and a foot place and solves the leg.
-- **Wide for the stretch, narrow for the headset**: 84 degrees, then 56. Both are eased, and only while the view is led.
-- **Dark on dark is invisible even dead centre.** The headset only read once a narrow, cool, soft light found it, against warm fire.
-- **Moving wreckage** keeps the same rail objects and changes their ends, so whoever is holding one is carried. Collision boxes are rebuilt only when pieces have moved 12 mm.
-- **Pace**: the explosion runs three times faster while the player is ahead of it, and never leaves less than a fifth of the time.
-- Measured at 1080p in the Lab with the clock racing: median 8 ms, 95% 15 ms, worst single frame about 40 ms. Loudest sample 0.60.
+- **Moving wreckage** keeps the same rail objects and changes their ends, so whoever is holding one is carried.
+- **Pace**: the tank's clock keeps up with a quick player, and never leaves less than a fifth of the time.
+- Close-ups: `node dev/wreck-shots.mjs outDir ["tank jet panel"]`.
 
 ## The pod, and a room with no air (chapters 7 and 8)
 

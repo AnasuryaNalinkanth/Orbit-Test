@@ -32,7 +32,7 @@ export class AirHost {
   begin(at = '8.1') {
     const h = this.host; this.ch = new Chapter8(at); this.on = true; this.props.root.visible = true; this.angle = this.want = 0; this.rush = null; this.kick = 0; this.hold = false; this.sat ??= h.grade.quad.material.uniforms.uSat.value; this.gust = 0; this.grey = this.thin();
     this.shown = new Map(h.burst.root.children.map((o) => [o, o.visible])); for (const o of h.burst.root.children) o.visible = o.name === 'meridian-ring'; // everything else has gone through the walls
-    this.kept ??= { rails: h.lab.o.rails.map((r) => r.a.y), boxes: h.lab.o.boxes }; for (const r of h.lab.o.rails) { r.a.y -= 200; r.b.y -= 200; } this.ring = obstacles(h.burst, 1).boxes.slice(0, 16); this.made = 0; this.pierce(); this.place(); this.props.drift(0, 0);
+    this.kept ??= { rails: h.lab.o.rails.map((r) => r.a.y), boxes: h.lab.o.boxes }; for (const r of h.lab.o.rails) { r.a.y -= 200; r.b.y -= 200; } this.ring = obstacles(h.burst).boxes.slice(0, 16); this.made = 0; this.pierce(); this.place(); this.props.drift(0, 0);
     if (this.ch.open) { this.openLab(true); } this.drain(); this.mask(this.ch.breathing);
   }
   end() {

@@ -35,7 +35,7 @@ export class Chapter5 {
 
   /** f: { rail: is he holding one, looks: is he reading the orbit screen, rate: how fast time runs where he is } */
   update(dt, f = {}) {
-    this.time += dt; if (this.counting) this.left = Math.max(0, this.left - dt * (f.rate ?? 1)); if (this.mission === 'end') { this.t += dt; return this; }
+    this.time += dt; if (this.counting) this.left = Math.max(0, this.left - dt); if (this.mission === 'end') { this.t += dt; return this; }
     if (this.down !== null) { this.down += dt; if (this.down >= T.black) { this.down = null; this.hits = 0; this.safe = T.grace; this.t = PASS.back; for (const k of [...this.done]) if (k.startsWith('shake')) this.done.delete(k); this.emit('again'); } return this; }
     this.t += dt; this.safe = Math.max(0, this.safe - dt); const once = (id, at, run) => { if (this.t >= at && !this.done.has(id)) { this.done.add(id); run(); } };
     once('pencil', PASS.pencil, () => this.emit('pencil'));

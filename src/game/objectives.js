@@ -14,7 +14,7 @@ export const CLUES = {
   1.4: () => ['The hatch to the Lab.', HATCH],
   1.5: (s) => (s.floating.held === s.shears ? ['Cut the strap with the shears.', V(4.36, 0, -0.52)] : ['The shears, from the medical kit. Click to take them.', V().fromArray(s.floating.state, s.shears * 16)]),
   2.1: () => ['Through the Lab, to the ring.', RING],
-  2.2: () => ['Through the ring, to the far side.', BEYOND],
+  2.2: () => ['Go in low, along the pipe. Wait for the jet to stop.', BEYOND],
   2.3: () => ['Check on Mei.', V(-3.1, 0, -0.6)],
   3.1: () => ['Ines is in the next room.', V(-6.6, 0.1, 0)],
   3.2: () => ['The intercom on the wall beside her.', null],

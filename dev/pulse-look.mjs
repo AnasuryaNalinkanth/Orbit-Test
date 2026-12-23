@@ -1,0 +1,6 @@
+// Dev takes Mei's pulse, then his own; wrists measured at each picture: node dev/pulse-look.mjs outDir
+import { chromium } from 'playwright-core'; import fs from 'node:fs'; const out = process.argv[2]; fs.mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500))); await p.addInitScript(fs.readFileSync('dev/wrist.js', 'utf8'));
+await p.goto('http://localhost:5173/?capture&nohud'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 90000 });
+await p.evaluate(() => { const a = __iss, s = a.story; a.manual = true; s.start('2.3'); a.setPose([-2.85, 0.2, 0.0], [-3.1, 0.05, -0.75], 72); a.renderFrames(40, 1 / 30); s.lab.use('pulse'); });
+for (let i = 1; i <= 9; i++) { console.log(i, await p.evaluate(() => { const a = __iss, h = a.story.body.hands; a.renderFrames(27, 1 / 30); return JSON.stringify({ own: a.story.lab.pulse?.own, R: [h.R.mode, h.R.t.toFixed(1), wrist('R')], L: [h.L.mode, wrist('L')] }); })); await p.screenshot({ path: `${out}/${i}.png` }); } await b.close();

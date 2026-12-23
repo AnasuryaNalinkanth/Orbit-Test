@@ -5,7 +5,7 @@ const REST = 64, TOP = 158, SHOW = 7;
 /** How tense each mission is by itself, 0 to 1. */
 export const TENSE = { 1.1: 0.30, 1.2: 0.35, 1.3: 0.38, 1.4: 0.30, 1.5: 0.30, 2.1: 0.40, 2.2: 0.45, 2.3: 0.42, 3.1: 0.18, 3.2: 0.18, 4.1: 0.18, 4.2: 0.20, 4.3: 0.25, 5.1: 0.50, 6.1: 0.45, 6.2: 0.75, 7.1: 0.40, 7.2: 0.35, 8.1: 0.45, 8.2: 0.70, 9.1: 0.35, 9.2: 0.40, 10.1: 0.48, 11.1: 0.50, 11.2: 0.70, 12.1: 0.45 };
 /** What sudden things do to him. */
-export const SHOCK = { hand: 0.65, jam: 0.35, open: 0.15, burn: 0.55, seen: 0.4, own: 0.3, pulse: 0.35, dead: 0.5, shake: 0.4, hurt: 0.7, reach: 0.15, creep: 0.3, roar: 0.6, slam: 0.5, bang: 0.8, bent: 0.3, crash: 0.8, level: 0.2, wind: 0.8, blown: 0.8, hot: 0.4, scorched: 0.7, jolt: 0.55, tremble: 0.25, thrown: 0.8, lost: 0.8, stretch: 0.15, snap: 0.75, slip: 0.6, missed: 0.85, free: 0.4, alarm: 0.5, fire: 0.7, tug: 0.35 };
+export const SHOCK = { hand: 0.65, jam: 0.35, open: 0.15, chill: 0.6, tank: 0.2, seen: 0.4, own: 0.3, pulse: 0.35, dead: 0.5, shake: 0.4, hurt: 0.7, reach: 0.15, red: 0.6, scream: 0.6, slam: 0.5, bang: 0.8, bent: 0.3, crash: 0.8, level: 0.2, wind: 0.8, blown: 0.8, hot: 0.4, scorched: 0.7, jolt: 0.55, tremble: 0.25, thrown: 0.8, lost: 0.8, stretch: 0.15, snap: 0.75, slip: 0.6, missed: 0.85, free: 0.4, alarm: 0.5, fire: 0.7, tug: 0.35 };
 
 export class Vitals {
   constructor() { this.bpm = 72; this.shock = 0; this.effort = 0; this.arousal = 0; this.phase = 0; this.left = 0; this.beat = false; this.gasp = false; this.time = 0; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Breath, closeFingers, FINGER_DELAY, slack, spring } from '../src/game/alive.js';
+import { Breath, BreathSound, closeFingers, FINGER_DELAY, slack, spring } from '../src/game/alive.js';
 import { GRIPS } from '../src/game/pose.js';
 
 describe('living movement', () => {
@@ -14,6 +14,10 @@ describe('living movement', () => {
     const b = new Breath(); for (let i = 0; i < 300; i++) b.update(1 / 60); const rest = b.rate;
     b.work(0.8); for (let i = 0; i < 180; i++) b.update(1 / 60); expect(b.rate).toBeGreaterThan(rest * 1.4);
     for (let i = 0; i < 60 * 30; i++) b.update(1 / 60); expect(b.rate).toBeLessThan(rest * 1.05);
+  });
+  it('breaths are uneven, mostly faint when calm, and never loud', () => {
+    const hear = (effort) => { const s = new BreathSound(), g = []; for (let i = 0; i < 4000; i++) { s.next(false, effort); g.push(s.next(true, effort).gain); } return g.sort((a, b) => a - b); }, calm = hear(0), hard = hear(1);
+    expect(calm[2000]).toBeLessThan(0.03); expect(calm.at(-200) / calm[400]).toBeGreaterThan(4); expect(hard[2000]).toBeGreaterThan(calm[2000] * 2); expect(hard.at(-1)).toBeLessThan(0.22);
   });
   it('fingers close one after another and rest on fewer', () => {
     const g = { curl: {} }; for (const f of Object.keys(FINGER_DELAY)) g.curl[f] = [...GRIPS.relaxed.curl[f]];

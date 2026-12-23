@@ -240,7 +240,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       face(0.17, 0.29, false);
       const fit = [-0.24, -0.12, 0, 0.12, 0.24];
       for (const x of fit) for (const v of [-1, 1]) { kit.cyl([x, 0.17 + v * 0.075, 0.14], [x, 0.17 + v * 0.075, 0.165], 0.016, P.metal, 16); kit.cyl([x, 0.17 + v * 0.075, 0.146], [x, 0.17 + v * 0.075, 0.153], 0.022, P.metal, 6); }
-      for (const [i, j, col] of [[0, 1, C(0.75, 0.78, 0.8)], [2, 4, C(0.2, 0.35, 0.65)], [3, 1, C(0.7, 0.3, 0.16)]]) kit.tube([[fit[i], 0.245, 0.16], [fit[i], 0.245, 0.2], [(fit[i] + fit[j]) / 2, 0.17, 0.215], [fit[j], 0.095, 0.2], [fit[j], 0.095, 0.16]], 0.009, P.cable, col, 10);
+      for (const [i, j, col] of [[0, 1, C(0.75, 0.78, 0.8)], [2, 4, C(0.2, 0.35, 0.65)], [3, 1, C(0.7, 0.3, 0.16)]]) if (new THREE.Vector3((fit[i] + fit[j]) / 2, 0.17, 0.2).applyMatrix4(kit.M).distanceTo(new THREE.Vector3(-0.36, 0.1, -0.75)) > 0.5) kit.tube([[fit[i], 0.245, 0.16], [fit[i], 0.245, 0.2], [(fit[i] + fit[j]) / 2, 0.17, 0.215], [fit[j], 0.095, 0.2], [fit[j], 0.095, 0.16]], 0.009, P.cable, col, 10);
       // third: valve and gauge drawer
       face(-0.16, 0.29, true);
       for (let i = 0; i < 3; i++) {

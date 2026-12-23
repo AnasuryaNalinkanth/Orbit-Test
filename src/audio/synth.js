@@ -166,23 +166,33 @@ export function tapeRoom(sr, seconds = 11) {
   for (const [at, f0, g] of [[1.7, 1150, 1], [4.55, 1240, 0.8], [7.2, 1110, 1], [9.9, 1290, 0.6]]) { const s = Math.floor(at * sr); for (let i = 0; i < sr * 0.22 && s + i < n; i++) { const t = i / sr; d[s + i] += g * 0.42 * Math.sin(TAU * (f0 * t + 1900 * t * t)) * Math.exp(-t / 0.028) * Math.min(1, t * 900); } }
   return peak(d, 0.6);
 }
-/** Hot metal: a faint, steady sizzle with small spits in it. Loops: its end is folded over its start. */
+/** Something live and torn: a faint, steady sizzle with small spits in it. Loops: its end is folded over its start. */
 export function sizzle(sr, seconds = 5) {
   const rng = new RNG(91), n = Math.floor(sr * seconds), x = Math.floor(sr * 0.4), hiss = filter(noise(rng, n + x), sr, 'band', 6200, 0.8), s = make(sr, seconds + 0.4), d = make(sr, seconds);
   for (let i = 0; i < s.length && i < hiss.length; i++) s[i] = hiss[i] * 0.10;
   for (let t = 0; t < seconds; t += rng.range(0.008, 0.07)) { const i0 = Math.floor(t * sr), g = rng.next() ** 3, f = rng.range(2500, 9000), len = rng.range(0.001, 0.006); for (let i = 0; i < len * 6 * sr && i0 + i < s.length; i++) s[i0 + i] += g * Math.exp(-i / sr / len) * Math.sin(TAU * f * i / sr) * 0.5; }
   for (let i = 0; i < n; i++) { const k = Math.min(1, i / x); d[i] = s[i] * Math.sqrt(k) + (i < x ? (s[n + i] ?? 0) * Math.sqrt(1 - k) : 0); } return peak(d, 0.7);
 }
-/** Cloth and skin against glowing metal: a sharp hiss that dies away. */
+/** Gas far below freezing against cloth and skin: a sharp hiss that dies away. */
 export function sear(sr) {
   const d = make(sr, 0.9), a = filter(noise(new RNG(93), d.length), sr, 'band', 4300, 0.7), b = filter(noise(new RNG(94), d.length), sr, 'band', 1300, 0.9);
   for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = Math.min(1, t / 0.006) * (a[i] * Math.exp(-t / 0.2) + 0.6 * b[i] * Math.exp(-t / 0.07)); } return fade(peak(d, 0.9), sr, 0.1);
 }
-/** An explosion heard in slow time: a crackle that spreads out and sinks into one deep knock. */
-export function slowBlast(sr) {
-  const rng = new RNG(97), d = make(sr, 4.6), low = filter(noise(rng, d.length), sr, 'low', 160, 0.7);
-  for (let t = 0.05, gap = 0.015; t < 1.9; t += gap, gap *= 1.09) { const i0 = Math.floor(t * sr), g = 0.10 + 0.28 * (t / 1.9) ** 2, f = 1900 * Math.exp(-t * 1.5) + 110; for (let i = 0; i < 0.09 * sr; i++) d[i0 + i] += g * rng.range(0.96, 1) * Math.exp(-i / sr / 0.014) * Math.sin(TAU * f * i / sr); }
-  const i0 = Math.floor(2.15 * sr); for (let i = 0; i0 + i < d.length; i++) { const t = i / sr, f = 34 + 30 * Math.exp(-t / 0.09); d[i0 + i] += Math.min(1, t / 0.008) * (Math.exp(-t / 0.55) * Math.sin(TAU * f * t) + 0.5 * low[i] * Math.exp(-t / 0.3)); } return fade(peak(d, 0.95), sr, 0.4);
+/** The cracked tank letting go: a hiss that rises for a second, 1.7 s of hard rushing gas, and a tail. */
+export function jet(sr) {
+  const n = noise(new RNG(95), Math.floor(sr * 3.3)), thin = filter(n, sr, 'band', 5200, 0.9), body = filter(noise(new RNG(96), n.length), sr, 'band', 1500, 0.45), low = filter(noise(new RNG(97), n.length), sr, 'low', 240, 0.7), d = make(sr, 3.3);
+  for (let i = 0; i < d.length; i++) { const t = i / sr, w = Math.min(1, t) ** 2.2, on = t < 1 ? 0 : Math.min(1, (t - 1) / 0.03) * (t < 2.7 ? 1 : Math.exp(-(t - 2.7) / 0.16)), flutter = 0.82 + 0.18 * Math.sin(TAU * 23 * t + 3 * Math.sin(TAU * 5.1 * t)); d[i] = 0.24 * w * thin[i] * (t < 1 ? 1 : Math.exp(-(t - 1) / 0.1)) + on * flutter * (0.55 * thin[i] + body[i] + 0.7 * low[i]); }
+  return fade(peak(d, 0.95), sr, 0.2);
+}
+/** Two cooling pumps under the floor, a steady double thump over a motor. Loops. */
+export function pumps(sr, seconds = 4) {
+  const d = make(sr, seconds), knock = noise(new RNG(98), Math.floor(sr * 0.1)); for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = 0.10 * (Math.sin(TAU * 98 * t) + 0.5 * Math.sin(TAU * 196 * t + 1)) * (0.8 + 0.2 * Math.sin(TAU * 1.25 * t)); }
+  for (let k = 0; k < seconds * 2.5; k++) { const i0 = Math.floor((k * 0.4 + (k % 2 ? -0.09 : 0)) * sr), g = k % 2 ? 0.6 : 1; for (let i = 0; i < 0.2 * sr; i++) { const t = i / sr; d[(i0 + i) % d.length] += g * Math.min(1, t / 0.004) * (Math.exp(-t / 0.05) * Math.sin(TAU * (62 + 40 * Math.exp(-t / 0.02)) * t) + 0.10 * (knock[i] ?? 0) * Math.exp(-t / 0.012)); } } return peak(d, 0.8);
+}
+/** Gas forced through a crack too small for it: a hiss with a whistle in it. Loops. */
+export function scream(sr, seconds = 4) {
+  const n = Math.floor(sr * seconds), x = Math.floor(sr * 0.4), a = filter(noise(new RNG(99), n + x), sr, 'band', 2300, 5), b = filter(noise(new RNG(101), n + x), sr, 'band', 4100, 0.8), d = make(sr, seconds);
+  for (let i = 0; i < n; i++) { const k = Math.min(1, i / x), t = i / sr, q = (j) => a[j] * 0.9 + 0.35 * b[j]; d[i] = q(i) * Math.sqrt(k) + (i < x ? q(n + i) * Math.sqrt(1 - k) : 0) + 0.10 * Math.sin(TAU * 1870 * t + 2.4 * Math.sin(TAU * 1.5 * t)) + 0.05 * Math.sin(TAU * 2810 * t + 3.1 * Math.sin(TAU * 2.25 * t)); } return peak(d, 0.75);
 }
 /** One tick of a clock: f is how small it is. */
 export function clockTick(sr, f, len) {

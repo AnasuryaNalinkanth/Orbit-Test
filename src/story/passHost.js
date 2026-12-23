@@ -39,7 +39,7 @@ export class PassHost {
   update(dt) {
     const h = this.host, P = this.props; P.root.visible = h.active && this.on; if (!this.on) return; const c = this.ch, pl = h.player, cam = h.camera, a = h.audio, eye = cam.position;
     const to = h.node.props.screenAt.clone().sub(eye), looks = to.length() < 1.9 && to.normalize().dot(V(0, 0, -1).applyQuaternion(cam.quaternion)) > 0.87;
-    c.update(dt, { rail: !!pl.rail, looks, rate: h.lab.rate ?? 1 }); this.drain(); if (!this.on) return; const g = c.pull, warn = c.warn, heat = c.heat, t = h.time;
+    c.update(dt, { rail: !!pl.rail, looks }); this.drain(); if (!this.on) return; const g = c.pull, warn = c.warn, heat = c.heat, t = h.time;
     if (this.gone !== null) this.gone += dt; this.flash = Math.max(0, (this.flash ?? 0) - dt * 1.4);
 
     // everything loose falls, and so does he unless he is holding on

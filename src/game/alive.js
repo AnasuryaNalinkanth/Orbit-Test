@@ -10,15 +10,25 @@ export function spring(pos, vel, target, stiffness, damping, dt) {
 
 /** Breathing: slow at rest, quicker and deeper for several seconds after work. */
 export class Breath {
-  constructor() { this.effort = 0; this.phase = 0; this.value = 0; this.rate = 0.23; }
+  constructor() { this.effort = 0; this.phase = 0; this.value = 0; this.rate = 0.23; this.pace = 1; }
   work(amount) { this.effort = Math.min(1, this.effort + amount); }
   update(dt) {
     this.effort *= Math.exp(-dt / 6);
     this.rate += ((0.23 + 0.32 * this.effort) - this.rate) * (1 - Math.exp(-dt / 1.5)); // breaths per second
-    this.phase = (this.phase + this.rate * dt) % 1;
+    const next = this.phase + this.rate * this.pace * dt; if (next >= 1) this.pace = 0.84 + 0.34 * Math.random(); this.phase = next % 1; // no two breaths take the same time
     // in over the first 40%, out over the next 45%, then a short rest
     const p = this.phase, s = (t) => t * t * (3 - 2 * t); this.value = p < 0.4 ? s(p / 0.4) : p < 0.85 ? 1 - s((p - 0.4) / 0.45) : 0;
     this.depth = 1 + 1.6 * this.effort; return this.value * this.depth;
+  }
+}
+
+/** How loud each breath is. Calm, most are hardly there and now and then one is deeper; working or afraid, more of them are heard, still never two alike. */
+export class BreathSound {
+  constructor(random = Math.random) { this.random = random; this.size = 0.4; this.sigh = 6; }
+  /** Called as each breath turns. out: breathing out; effort: 0 to 1. Returns { gain, rate, late }. */
+  next(out, effort, suited = false) {
+    const r = this.random; if (!out) { const heard = r() < 0.38 + 0.45 * effort; this.size = heard ? 0.45 + 0.55 * r() : 0.06 + 0.22 * r(); if (--this.sigh <= 0) { this.size = 1.25; this.sigh = 7 + Math.floor(9 * r()); } }
+    const side = out ? 0.8 + 0.4 * r() : 0.45 + 0.45 * r(); return { gain: ((suited ? 0.075 : 0.055) + 0.085 * effort) * this.size * side, rate: 0.9 + 0.2 * r(), late: 0.10 * r() };
   }
 }
 
