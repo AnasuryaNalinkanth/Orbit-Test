@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { gather } from './raytrace.js';
 import { ROW, SPARE } from './bvhPack.js';
-const NEAR = 5, HEAVY = 100000, MOST = 150000, BUDGET = 12000, EVERY = 0.8, STEP = 0.04; // metres; triangles in one mesh, in all, and read per frame; seconds; and how far a thing must move (m) to be worth a new tree
+const NEAR = 5, HEAVY = 100000, MOST = 150000, BUDGET = 3000, EVERY = 0.8, STEP = 0.04; // metres; triangles in one mesh, in all, and read per frame; seconds; and how far a thing must move (m) to be worth a new tree
 export class LooseTree {
   constructor({ rays, gl, scene, camera, skip }) {
     Object.assign(this, { rays, gl, scene, camera, skip }); this.ids = new Map(); this.wait = 0; this.busy = false; this.last = ''; this.todo = []; this.stats = { objects: 0, triangles: 0, builds: 0 };
