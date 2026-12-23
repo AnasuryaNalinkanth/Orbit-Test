@@ -36,6 +36,7 @@ export function createFigure(parts, materials) {
     if (!materials[name]) continue;
     const m = new THREE.SkinnedMesh(geometry, materials[name]);
     m.name = 'body:' + name; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -0.8, 0), 2); // only used to sort; measuring it from every bent vertex stops the picture for a second
     m.bind(skeleton, new THREE.Matrix4()); root.add(m); meshes[name] = m;
   }
   return { root, skeleton, meshes, bone: Object.fromEntries(bones.map((b) => [b.name, b])) };

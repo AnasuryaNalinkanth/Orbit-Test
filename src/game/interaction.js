@@ -37,7 +37,7 @@ export class Interaction {
    * spots: where the thing is; p: how far it has got. Returns { held: E is down for it, on: and he is looking at it }.
    */
   task(spots, size, p, once = false) {
-    const down = this.player.enabled && this.player.keys.has('KeyE'), dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion), seen = spots.some((v) => inSight(this.camera.position, dir, v, size));
+    const down = this.player.enabled && this.player.keys.has('KeyE'), dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion), seen = spots.some((v) => inSight(this.camera.position, dir, v, this.latch ? size * 3 : size)); // once begun, only looking well away stops it
     if (once) { if (down && !this.was && (seen || this.latch)) this.latch = !this.latch; } else this.latch = down && (this.latch || seen);
     this.was = down; this.working = true; const show = p < 1 && (this.latch || seen && p > 0); this.ring.classList.toggle('on', show); this.ring.classList.toggle('away', !seen); this.ring.style.setProperty('--p', p);
     return { held: this.latch, on: this.latch && seen };

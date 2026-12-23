@@ -257,6 +257,7 @@ async function main() {
     addEventListener('blur', letGo); addEventListener('pagehide', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
   }
 
+  homeProps.root.add(homeProps.neck); // only while loading: it belongs to the suit once the helmet is off
   // every lit part receives shadows, or the sun would shine on it straight through the hull
   R.scene.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) o.receiveShadow = true; });
 
@@ -416,13 +417,20 @@ async function main() {
     } else profEl.style.display = 'none';
   };
 
+  // everything the story will show is prepared here, behind the loading screen, so that nothing stops the picture later
+  const t0 = performance.now(), marks = []; api.loadMarks = marks; const mark = (n) => marks.push([n, Math.round(performance.now() - t0)]);
+  loadingText.textContent = 'Preparing the story'; loadingBar.style.width = '90%'; landProps.build(); story.homeward.prepare(); mark('land'); story.walk.warm(); mark('asked');
+  { const until = performance.now() + 40000, all = R.gl.info.programs.length; let left; while ((left = R.gl.info.programs.filter((p) => !p.isReady()).length) && performance.now() < until) { loadingBar.style.width = `${90 + Math.round(9 * (1 - left / all))}%`; await new Promise((r) => setTimeout(r, 30)); } mark(`${all} ready`); }
   // first frame then reflection capture
   placeNearShadow(applyOrbit(0).sunDir, NEAR_HALF); // without its shadow the Sun would shine through the hull into every reflection
-  R.gl.shadowMap.needsUpdate = true; R.render(0, 0);
-  captureEnv(2);
+  R.gl.shadowMap.needsUpdate = true;
+  { // drawn once with everything in sight: shapes and pictures reach the graphics card now, and the shadow and occlusion passes get their own programs
+    const hidden = [], culled = []; R.scene.traverse((o) => { if (o.isLight || o.parent?.isLight) return; if (!o.visible) { let light = false; o.traverse((q) => { light ||= q.isLight; }); if (!light) { hidden.push(o); o.visible = true; } } if (o.isMesh && o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    R.render(0, 0); mark('all drawn'); for (const o of hidden) o.visible = false; for (const o of culled) o.frustumCulled = true; R.gl.shadowMap.needsUpdate = true; R.render(0, 0); }
+  captureEnv(2); mark('reflections'); homeProps.neck.removeFromParent();
   document.getElementById('loading').classList.add('hidden');
   if (quality.capture) document.getElementById('loading').style.display = 'none';
-  last = performance.now();
+  last = performance.now(); if (!params.has('capture')) audio.early();
   loop();
 
   // ---- automation / debugging API (used by capture, benchmark and trailer tools)

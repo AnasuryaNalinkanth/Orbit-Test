@@ -2,10 +2,15 @@
 // Tiles are 22.5 degrees square, 1350 pixels plus a 5-pixel border, about 1.85 km per pixel.
 import * as THREE from 'three';
 
-export const NX = 16, NY = 8, TILE = 1350, SIZE = 1360;
+export const NX = 16, NY = 8, TILE = 1350, SIZE = 1360, STRIP = 136;
 
 // decoding happens off the main thread; the data tile's four stacked grey planes become RGBA
 const WORKER = `
+// the smaller versions of a tile, averaged in linear light where it is colour
+const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }), BACK = Uint8Array.from({ length: 4097 }, (_, i) => { const c = i / 4096; return Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)); });
+const mips = (top, srgb) => { const out = [top]; let s = Math.sqrt(top.length / 4), from = top;
+  while (s > 1) { const n = s >> 1, to = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = (2 * y * s + 2 * x) * 4, b = a + s * 4, o = (y * n + x) * 4; for (let k = 0; k < 4; k++) to[o + k] = srgb && k < 3 ? BACK[((LIN[from[a + k]] + LIN[from[a + 4 + k]] + LIN[from[b + k]] + LIN[from[b + 4 + k]]) * 1024) | 0] : (from[a + k] + from[a + 4 + k] + from[b + k] + from[b + 4 + k] + 2) >> 2; } out.push(to); from = to; s = n; }
+  return out; };
 onmessage = async ({ data: { id, base, size } }) => {
   try {
     const get = async (k) => { const r = await fetch(base + k + '_' + id + '.webp'); if (!r.ok) throw new Error(r.status); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }); };
@@ -14,7 +19,7 @@ onmessage = async ({ data: { id, base, size } }) => {
     const read = (bm, h) => { x.drawImage(bm, 0, 0); bm.close(); return x.getImageData(0, 0, size, h).data; };
     const col = new Uint8Array(read(c, size).buffer), g = read(d, size * 4), n = size * size, dat = new Uint8Array(n * 4);
     for (let q = 0; q < 4; q++) for (let i = 0, o = q * n * 4; i < n; i++) dat[i * 4 + q] = g[o + i * 4];
-    postMessage({ id, col, dat }, [col.buffer, dat.buffer]);
+    const a = mips(new Uint8Array(col), true), b = mips(dat, false); postMessage({ id, maps: [a, b] }, [...a, ...b].map((m) => m.buffer));
   } catch (e) { postMessage({ id, error: String(e) }); }
 };`;
 
@@ -27,7 +32,7 @@ export class EarthTiles {
       t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true;
       t.anisotropy = Math.min(16, gl.capabilities.getMaxAnisotropy());
       t.needsUpdate = true; t.source.dataReady = false; // allocate now, fill layer by layer
-      gl.initTexture(t); return t;
+      gl.initTexture(t); t.generateMipmaps = false; return t; // room for every size is there now; each tile brings its own
     };
     this.colour = pool(true); this.data = pool(false);
     this.index = new THREE.DataTexture(new Uint8Array(NX * NY * 4), NX, NY); // r = layer + 1, g = fade-in
@@ -58,18 +63,24 @@ export class EarthTiles {
         else if (this.pending.size < 4 && !this.pending.has(id) && !this.failed.has(id)) { this.pending.add(id); this.worker.postMessage({ id, base: this.base, size: SIZE }); }
       }
     }
-    const tile = this.ready.shift(); // at most one upload per frame
-    if (tile) {
-      this.pending.delete(tile.id);
-      const slot = this.slots.reduce((a, b) => (b.seen < a.seen ? b : a)), layer = this.slots.indexOf(slot);
-      if (slot.id) this.mark(slot.id, 0, 0);
-      for (const [dst, px] of [[this.colour, tile.col], [this.data, tile.dat]]) {
-        const src = new THREE.DataTexture(px, SIZE, SIZE); src.colorSpace = dst.colorSpace; src.needsUpdate = true;
-        this.gl.copyTextureToTexture(src, dst, null, new THREE.Vector3(0, 0, layer)); src.dispose();
-      }
-      Object.assign(slot, { id: tile.id, fade: 0, seen: this.frame });
+    // a tile goes to the graphics card in thin strips, a few in each frame, and is shown once it is all there
+    if (!this.job && this.ready.length) {
+      const tile = this.ready.shift(), slot = this.slots.reduce((a, b) => (b.seen < a.seen ? b : a)), layer = this.slots.indexOf(slot), strips = [];
+      if (slot.id) this.mark(slot.id, 0, 0); Object.assign(slot, { id: null, seen: this.frame });
+      tile.maps.forEach((sizes, t) => sizes.forEach((px, level) => { const s = SIZE >> level; for (let y = 0; y < s; y += STRIP) strips.push([t, level, s, y, Math.min(STRIP, s - y), px]); }));
+      this.job = { id: tile.id, slot, layer, strips };
+    }
+    if (this.job) {
+      const { id, slot, layer, strips } = this.job; let left = dt > 0 ? 2.5 * STRIP * SIZE : Infinity; // points per frame; all at once while time stands still
+      while (strips.length && left > 0) { const [t, level, s, y, h, px] = strips.shift(); this.send(t ? this.data : this.colour, layer, level, s, y, h, px); left -= s * h; }
+      if (!strips.length) { this.pending.delete(id); Object.assign(slot, { id, fade: 0, seen: this.frame }); this.job = null; }
     }
     this.slots.forEach((s, i) => { if (s.id && s.fade < 1) { s.fade = Math.min(1, s.fade + Math.max(dt, 1 / 120) * 1.5); this.mark(s.id, i + 1, s.fade); } });
+  }
+  send(texture, layer, level, size, y, rows, px) {
+    const c = this.gl.getContext(), S = this.gl.state, set = (k, v) => (S.pixelStorei ? S.pixelStorei(k, v) : c.pixelStorei(k, v)); S.bindTexture(c.TEXTURE_2D_ARRAY, this.gl.properties.get(texture).__webglTexture);
+    set(c.UNPACK_FLIP_Y_WEBGL, false); set(c.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); set(c.UNPACK_ALIGNMENT, 4);
+    c.texSubImage3D(c.TEXTURE_2D_ARRAY, level, 0, y, layer, size, rows, 1, c.RGBA, c.UNSIGNED_BYTE, px, y * size * 4);
   }
   mark(id, layer, fade) { const [x, y] = id.split('_').map(Number), k = (y * NX + x) * 4, d = this.index.image.data; d[k] = layer; d[k + 1] = Math.round(fade * 255); this.index.needsUpdate = true; }
   /** True once every tile in view is loaded and fully shown. */

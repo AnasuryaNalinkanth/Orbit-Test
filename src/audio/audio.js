@@ -47,6 +47,8 @@ export class AudioEngine {
     const b = this.ctx.createBuffer(1, v.length, SR); b.copyToChannel(v, 0); this.lib.set(key, b); return b;
   }
 
+  /** Makes the sounds while the menu is up, so they are there from the first moment. */
+  early() { if (window.AudioContext || window.webkitAudioContext) this.#prepare(); }
   start() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (this.started || !AC) return;
