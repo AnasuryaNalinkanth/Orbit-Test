@@ -253,7 +253,7 @@ the mission as a small, tested state machine; a scripted run that plays the miss
 **Core: built first, in this order**
 
 **8a and 8b. The story** (written by the user on 2026-12-22; replaces the earlier calm relief-ship draft).
-Full script and storyboard: https://claude.ai/artifact/LSgD5hDGYVNZXoTWfvvAdu (the user may edit or comment there, so read it again before each step).
+Full script and storyboard: kept outside this repository (the user may edit or comment there, so read it again before each step).
 
 Dev wakes to alarms, finds his three crewmates dead and the station falling. He takes what he needs from the station and the crew,
 finds the escape pod held by one jammed docking hook, frees it on a spacewalk with minutes left, rides it down, and learns
