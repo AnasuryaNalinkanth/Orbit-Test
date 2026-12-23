@@ -1,0 +1,4 @@
+# Every chapter with real keys, one after another, with the wrist and heart watcher: bash dev/all-chapters.sh outName [chapters...]
+O=$1; shift; export NODE_OPTIONS="--import ./dev/wrist-watch.mjs"; W=${*:-1 2a 2b 3 4 5 6 7 8 9 10 11 12}
+for c in $W; do case $c in 1) a="story-play.mjs captures/$O-1";; 2a) a="lab-play.mjs captures/$O-2a";; 2b) a="mei-play.mjs mei captures/$O-2b";; 3) a="unity-play.mjs captures/$O-3";; 4) a="node-play.mjs captures/$O-4";; 5) a="pass-play.mjs captures/$O-5 hold";; 6) a="ring-play.mjs captures/$O-6";; 7) a="pod-play.mjs captures/$O-7";; 8) a="air-play.mjs captures/$O-8 8.1 big";; 9) a="glove-play.mjs captures/$O-9 9.1 big";; 10) a="walk-play.mjs captures/$O-10 big";; 11) a="gap-play.mjs captures/$O-11 big";; 12) a="home-play.mjs captures/$O-12 big";; esac
+  s=$(date +%s); timeout 330 node dev/$a > captures/$O-$c.log 2>&1; echo "== $c exit $? $(($(date +%s)-s))s"; grep -E "^WRIST|^BPM|ERROR" captures/$O-$c.log | cut -c1-170; done

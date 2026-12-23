@@ -23,6 +23,7 @@ import { FloatingObjects } from './game/floating.js';
 import { Interaction } from './game/interaction.js';
 import { Guide } from './game/guide.js';
 import { Body, createBodyMaterials } from './game/body.js';
+import { VitalsHost } from './game/vitals.js';
 import { loadBodyData } from './render/bodyMesh.js';
 import { AudioEngine } from './audio/audio.js';
 import { ExteriorWorld } from './sim/exteriorWorld.js';
@@ -274,6 +275,8 @@ async function main() {
 
   // ---- HUD (minimal for now)
   const hud = document.getElementById('hud');
+  const vitals = new VitalsHost({ hud, audio, player }); story.vitals = vitals.v; for (const c of story.chapters) { const event = c.event; c.event = (e) => { vitals.v.feel(e.type); event.call(c, e); }; } // every chapter's events reach his heart
+  api.vitals = vitals.v;
   if (params.has('nohud')) hud.style.display = 'none';
   hud.insertAdjacentHTML('afterbegin', '<div id="crosshair"></div><div id="zone"></div><div id="prof"></div><div id="help"><b>W A S D R C</b> move hand-over-hand near surfaces · <b>hold Space</b> brace, release to push off · <b>right mouse</b> grip a handrail · <b>Z X</b> roll<br><b>E</b> use / inspect · <b>click</b> take or let go of floating objects · <b>G</b> show the way to Earth, or name the place you see · <b>[ ]</b> time warp · <b>H</b> hide help · <b>F3</b> profiler</div>');
   api.solid?.ready?.then(() => { api.givenBack = lighten(R.gl, R.scene, Object.values(tex), [landProps.root, ...floating.items.map((f) => f.object)]); }); // after everything that reads shapes
@@ -318,6 +321,7 @@ async function main() {
   const zoneAt = (p) => (story?.room(p) && station.zones.find((z) => z.id === story.room(p))) || station.zones.find((z) => p.x >= z.min[0] && p.x <= z.max[0] && p.y >= z.min[1] - 0.5 && p.y <= z.max[1] && p.z >= z.min[2] && p.z <= z.max[2]);
   const nearZone = (p) => !!story?.room(p) || station.zones.some((z) => ['x', 'y', 'z'].every((k, i) => p[k] > z.min[i] - 0.8 && p[k] < z.max[i] + 0.8)); // doorways lie between zones
   let envDirty = false, frame = 0, last = performance.now(), time = 0, fpsAvg = 60, lastSunDir = new THREE.Vector3();
+  const breathing = () => { const s = story.cross?.masked ? story.cross : spacewalk.walk.suited && !spacewalk.bare ? spacewalk : null; if (s) return { out: Math.sin(s.breath) > 0, seconds: Math.PI / (1.3 + 1.8 * s.effort) * 0.85, effort: s.effort }; const b = body?.breath; return b ? { out: b.phase >= 0.4, seconds: 0.42 / b.rate, effort: b.effort } : null; };
   const step = (dt) => {
     time += dt;
     const o = applyOrbit(dt);
@@ -342,9 +346,10 @@ async function main() {
     interaction.update(dt, { earthCenter: o.earthCenter, earthQuat: o.earthQuat });
     if (guide.update(zoneAt(R.camera.position)?.id, eva)) interaction.notify('The Cupola. Look out at the Earth and press G to name what you see.', 7000);
     api.armPose = interaction.armPose;
+    vitals.update(dt, { base: story.active ? story.tension : 0, breathers: [body?.breath, spacewalk, story.cross?.masked ? story.cross : null] });
     if (body) { body.outside = !nearZone(R.camera.position); body.update(dt); }
     if (!!player.rail !== gripping) { gripping = !!player.rail; if (!api.manual) audio.play(gripping ? 'grab' : 'release'); }
-    audio.update(dt, R.camera, { eva, suited: spacewalk.walk.suited && !spacewalk.bare || !!story.cross?.masked, breath: story.cross?.masked ? story.cross.breath : spacewalk.breath, effort: story.cross?.masked ? story.cross.effort : spacewalk.effort, sunVisible: clock.out.sunVisible });
+    audio.update(dt, R.camera, { eva, suited: spacewalk.walk.suited && !spacewalk.bare || !!story.cross?.masked, breath: breathing(), sunVisible: clock.out.sunVisible });
     if (!story.active && zoneAt(R.camera.position)?.id === 'cupola') audio.music('earth');
     if (!eva) audio.setAmbientPressure(zoneAt(R.camera.position)?.id === 'crewlock' ? sys.airlock / 101.3 : story.gap?.pressure ?? story.cross?.pressure ?? 1);
     // shadows: re-render when the sun has moved or every few frames for floating objects

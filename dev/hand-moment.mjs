@@ -1,0 +1,7 @@
+// Chapter 1: the hand he looks at, frame by frame: node dev/hand-moment.mjs outDir
+import { chromium } from 'playwright-core'; import fs from 'node:fs'; const out = process.argv[2] ?? 'captures/hand1'; fs.mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500)));
+await p.goto('http://localhost:5173/?capture&nohud'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 90000 });
+await p.addScriptTag({ path: 'dev/wrist.js' }); await p.evaluate(() => { const a = __iss; a.manual = true; a.setPose([5, 0, 0], [4, 0, 0], 78); a.story.start('1.2'); a.go = (s) => { for (let i = 0; i < s * 30; i++) { a.player.update(1 / 30); a.renderFrames(1, 1 / 30); } }; a.go(1); a.player.mouse.right = true; for (let i = 0; i < 600 && !a.story.moment; i++) a.go(0.034); });
+for (const t of [0.5, 1.2, 1.6, 1.9, 2.2, 2.6, 3.2, 4.0, 4.6, 5.1]) { const s = await p.evaluate((t) => { const a = __iss; while (a.story.moment && a.story.moment.t < t) a.go(0.034); return `${a.story.moment?.t.toFixed(2)} ${JSON.stringify(wrist('L'))}`; }, t); await p.screenshot({ path: `${out}/${t.toFixed(1)}.png`, clip: { x: 200, y: 60, width: 880, height: 660 } }); console.log(t, s); }
+await b.close();

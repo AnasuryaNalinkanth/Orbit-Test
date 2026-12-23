@@ -35,6 +35,7 @@ export class AudioEngine {
     for (const v of voices) add(`voice-${v}`, 'voice', SR, v);
     this.station.zones.forEach((z, i) => { const a = z.acoustic ?? { size: 0.4, damp: 0.5 }; for (const c of 'LR') add(`room${i}${c}`, 'room', SR, 0.25 + a.size * 1.2, a.damp, i * 2 + (c === 'L' ? 1 : 2)); });
     BREATHS.forEach((s, i) => { add(`in${i}`, 'breath', SR, false, s, 11 + i); add(`out${i}`, 'breath', SR, true, s, 21 + i); });
+    add('heart', 'heartbeat', SR); add('gasp', 'breath', SR, false, 0.42, 31);
     for (const a of ['power', 'air', 'orbit']) add(`alarm-${a}`, 'alarm', SR, a); add('call', 'call', SR); add('line', 'openLine', SR); add('tape-room', 'tapeRoom', SR); add('ratchet', 'clockTick', SR, 720, 0.016); for (const n of [1, 2, 3]) add(`static-${n}`, 'radioStatic', SR, n); add('sizzle', 'sizzle', SR); add('sear', 'sear', SR); add('slow-blast', 'slowBlast', SR); add('tick-wall', 'clockTick', SR, 2100, 0.03); add('tick-watch', 'clockTick', SR, 5200, 0.012); add('ring', 'ringNote', SR); add('pass-hum', 'passHum', SR); add('pass-air', 'passAir', SR); add('fire-roar', 'fireRoar', SR); add('wind', 'wind', SR); add('buzz', 'buzz', SR); for (const n of [1, 2, 3]) add(`groan-${n}`, 'groan', SR, n); add('wing-off', 'wingOff', SR); add('hum-voice', 'humToVoice', SR); add('blast-door', 'blastDoor', SR); add('hooks', 'hooks', SR); add('crash', 'crash', SR); for (const n of [1, 2, 3]) add(`strap-${n}`, 'strap', SR, n);
     add('rush-out', 'rush', SR, 7, 3); add('rush-in', 'rush', SR, 5, 4);
     add('music-earth', 'pad', SR, [73.4, 110, 164.8, 246.9, 370], 28, 9); add('music-hatch', 'pad', SR, [55, 82.4, 123.5, 185, 277.2], 28, 12);
@@ -53,7 +54,7 @@ export class AudioEngine {
     this.output = gain(0.8, ctx.destination); this.limiter.connect(this.output); this.master = gain(0.9, this.limiter);
     this.helmet = ctx.createBiquadFilter(); this.helmet.type = 'lowpass'; this.helmet.frequency.value = 15900; this.helmet.connect(this.master);
     this.cabin = gain(1, this.helmet); this.suit = gain(0, this.master);
-    this.bus = { ambience: [gain(1, this.cabin), gain(1, this.suit)], effects: [gain(1, this.cabin), gain(1, this.suit)], alarms: [gain(1, this.cabin)], radio: [gain(1, this.master)], music: [gain(1, this.master)] };
+    this.bus = { ambience: [gain(1, this.cabin), gain(1, this.suit)], effects: [gain(1, this.cabin), gain(1, this.suit), gain(1, this.master)], alarms: [gain(1, this.cabin)], radio: [gain(1, this.master)], music: [gain(1, this.master)] };
     for (const k in this.bus) this.setVolume(k, this.volume[k]);
     this.#prepare().then(() => this.#ambience());
   }
@@ -78,8 +79,12 @@ export class AudioEngine {
     this.hums.forEach((h, i) => { const { hops, door } = this.rooms.path(room, i), s = through(hops); if (door) place(h.pan, door); h.near.gain.setTargetAtTime(hops ? 0 : 1, t, 0.35); h.far.gain.setTargetAtTime(hops && hops < 4 ? s.gain : 0, t, 0.35); h.lp.frequency.setTargetAtTime(s.cutoff, t, 0.3); });
   }
 
-  /** Each frame. breath: phase from the helmet fog, so what you see and hear agree. */
-  update(dt, camera, { eva = false, suited = false, breath = 0, effort = 0, sunVisible = 1 } = {}) {
+  /** His own heart, 0 (not noticed) to 1 (pounding), and a sharp breath in. */
+  heart(x) { if (this.live && x > 0) this.#one(this.#buf('heart'), Math.min(0.5, 0.10 + 0.42 * x), this.bus.effects[2]); }
+  gasp() { if (this.live) { this.#one(this.#buf('gasp'), 0.34, this.bus.effects[2]); this.held = this.ctx.currentTime + 0.5; } }
+
+  /** Each frame. breath: { out, seconds, effort } from the chest, or from the fog on the visor, so what you see and hear agree. */
+  update(dt, camera, { eva = false, suited = false, breath = null, sunVisible = 1 } = {}) {
     if (!this.started) return;
     const ctx = this.ctx, t = ctx.currentTime, L = ctx.listener, p = camera.position, e = camera.matrixWorld.elements;
     if (L.positionX) { [['positionX', p.x], ['positionY', p.y], ['positionZ', p.z], ['forwardX', -e[8]], ['forwardY', -e[9]], ['forwardZ', -e[10]], ['upX', e[4]], ['upY', e[5]], ['upZ', e[6]]].forEach(([k, v]) => { L[k].value = v; }); } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(-e[8], -e[9], -e[10], e[4], e[5], e[6]); }
@@ -88,7 +93,7 @@ export class AudioEngine {
     this.cabin.gain.setTargetAtTime(Math.sqrt(air) * (suited ? 0.45 : 1), t, 0.15); this.helmet.frequency.setTargetAtTime(Math.min(suited ? 900 : 15900, 15900 * 0.022 ** (this.dull ?? 0)), t, 0.15); // dull: ears still waking up
     this.suit.gain.setTargetAtTime(suited ? 1 : 0, t, 0.3);
     if (!this.live) return;
-    const out = Math.sin(breath) > 0; if (suited && out !== this._out) { const s = Math.PI / (1.3 + 1.8 * effort) * 0.85, i = BREATHS.reduce((b, v, k) => (Math.abs(v - s) < Math.abs(BREATHS[b] - s) ? k : b), 0); this.#one(this.#buf(`${out ? 'out' : 'in'}${i}`), 0.05 + 0.13 * effort, this.bus.effects[1]); } this._out = out;
+    if (breath && breath.out !== this._out && t > (this.held ?? 0)) { this._out = breath.out; const s = breath.seconds, i = BREATHS.reduce((b, v, k) => (Math.abs(v - s) < Math.abs(BREATHS[b] - s) ? k : b), 0), loud = suited ? 0.13 + 0.20 * breath.effort : 0.12 + 0.20 * breath.effort; this.#one(this.#buf(`${breath.out ? 'out' : 'in'}${i}`), loud * (0.9 + 0.2 * Math.random()), this.bus.effects[2], BREATHS[i] / Math.max(0.7, Math.min(2.6, s))); }
     // the hull creaks while it warms or cools, for about two minutes after sunrise and sunset
     const lit = sunVisible > 0.5; if (this._lit !== undefined && lit !== this._lit) this.stress = 1; this._lit = lit; this.stress = Math.max(0, this.stress - dt / 120);
     if ((this.nextCreak -= dt * (1 + 7 * this.stress)) < 0) { this.nextCreak = 18 + Math.random() * 30; const z = this.station.zones[Math.floor(Math.random() * this.station.zones.length)]; this.play(Math.random() < 0.4 + 0.3 * this.stress ? 'creak' : 'tick', z.min.map((v, k) => (Math.random() < 0.5 ? v : z.max[k]))); }

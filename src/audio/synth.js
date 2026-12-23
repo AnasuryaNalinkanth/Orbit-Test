@@ -79,6 +79,11 @@ export function breath(sr, out, seconds, seed = 1) {
   for (let i = 0; i < d.length; i++) { const t = i / d.length; d[i] = (d[i] + e[i] * 0.45) * (out ? Math.min(1, t * 9) * (1 - t) ** 1.6 : Math.sin(Math.PI * t ** 0.75) ** 1.4); } return peak(d);
 }
 
+/** One heartbeat as you hear your own: two dull thumps. The overtones carry it on small speakers. */
+export function heartbeat(sr) {
+  const d = make(sr, 0.5); for (const [at, f, g, len] of [[0, 58, 1, 0.075], [0.19, 72, 0.62, 0.055]]) for (let i = 0; i < 0.3 * sr; i++) { const t = i / sr, e = Math.min(1, t / 0.008) * Math.exp(-t / len), w = TAU * f * t * (1 + 0.25 * Math.exp(-t / 0.03)); d[Math.floor(at * sr) + i] += g * e * (Math.sin(w) + 0.45 * Math.sin(2 * w) + 0.22 * Math.sin(3 * w)); } return peak(d, 0.9);
+}
+
 /** A voice without words, over a radio: syllables follow the text, so a longer line sounds longer. */
 export function murmur(sr, text, { pitch = 115, seed = 1 } = {}) {
   const rng = new RNG(seed), words = text.toLowerCase().match(/[a-z0-9']+|[.,?!]/g) ?? ['a'], syl = [];

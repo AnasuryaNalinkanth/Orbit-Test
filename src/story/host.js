@@ -1,6 +1,7 @@
 // Puts chapter 1 into the game: lights, sounds, moving parts, hands and checkpoints. What happens when is in chapter1.js.
 import { heightAt } from './heights.js';
 import { EVEN } from './chapter8.js';
+import { TENSE } from '../game/vitals.js';
 import * as THREE from 'three';
 import { lighting } from '../render/materials.js';
 import { WET } from '../render/bodyMesh.js';
@@ -85,6 +86,10 @@ export class StoryHost {
   }
   toNight() { const c = this.clock; c.timeScale = 1; const n = c.nextTransition(); if (Number.isFinite(n.seconds)) { if (n.event === 'sunset') this.setTime(c.t + n.seconds + 700); else if (n.seconds < 1500) { c.setTime(c.t + n.seconds + 20); const s = c.nextTransition(); this.setTime(c.t + s.seconds + 700); } } }
 
+  /** How tense the mission being played is (vitals.js). */
+  get chapters() { return [this.homeward, this.gap, this.walk, this.glove, this.cross, this.pod, this.ring, this.pass, this.node, this.unity, this.lab]; }
+  get tension() { const c = this.chapters.find((h) => h.on && h.ch); return TENSE[(c?.ch ?? this.ch)?.mission] ?? 0.2; }
+
   /** The pressure in the Lab in kPa: ordinary, until the explosion holes its walls; then nothing, until he lets some in. */
   get labAir() { const c = this.cross.on ? this.cross.ch : null; if (c) return c.even === null || c.mission === 'end' ? 0 : c.level ? 101.3 * c.pressure : 42 * (1 - (1 - c.even / EVEN) ** 2); const r = this.ring.on ? this.ring.ch : null; return this.pod.on || this.glove.on || this.walk.on || r && (r.mission === 'end' || r.shut && r.x >= 1) ? 0 : 101; }
 
@@ -113,7 +118,7 @@ export class StoryHost {
   }
 
   on(e) {
-    const a = this.audio, P = this.props;
+    this.vitals?.feel(e.type); const a = this.audio, P = this.props;
     if (e.type === 'mission') {
       if (e.mission === 'end') this.lab.begin(); else this.mission(e.mission, e.goal);
       if (e.mission === '1.2') { this.player.held = false; this.home.copy(this.player.pos); }
@@ -159,10 +164,10 @@ export class StoryHost {
   /** His hand goes to the back of his head and comes back dark; the panel's white light turns it red. */
   redHand(dt) {
     const m = this.moment, cam = this.camera, pl = this.player, D = 5.4; m.t += dt; m.q.slerp(cam.quaternion, damp(6, dt)); const t = m.t; if (t > D || !this.body) { this.moment = null; if (this.body) this.body.act = null; return; }
-    const local = (v) => v.applyQuaternion(m.q), back = V(-0.1, 0.03, 0.15), front = V(-0.115, -0.075, -0.37), k = ease((t - 1.35) / 1.0);
+    const local = (v) => v.applyQuaternion(m.q), back = V(-0.1, 0.03, 0.15), front = V(-0.085, -0.185, -0.33), k = ease((t - 1.35) / 1.0);
     const p = local(back.lerp(V(-0.26, -0.16, -0.12), Math.min(1, k * 2)).lerp(front, Math.max(0, k * 2 - 1))).add(cam.position); m.hand = p;
-    const show = handFrame(local(V(0.12, 0.05, -1)), local(V(0.22, 0.95, -0.12))), toPanel = PANEL.clone().sub(p).normalize(), lit = handFrame(toPanel.negate().addScaledVector(local(V(0.12, 0.05, -1)), 2.6).normalize(), local(V(0.3, 0.9, -0.2)));
-    const q = handFrame(local(V(-0.5, 0.2, 0.85)), local(V(0.6, 0.75, 0.2))).slerp(show, k).slerp(lit, ease((t - 2.9) / 1.2)); this.body.act ??= { L: () => ({ p: m.hand, q: m.turn }) }; m.turn = q;
+    const along = V(0.46, 0.58, -0.70), show = handFrame(local(V(-0.22, -0.30, -0.93)), local(along.clone())), toPanel = PANEL.clone().sub(p).normalize(), lit = handFrame(toPanel.negate().addScaledVector(local(V(-0.22, -0.30, -0.93)), 5).normalize(), local(along.clone().add(V(0.05, 0.04, -0.02))));
+    const q = handFrame(local(V(-0.5, 0.2, 0.85)), local(V(0.6, 0.75, 0.2))).slerp(show, ease(k * 2.1)).slerp(lit, ease((t - 2.9) / 1.2)); this.body.act ??= { L: () => ({ p: m.hand, q: m.turn }) }; m.turn = q;
     if (t > 1.0) WET.value = Math.min(1, WET.value + dt * 4);
     if (t > 1.9 && !m.beads) { m.beads = true; const w = local(V(0, 0, -1)); this.props.bead.forEach((b, i) => { if (i < 12) return; b.waiting = false; b.p.copy(p).add(local(V((i % 5) * 0.05 - 0.02, ((i * 7) % 5) * 0.035 - 0.06, (i % 3) * 0.05 - 0.02))); b.v.copy(w).multiplyScalar(-0.02).add(V(0.01 * (i % 3), 0.006 * ((i % 4) - 1.5), 0)); }); }
     if (this.settings.guided && t > 0.2 && t < D - 0.7) { // the view eases round until the panel's light comes from the left, across the palm; the mouse still turns it a little
