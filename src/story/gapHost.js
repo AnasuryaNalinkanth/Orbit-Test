@@ -137,7 +137,7 @@ export class GapHost {
   /** Hanging from the pod's rail by one hand: a small jolt, then level. */
   hang(dt) {
     const h = this.host, c = this.ch, pl = h.player, b = h.body, k = c.caught, sway = Math.exp(-k * 1.5) * Math.sin(k * 5.0); this.put(this.from.p.clone().lerp(HANG, ease(k / 1.1)).add(V(0.10 * sway, 0.05 * sway, 0.03 * sway))); if (k < 1.6) this.look(V(14.86, 1.32, 0.35), 2.2, dt);
-    if (b) { const n = polar(0, 0.40, 1), q = handFrame(n, V(0, Math.sin(0.40), -Math.cos(0.40))); this.L = { p: RAIL.clone().add(V(-0.12, 0, 0)).sub(PALM.clone().applyQuaternion(q)), q }; b.act = { L: () => this.L, gripL: FIST, close: true }; }
+    if (b) { const n = polar(0, 0.40, 1), along = V(0, Math.sin(0.40), -Math.cos(0.40)); this.L = b.easiest('L', [along, along.clone().negate()].map((d) => { const q = handFrame(n, d); return { q, p: RAIL.clone().add(V(-0.12, 0, 0)).sub(PALM.clone().applyQuaternion(q)) }; })); b.act = { L: () => this.L, gripL: FIST, bar: 'L', close: true }; }
   }
   sounds() {
     const h = this.host, a = h.audio, c = this.ch; if (!a.live || !h.loops) return; this.loops ??= { hiss: a.loopAt('sizzle', VALVE.toArray(), 0.9, 'effects', 0.7), air: a.loopAt('pass-air', VALVE.toArray(), 0.5, 'effects', 0.8) };

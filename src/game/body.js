@@ -270,6 +270,7 @@ export class Body {
     const near = h.mode === 'idle' || h.mode === 'item' ? 0 : 0.55 * h.dur, held = h.mode === 'rail' && this.player.vel.length() < 0.06 ? h.age - h.dur : 0; h.still = held > 0 ? (h.still ?? 0) + dt : 0;
     closeFingers(h.grip, GRIPS.relaxed, h.gripTo, h.age - near, h.still, this.time, h.e, dt);
     poseFingers(this.fig, h.s, h.grip.curl);
+    h.eased ??= [0, 0]; this.#roll(h, S, dt);
     // a grip can be held from many sides: turn the hand about what it holds until the wrist is not bent sideways past its limit
     { const ask = h.mode === 'act' || h.mode === 'plant' ? clamp(this.#sideways(h, S), -0.6, 0.6) : 0; h.yaw = (h.yaw ?? 0) + (ask - (h.yaw ?? 0)) * damp(8, dt); if (Math.abs(h.yaw) > 0.004) { const hold = V(0, -0.02, -0.095), at = hold.clone().applyQuaternion(h.q).add(h.p); h.q.multiply(Q().setFromAxisAngle(UP, h.yaw)); h.p.copy(at).sub(hold.applyQuaternion(h.q)); } }
     this.#keepOut(h, S, dt);
@@ -298,6 +299,22 @@ export class Body {
     bone['twist' + h.s].quaternion.copy(half); bone['hand' + h.s].quaternion.copy(inv(half).multiply(rel));
   }
 
+  /** The least a wrist would hurt with the hand here, whichever way the elbow goes. */
+  #ache(s, S, p, q) {
+    const root = this.root.quaternion, e = s === 'L' ? -1 : 1, axis = p.clone().sub(S).normalize(), pole = V(0.62 * e, -0.95, 0.3).applyQuaternion(root), k = clamp(p.distanceTo(S) / (REACH * 0.985), 1, STRETCH); let low = Infinity;
+    for (const a of [0, 0.4, -0.4, 0.85, -0.85, 1.4]) { const m = solveArm(s, S, p, pole.clone().applyAxisAngle(axis, a * e), k); low = Math.min(low, wristStrain(s, S, m.elbow, m.wrist, q) + 6 * Math.abs(a)); } return low;
+  }
+  /** Of several ways to take hold of the same thing, [{ p, q }], the one that is easiest on the wrist; he does not change his mind for a little. */
+  easiest(s, ways) {
+    const h = this.hands[s]; let best = 0, low = Infinity; ways.forEach((w, i) => { const c = this.#ache(s, h.shoulder, w.p, w.q) - (h.way === i ? 25 : 0); if (c < low) { low = c; best = i; } }); h.way = best; return ways[best];
+  }
+  /** A hand round a bar can roll about it and slew a little: whatever eases the wrist. */
+  #roll(h, S, dt) {
+    const bar = h.mode === 'rail' || h.mode === 'act' && this.act.bar?.includes(h.s), hold = V(0, -0.032, -0.085); let want = [0, 0];
+    const put = (r, y) => { const q = h.q.clone().multiply(Q().setFromAxisAngle(UP, y)).multiply(Q().setFromAxisAngle(X, r)); return { q, p: hold.clone().applyQuaternion(h.q).add(h.p).sub(hold.clone().applyQuaternion(q)) }; };
+    if (bar && this.#ache(h.s, S, h.p, h.q) > 8) { let low = Infinity; for (const r of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]) for (const y of [0, 0.3, -0.3]) { const w = put(r, y), c = this.#ache(h.s, S, w.p, w.q) + 10 * Math.abs(r) + 14 * Math.abs(y) + 12 * (Math.abs(r - h.eased[0]) + Math.abs(y - h.eased[1])); if (c < low) { low = c; want = [r, y]; } } }
+    const k = damp(7, dt); h.eased[0] += (want[0] - h.eased[0]) * k; h.eased[1] += (want[1] - h.eased[1]) * k; if (Math.abs(h.eased[0]) + Math.abs(h.eased[1]) > 0.004) { const w = put(...h.eased); h.q.copy(w.q); h.p.copy(w.p); }
+  }
   /** How far to turn the hand about its back, in radians, to bring a sideways bend within limits. */
   #sideways(h, S) {
     const fore = h.elbow; if (!fore) return 0; const f = h.p.clone().sub(fore).normalize(), thumb = V(-h.e, 0, 0).applyQuaternion(h.q), on = f.dot(V(0, 0, -1).applyQuaternion(h.q)); if (on < 0.15) return 0;
@@ -417,7 +434,7 @@ export class Body {
         const fingers = A.clone().addScaledVector(dir, at).sub(S); fingers.addScaledVector(dir, -fingers.dot(dir)).addScaledVector(r.n, -fingers.dot(r.n));
         if (fingers.lengthSq() < 1e-3) fingers.copy(UP).applyQuaternion(this.camera.quaternion).addScaledVector(dir, -dir.y);
         fingers.normalize().addScaledVector(r.n, -0.35);
-        const g = holdOf('rail', this.suit, h.s), { p, q } = handFor(g, A.clone().addScaledVector(dir, at), handFrame(r.n, fingers));
+        const g = holdOf('rail', this.suit, h.s), spot = A.clone().addScaledVector(dir, at), over = fingers.clone().negate().addScaledVector(r.n, 2 * fingers.dot(r.n)), { p, q } = this.easiest(h.s, [handFor(g, spot, handFrame(r.n, fingers)), handFor(g, spot, handFrame(r.n, over))]);
         this.#go(h, 'rail', p, q, g, { lift: r.n.clone().multiplyScalar(0.05) }); h.rail = r; h.at = at;
       } else if (h.mode === 'plant' || (h.mode === 'rail' && (h.rail !== r || !reachable(h.at, 0.05)))) this.#go(h, 'idle', null, null, GRIPS.relaxed);
       return;
