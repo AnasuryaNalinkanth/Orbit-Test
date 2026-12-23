@@ -149,7 +149,8 @@ export function patchMaterial(mat, opts = {}) {
           // glossy surfaces take the live traced reflection; it fades to the captured one as they get duller
           vec3 roomReflection(vec3 d, float rough) {
             vec3 c = roomCapture(d, rough); float k = uRtOn * (1.0 - mix(smoothstep(0.1, 0.28, rough), smoothstep(0.24, 0.46, rough), gMetal)); if (k <= 0.0) return c;
-            vec4 t = textureLod(uRt, gl_FragCoord.xy / uRtRes, rough * 9.0);
+            vec2 q = gl_FragCoord.xy / uRtRes; float l = rough * 7.0; vec2 w = 0.75 * exp2(l) / vec2(textureSize(uRt, 0)); // four samples between the texels of the blurred copy, or its blocks would show as blotches
+            vec4 t = 0.25 * (textureLod(uRt, q + w * vec2(0.38, 0.92), l) + textureLod(uRt, q + w * vec2(-0.92, 0.38), l) + textureLod(uRt, q + w * vec2(-0.38, -0.92), l) + textureLod(uRt, q + w * vec2(0.92, -0.38), l));
             return mix(c, t.rgb / max(t.a, 0.05), k * smoothstep(0.05, 0.9, t.a));
           }
           vec3 roomCapture(vec3 d, float rough) {

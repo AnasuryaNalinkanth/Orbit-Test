@@ -27,7 +27,7 @@ export class Chapter6 {
 
   /** The tank keeps pace with him: someone quick still feels it at his back, but never with less than a fifth of the time left. way: 0 where the keys are, 1 at the hatch. */
   #pace(way, dt) { return dt * (this.x < 0.8 * way ? 3 : 1); }
-  /** f: { way: how far he has got, 0 to 1; holding: is E held on Mei's key, looks: is he reading the panel, jet: is he in the jet, out: is he through the hatch } */
+  /** f: { way: how far he has got, 0 to 1; holding: is E held on Mei's key, away: E is down but he looks elsewhere, so the keys wait, looks: is he reading the panel, jet: is he in the jet, out: is he through the hatch } */
   update(dt, f = {}) {
     this.t += dt; this.time += dt; this.since += dt; if (this.mission === 'end') { this.u += dt; return this; }
     const once = (id, run) => { if (!this.done.has(id)) { this.done.add(id); run(); } };
@@ -38,7 +38,7 @@ export class Chapter6 {
       if (this.key !== null && this.key < T.insert) { this.key += dt; if (this.key >= T.insert) { this.t = 0; this.emit('inserted'); } }
       if (this.inserted && this.hum === null) {
         if (f.holding) this.turning = Math.max(this.turning, 0.15); const was = this.turn; this.turning = Math.max(0, this.turning - dt);
-        this.turn = this.turning > 0 ? Math.min(1, this.turn + dt / T.turn) : Math.max(0, this.turn - dt / 0.5); if (was === 0 && this.turn > 0) { this.emit('reach'); once('answer', () => this.emit('answer')); } if (was > 0.35 && this.turning === 0 && was - dt / 0.5 <= 0.35) this.emit('spring');
+        this.turn = this.turning > 0 ? Math.min(1, this.turn + dt / T.turn) : f.away ? this.turn : Math.max(0, this.turn - dt / 0.5); if (was === 0 && this.turn > 0) { this.emit('reach'); once('answer', () => this.emit('answer')); } if (was > 0.35 && this.turning === 0 && was - dt / 0.5 <= 0.35) this.emit('spring');
         if (this.turn >= 1) { this.hum = 0; this.emit('turned'); }
       }
       if (this.hum !== null) { this.hum += dt; for (const [id, at] of [['fall', HUM.fall], ['stop', HUM.stop]]) if (this.hum >= at) once(id, () => this.emit(id)); if (this.hum >= HUM.over) this.go('6.2'); }

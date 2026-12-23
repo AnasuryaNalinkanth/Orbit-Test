@@ -32,7 +32,7 @@ export function exportScene(file = path.join(ROOT, 'baker', 'build', 'scene.bin'
   let occluders = 0;
   const { sockets } = buildRackFronts(station, built, { props: OCCLUDERS, surfaces: {} }); // so cables run exactly as in the game
   for (const mesh of buildProps(station, { props: OCCLUDERS }, { slotRect: () => ({ x: 0, y: 0, w: 1, h: 1 }), material: OCCLUDERS.glassDark }, sockets).root.children) {
-    if (mesh.isInstancedMesh) continue;
+    if (mesh.isInstancedMesh || !mesh.geometry) continue; // indicator lights, and the thin suit hoses
     const g = mesh.geometry, pos = g.attributes.position, col = g.attributes.color, a = mesh.material.albedo;
     const n = g.index ? g.index.count : pos.count;
     for (let i = 0; i < n; i += 3) {

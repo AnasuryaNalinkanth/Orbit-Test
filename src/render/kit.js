@@ -76,7 +76,7 @@ export class Kit {
   tube(points, r, mat, color = null, seg = 6) {
     const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
     const g = new THREE.TubeGeometry(curve, Math.max(4, points.length * (r > 0.008 ? 10 : 6)), r, r > 0.008 ? Math.max(seg, 14) : seg, false);
-    if (mat?.userData.cable) for (const i of [0, points.length - 1]) (Kit.ends ??= []).push({ p: new THREE.Vector3(...points[i]).applyMatrix4(this.M), r }); // checked by dev/cable-check.mjs: no cable may end in the air
+    if (mat?.userData?.cable) for (const i of [0, points.length - 1]) (Kit.ends ??= []).push({ p: new THREE.Vector3(...points[i]).applyMatrix4(this.M), r }); // checked by dev/cable-check.mjs: no cable may end in the air
     return this.add(g, mat, null, color);
   }
   /** Cloth tube whose radius varies along its length: r(t) with t from 0 to 1. */

@@ -3,8 +3,10 @@
 // and what makes the step finish. The host supplies the world through `ctx` and listens to `events`.
 import { ANCHORS, BOLTS, FOOT, HATCH, HOOK_LENGTH, PLUG, REEL_LENGTH, SITE, SPARE } from '../scene/evaRoute.js';
 import { tetherLimit } from '../sim/tether.js';
+import { inSight } from './aim.js';
 
 export const LOCK = 5.15; // past this z he is in the crew lock, with the inner hatch behind him
+const xyz = ([x, y, z]) => ({ x, y, z }), SIZES = { suit: 0.42, inner: 0.40, hatch: 0.40, feet: 0.30, unit: 0.28, panel: 0.16 }; // metres from the middle that still count as looking at it; 0.14 for the rest
 const SWING = { inner: 1 / 1.9, outer: 1 / 2.3 }; // per second
 export const LEAK_CHECK = 34.5; // kPa (5 psi): venting pauses here until the suit has been checked
 const unit = [SITE.p[0] - SITE.size[0] - 0.02, SITE.p[1], SITE.p[2]];
@@ -45,7 +47,7 @@ export class Spacewalk {
 
   /** What can be worked on now: [{ id, label, p, time, reach }]. */
   targets() {
-    const P = this.places, t = (id, label, p, time = 1, reach = 1.1) => ({ id, label, p, time, reach });
+    const P = this.places, t = (id, label, p, time = 1, reach = 1.1) => ({ id, label, p, time, reach, size: SIZES[id] });
     const bolts = (label, open) => BOLTS.map((p, i) => ({ ...t('bolt' + i, label, p, 2.2), i })).filter((b) => (open ? this.bolts[b.i] > 0 : this.bolts[b.i] === 0));
     switch (this.step) {
       case 'suitup': return [t('suit', 'Put on the spacesuit', P.suit, 2.5, 1.6)];
@@ -132,14 +134,16 @@ export class Spacewalk {
     if (this.step === 'return' && !this.outside) { this.reel = false; this.hook = -1; this.go('close'); }
     if ((this.step === 'free' || this.step === 'travel') && !this.outside && this.reel) { this.reel = false; this.hook = -1; }
     if (this.step === 'repress' && s.airlock > 101) this.go('unseal');
-    // hold to work
+    // hold to work: progress runs only while the cursor is on the thing, and waits while he looks away
     this.target = this.aim(pos, dir);
     if (!holding || this.target && this.target.id !== 'hatch') this.letGo = false;
-    if (holding && this.target && !this.letGo) {
-      if (this.hold !== this.target.id) { this.hold = this.target.id; this.progress = 0; this.emit('start', { id: this.hold }); }
+    const id = this.target?.id, key = this.target && id + this.target.p, on = holding && this.target && !this.letGo && inSight(pos, dir, xyz(this.target.p), this.target.size ?? 0.14);
+    if (this.target && this.kept?.key !== key) { this.kept = { key }; this.progress = 0; }
+    if (on) {
+      if (this.hold !== id) { this.hold = id; this.emit('start', { id }); }
       this.progress += dt / this.target.time;
-      if (this.progress >= 1) { const id = this.hold; this.hold = null; this.progress = 0; this.letGo = id === 'hatch'; this.complete(id); } // or opening the hatch would run on into closing it
-    } else { this.hold = null; this.progress = 0; }
+      if (this.progress >= 1) { this.hold = this.kept = null; this.progress = 0; this.letGo = id === 'hatch'; this.complete(id); } // or opening the hatch would run on into closing it
+    } else this.hold = null;
     // tethers
     if (this.outside && this.reel) {
       let jerk = tetherLimit(pos, vel, ANCHORS[0], REEL_LENGTH);

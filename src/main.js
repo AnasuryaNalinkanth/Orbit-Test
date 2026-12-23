@@ -15,6 +15,7 @@ import { StaticWorld } from './sim/physics.js';
 import { Player } from './game/player.js';
 import { OrbitClock, SUN_E } from './game/world.js';
 import { pickQuality } from './engine/quality.js';
+import { DEFAULTS, load, settingsForm } from './game/settings.js';
 import { buildProps } from './render/props.js';
 import { createHangingSuits, createPortGloves } from './render/hangingSuit.js';
 import { buildRackFronts } from './render/rackFronts.js';
@@ -61,7 +62,8 @@ import { createSystems, stepSystems, commsCoverage } from './sim/systems.js';
 
 const params = new URLSearchParams(location.search);
 { const m = params.get('mission'); if (/^\d{1,2}\.\d$/.test(m ?? '')) { try { localStorage.setItem('story', m); } catch { /* not remembered */ } params.delete('mission'); history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : '')); } } // a link straight to a mission: it becomes the checkpoint once
-const quality = pickQuality(params);
+const settings = params.has('capture') ? { ...DEFAULTS } : load();
+const quality = pickQuality(params, settings.quality);
 const canvas = document.getElementById('view');
 const loadingText = document.getElementById('loading-text');
 const loadingBar = document.getElementById('loading-bar');
@@ -203,12 +205,15 @@ async function main() {
     const l = document.createElement('label'), r = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1, step: 0.05 });
     r.value = audio.volume[k]; r.addEventListener('input', () => audio.setVolume(k, +r.value)); l.append(name, r); mixer.append(l);
   }
-  mixer.addEventListener('click', (e) => e.stopPropagation()); gate.firstChild.append(mixer);
+  mixer.addEventListener('click', (e) => e.stopPropagation()); const panels = document.createElement('details'), inner = document.createElement('div'); panels.className = 'panels'; panels.innerHTML = '<summary>Settings and sound</summary>'; panels.append(inner); panels.addEventListener('click', (e) => e.stopPropagation());
+  const applySettings = () => { player.sensitivity = 0.0022 * settings.speed; player.invert = settings.invert; if (!story?.active) { R.camera.fov = settings.fov; R.camera.updateProjectionMatrix(); } else story.setFov(72); };
+  const again = Object.assign(document.createElement('button'), { type: 'button', className: 'again', textContent: 'Reload to use this picture quality', hidden: true }); again.addEventListener('click', (e) => { e.stopPropagation(); params.delete('q'); location.search = params; });
+  const form = settingsForm(settings, (k) => { if (k === 'quality') again.hidden = false; applySettings(); }); form.append(again); inner.append(form, mixer); gate.firstChild.append(panels);
   // radio subtitles
   const subs = document.createElement('div'); subs.className = 'subs'; document.getElementById('hud').append(subs);
   audio.onLine = (who, text) => { subs.classList.toggle('on', !!who); if (who) { subs.textContent = text; subs.prepend(Object.assign(document.createElement('b'), { textContent: who })); } };
   // what to play: the story, from its last checkpoint if there is one, or the station on its own
-  const menu = document.createElement('div'); menu.className = 'menu'; gate.firstChild.insertBefore(menu, mixer); let chosen = false;
+  const menu = document.createElement('div'); menu.className = 'menu'; gate.firstChild.insertBefore(menu, panels); let chosen = false;
   const choose = (label, note, run) => { const b = document.createElement('button'); b.type = 'button'; b.append(label, Object.assign(document.createElement('span'), { textContent: note })); b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); chosen = true; run(); lockCursor(); }); menu.append(b); };
   const fillMenu = () => {
     menu.replaceChildren(); const at = saved(), going = story?.active;
@@ -252,7 +257,7 @@ async function main() {
   storyProps.root.visible = false; // the live rays only know what is always there
   const vehicleHatch = built.root.getObjectByName('harmony|vehiclehatch'); // the story opens it
   const loose = (o) => o.material === glass || o === vehicleHatch || o.material === dropMat || /^hose-/.test(o.parent?.name ?? '') || hanging.suits.includes(o.parent) || hanging.suits.includes(o.parent?.parent?.parent) || floating.items.some((f) => { let p = o; while (p && p !== f.object) p = p.parent; return !!p; });
-  const doorShown = hatchDoor.visible, airShown = airProps.root.visible, innerShown = lockDoor.visible; hatchDoor.visible = airProps.root.visible = lockDoor.visible = false; /* chapter 8's debris and door are not always there either */ const fixed = R.rays ? R.rays.build(R.scene, loose).then(() => R.rays.tree) : treeOf(R.scene, loose); hatchDoor.visible = doorShown; lockDoor.visible = innerShown; airProps.root.visible = airShown;
+  const doorShown = hatchDoor.visible, airShown = airProps.root.visible, innerShown = lockDoor.visible; hatchDoor.visible = airProps.root.visible = lockDoor.visible = false; /* chapter 8's debris and door are not always there either */ const fixed = R.rays ? (R.rays.instant = params.has('capture'), R.rays.build(R.scene, loose)).then(() => R.rays.tree) : treeOf(R.scene, loose); hatchDoor.visible = doorShown; lockDoor.visible = innerShown; airProps.root.visible = airShown;
   if (body) { // what the hands feel: everything drawn, the panes, the airlock's door, and the story's furniture while it is there
     const solid = new Solid(); for (const g of glassMeshes) solid.addMeshes(g); solid.addMeshes(hatchDoor, { moving: true, on: () => hatchDoor.visible }); solid.addMeshes(lockDoor, { moving: true, on: () => lockDoor.visible }); for (const g of hanging.suits) solid.addMeshes(g, { on: () => g.visible }); solid.addMeshes(gloveProps.inner, { moving: true, on: () => gloveProps.root.visible }); solid.addMeshes(vehicleHatch, { on: () => vehicleHatch.visible }); solid.addMeshes(podProps.root, { on: () => podProps.root.visible, skip: (o) => /pod-door|pod-lever|pod-belts/.test(o.name + (o.parent?.name ?? '')) || o.material.transparent }); solid.addMeshes(airProps.hatch, { moving: true, on: () => airProps.root.visible }); solid.addMeshes(podProps.door, { moving: true, on: () => podProps.root.visible }); const S = storyProps, there = () => S.root.visible, moving = [S.door, S.beads, S.fan, ...S.turns, S.knot, burst.root, labProps.root, unityProps.root, nodeProps.root], under = (o) => { while (o) { if (moving.includes(o)) return true; o = o.parent; } return false; };
     solid.addMeshes(S.root, { on: there, skip: under }); solid.addMeshes(S.door, { moving: true, on: there }); api.solid = solid; solid.ready = fixed.then((t) => { solid.add(t.T, t.N); body.solid = floating.solid = solid; });
@@ -269,10 +274,12 @@ async function main() {
   // two lights the story borrows, always in the scene so nothing has to be compiled again: the fire's glow and the Sun through a porthole
   const fire = new THREE.PointLight(0xff6a1c, 0, 6, 2), beam = new THREE.SpotLight(0xfff1dd, 0, 9, 0.12, 0.12, 0); fire.name = 'fire'; beam.name = 'beam'; R.scene.add(fire, beam, beam.target);
   if (body) { const solid = api.solid; body.fig.bone.twistR.add(labProps.watch); labProps.watch.position.copy(body.fig.bone.handR.position); /* on the forearm, so that bending the wrist leaves it in place */ solid.addMeshes(labProps.root, { on: () => story?.active }); solid.addMeshes(nodeProps.root, { on: () => story?.active, skip: (o) => /shutter|unit-|straps|tag|crank-handle/.test(o.name + (o.parent?.name ?? '')) }); solid.addMeshes(unityProps.root, { on: () => story?.active && unityProps.root.visible, skip: (o) => /frost/.test(o.name) }); solid.addMeshes(burst.root, { on: () => story?.active && burst.root.visible, skip: (o) => /vapour|sparks|drops|crumbs|lights|scraps|burst-(door|pipe|lid)|gauge/.test(o.name + (o.parent?.name ?? '')) }); for (const m of burst.movers) solid.addMeshes(m.o, { moving: true, on: () => story?.active && burst.root.visible && m.o.visible }); }
-  const passProps = buildPass(burst, exterior, station.cupolaCenter, mats); R.scene.add(passProps.root); story = new StoryHost({ mats, setFov: (v) => { if (Math.abs(R.camera.fov - v) > 0.01) { R.camera.fov = v; R.camera.updateProjectionMatrix(); } }, labProps, mei, unityProps, ines, nodeProps, passProps, podProps, vehicleHatch, airProps, gloveProps, tomas, walkProps, gapProps, homeProps, landProps, podHull: exterior.pod, stationGroups: [exterior.root, built.root, fronts.root, props.root, storyProps.root, walkProps.root, gapProps.root, gloveProps.out, gloveProps.root, hatchDoor], warmOutside: () => { // every shader for outside, with the Sun up and with it gone, asked for ahead so that nothing stalls on first sight
+  const passProps = buildPass(burst, exterior, station.cupolaCenter, mats); R.scene.add(passProps.root); story = new StoryHost({ mats, setFov: (v) => { v *= settings.fov / 72; if (Math.abs(R.camera.fov - v) > 0.01) { R.camera.fov = v; R.camera.updateProjectionMatrix(); } }, labProps, mei, unityProps, ines, nodeProps, passProps, podProps, vehicleHatch, airProps, gloveProps, tomas, walkProps, gapProps, homeProps, landProps, podHull: exterior.pod, stationGroups: [exterior.root, built.root, fronts.root, props.root, storyProps.root, walkProps.root, gapProps.root, gloveProps.out, gloveProps.root, hatchDoor], warmOutside: () => { // every shader for outside, with the Sun up and with it gone, asked for ahead so that nothing stalls on first sight
     const was = sun.visible, gl = R.gl, t = gl.getRenderTarget(), body = story.body; body?.wearOutside(true); walkProps.tear(true); gl.setRenderTarget(R.composer.readBuffer); for (const on of [true, false]) { sun.visible = on; if (sunNear) sunNear.visible = on; gl.compile(R.scene, R.camera); }
     walkProps.tear(false); body?.wearOutside(eva); sun.visible = was; if (sunNear) sunNear.visible = was; gl.setRenderTarget(t); }, setEva: (on) => setEva(on, true), outside: () => eva, hanging, spacewalk, sys, scene: R.scene, cities: earth.uniforms.uCityLight, burst, fire, beam, hud: document.getElementById('hud'), props: storyProps, floating, interaction, station, colliders: [...station.colliders, hatchBox], player, body, audio, clock, camera: R.camera, grade: R.grade, lamp: spacewalk.lamp, lampLent: () => spacewalk.walk.suited && (eva || spacewalk.lampOn),
     setTime: (t) => { clock.setTime(t); envDirty = true; }, resetExposure: () => { if (R.taa) R.taa.reset = true; R.exposure.reset = true; } });
+
+  story.settings = Object.assign(settings, { captions: true }); spacewalk.settings = settings; api.settings = settings; applySettings();
 
   // ---- HUD (minimal for now)
   const hud = document.getElementById('hud');

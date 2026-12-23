@@ -21,7 +21,7 @@ export class Chapter8 {
   /** 0: clear. 1: the last of it. */
   get edge() { return this.breathing ? Math.min(1, Math.max(0, 1 - this.air / LATE)) : 0; }
 
-  /** f: { work: pushing or pulling now, speed, near: at Unity's hatch, holding: the valve or the handle, west: through the hatch } */
+  /** f: { work: pushing or pulling now, speed, near: at Unity's hatch, holding: the valve or the handle, away: E is down but he looks elsewhere, so the valve waits, west: through the hatch } */
   update(dt, f = {}) {
     this.t += dt; this.time += dt; if (this.mission === 'end') return this;
     if (this.down !== null) { this.down += dt; if (this.down >= T.down) this.again(); return this; }
@@ -36,7 +36,7 @@ export class Chapter8 {
       this.wind += dt; this.slip = f.holding ? 0 : this.slip + dt;
       if (this.slip > SLIP) { this.wind = null; this.turn = 0; this.slip = 0; this.blown++; this.air = Math.max(6, this.air - LOST); this.emit('blown'); } else if (this.wind >= WIND) { this.free = true; this.emit('calm'); }
     } else if (!this.free) {
-      if (f.holding) { this.hint('hold', 'Hold on. Do not let go of E until the wind drops.'); this.turn = Math.min(1, this.turn + dt / WIND_UP); if (this.turn >= 1) { this.wind = 0; this.slip = 0; this.emit('wind'); } } else { this.turn = Math.max(0, this.turn - dt * 0.4); if (this.t > T.hint) this.hint('valve', 'The small valve is on the right of the hatch.'); }
+      if (f.holding) { this.hint('hold', 'Hold on. Do not let go of E until the wind drops.'); this.turn = Math.min(1, this.turn + dt / WIND_UP); if (this.turn >= 1) { this.wind = 0; this.slip = 0; this.emit('wind'); } } else { if (!f.away) this.turn = Math.max(0, this.turn - dt * 0.4); if (this.t > T.hint) this.hint('valve', 'The small valve is on the right of the hatch.'); }
     } else if (!this.shut) { if (this.way && f.west) this.hint('seal', 'Shut the hatch behind you.'); }
     else if (this.off !== null) { this.off += dt; if (this.off >= T.off) this.go('end'); }
     return this;

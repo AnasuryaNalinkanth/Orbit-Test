@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildBVH, trace, hit } from '../src/render/bvh.js';
+import { buildBVH, trace, hit, join, share } from '../src/render/bvh.js';
 import { RNG } from '../src/core/rng.js';
 
 describe('ray tracing tree', () => {
@@ -11,4 +11,12 @@ describe('ray tracing tree', () => {
     expect(hits).toBeGreaterThan(50);
   });
   it('copes with triangles piled in one place', () => { const S = new Float32Array(90).map((_, i) => [0, 0, 0, 1, 0, 0, 0, 1, 0][i % 9]); expect(buildBVH(S).order.length).toBe(10); });
+});
+
+describe('a tree built in four parts', () => {
+  it('finds the same things as one built whole', () => {
+    let k = 1; const r = () => { k = (k * 16807) % 2147483647; return k / 2147483647; }, tri = new Float32Array(4000 * 9); for (let i = 0; i < 4000; i++) { const c = [r() * 20, r() * 2, r() * 2]; for (let j = 0; j < 9; j++) tri[i * 9 + j] = c[j % 3] + (r() - 0.5) * 0.2; }
+    const whole = buildBVH(tri), g = share(tri), tree = join(g.map((x) => x.id), g.map((x) => buildBVH(x.tri))); expect([...tree.order].sort((a, b) => a - b)).toEqual(Array.from({ length: 4000 }, (_, i) => i));
+    for (let i = 0; i < 300; i++) { const o = [r() * 20, r() * 2, r() * 2], d = [r() - 0.5, r() - 0.5, r() - 0.5]; expect(trace(tree, tri, o, d)?.t ?? -1).toBeCloseTo(trace(whole, tri, o, d)?.t ?? -1, 5); }
+  });
 });

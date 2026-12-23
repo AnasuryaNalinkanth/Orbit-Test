@@ -8,8 +8,8 @@ export const PRESETS = {
   ultra:  { rayTracing: 0.5, earthTiles: 13, cloudSteps: 9, auroraSteps: 32, maxDrawn: 4.2e6, taa: true, nearShadow: true, probeSize: 256, renderScale: 1.0,  maxPixelRatio: 2,   msaa: 4, ao: 'high', bloom: true,  shadows: true, shadowSize: 4096, atmoSteps: 24, starCount: 90000, cloudOctaves: 6 },
 };
 
-export function pickQuality(params = new URLSearchParams()) {
-  let name = params.get('q');
+export function pickQuality(params = new URLSearchParams(), chosen = 'auto') {
+  let name = params.get('q') ?? chosen;
   if (!PRESETS[name]) {
     name = 'high';
     try {

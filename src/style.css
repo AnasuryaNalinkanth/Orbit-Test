@@ -32,6 +32,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .task b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .hold { position: absolute; left: 50%; top: 50%; opacity: 0; transition: opacity 0.15s; }
 .hold.on { opacity: 1; }
+.hold.on.away { opacity: 0.35; }
 .hold i { position: absolute; width: 38px; height: 38px; left: -19px; top: -19px; border-radius: 50%; background: conic-gradient(#fff calc(var(--p, 0) * 360deg), rgba(255, 255, 255, 0.22) 0); mask: radial-gradient(transparent 15px, #000 16px); }
 .hold span { position: absolute; top: 28px; transform: translateX(-50%); white-space: nowrap; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #000; }
 .fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.5s; z-index: 4; }
@@ -91,3 +92,19 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .clue span { position: absolute; top: 34px; transform: translateX(-50%); color: #ffe6a8; font: 600 14px/1 "Segoe UI", system-ui, sans-serif; text-shadow: 0 1px 4px #000; white-space: nowrap; }
 @keyframes clue { 50% { transform: scale(1.22); opacity: 0.65; } }
 @media (prefers-reduced-motion: reduce) { .clue i { animation: none; } }
+/* pause screen: settings beside the volumes, folded away until asked for */
+#gate { overflow-y: auto; }
+body:has(#gate:not(.off)) #hud { visibility: hidden; }
+.panels { margin: 22px auto 60px; cursor: default; }
+.panels summary { cursor: pointer; width: max-content; margin: 0 auto; padding: 8px 16px; border-radius: 6px; font: 500 1rem/1.4 "Segoe UI", system-ui, sans-serif; opacity: 0.85; }
+.panels summary:hover, .panels summary:focus-visible { background: rgba(48, 72, 98, 0.6); opacity: 1; outline: none; }
+.panels > div { display: flex; flex-wrap: wrap; gap: 24px 56px; justify-content: center; align-items: start; margin-top: 14px; padding: 22px 28px; border-radius: 8px; background: rgba(10, 16, 24, 0.82); }
+.panels .mixer { margin: 0; gap: 12px; }
+.panels .settings { width: 440px; }
+.panels .settings label { grid-template-columns: 1fr 140px 48px; gap: 10px; }
+.settings input[type=checkbox] { justify-self: start; width: 17px; height: 17px; margin: 0; }
+.settings output { text-align: right; opacity: 0.7; }
+.settings select { font: inherit; color: #eef2f6; background: #14202c; border: 1px solid rgba(159, 198, 238, 0.35); border-radius: 4px; padding: 3px 6px; }
+.settings .again { justify-self: start; font: inherit; color: #eef2f6; background: rgba(48, 72, 98, 0.9); border: 1px solid #9fc6ee; border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+.settings .again[hidden] { display: none; }
+#gate:has(.panels[open]) small { display: none; }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { handFrame } from '../game/body.js';
 import { StaticWorld } from '../sim/physics.js';
-import { ahead, Chapter11, NINE, T } from './chapter11.js';
+import { ahead, Chapter11, NINE, T, TURNS } from './chapter11.js';
 import { A7, BOLT, OUT, RAIL, ROUND, VALVE } from './gapProps.js';
 import { SIDE } from './podProps.js';
 import { LAST } from './chapter10.js';
@@ -83,7 +83,7 @@ export class GapHost {
 
   update(dt) {
     if (!this.on) return; const h = this.host, c = this.ch, P = this.props, pl = h.player, eye = h.camera.position, keys = pl.keys, t = h.time, grip = pl.mouse.right || keys.has('KeyF');
-    const down = keys.has('KeyE'), can = c.mission === '11.1' && c.socket >= T.fit; if (h.settings.pressOnce) { if (down && !this.was && can) this.holding = !this.holding; } else this.holding = down; if (!can) this.holding = false; this.was = down;
+    this.holding = c.mission === '11.1' && c.socket >= T.fit && h.interaction.task([BOLT], 0.13, c.angle / TURNS, h.settings.pressOnce).on;
     const push = c.phase === 'push' && (keys.has('Space') || keys.has('KeyW')); if (push && !this.pushed) { const to = this.pod(HANG).sub(pl.pos), d = V(0, 0, -1).applyQuaternion(pl.quat); this.use('push', { aim: THREE.MathUtils.radToDeg(to.angleTo(d)) }); } this.pushed = push || (c.phase === 'line' && (keys.has('Space') || keys.has('KeyW')));
     c.update(dt, { holding: this.holding, grip }); this.drain(); if (!this.on) return;
 

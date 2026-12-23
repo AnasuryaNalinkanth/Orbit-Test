@@ -71,10 +71,10 @@ export class AirHost {
 
   update(dt) {
     if (!this.on) return; const h = this.host, c = this.ch, P = this.props, pl = h.player, cam = h.camera, eye = cam.position, a = h.audio, t = h.time; this.pierce();
-    const focus = h.interaction.focus?.id, down = pl.keys.has('KeyE'); if (h.settings.pressOnce) { if (down && !this.was && (focus === 'air-valve' || this.hold)) this.hold = !this.hold; } else this.hold = down && (focus === 'air-valve' || c.turn > 0 && this.hold || c.wind !== null && this.hold); this.was = down; if (c.free || c.mission !== '8.2') this.hold = false;
+    const at = c.mission === '8.2' && !c.free && (this.hold || pl.pos.distanceTo(STAND) < 0.9) ? h.interaction.task([VALVE], 0.12, c.wind === null ? c.turn : 1, h.settings.pressOnce) : null; this.hold = !!at?.held; const away = this.hold && !at.on && c.wind === null; // once the wind is up it is about hanging on, wherever he looks
     const push = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyC', 'Space'].some((k) => pl.keys.has(k)); this.effort += ((push || this.hold ? 1 : 0.25 + 0.5 * c.edge) - this.effort) * damp(0.8, dt); this.breath += dt * Math.PI / (1.5 - 0.6 * this.effort) * 0.62;
     if (!this.through && c.open && h.angle > 0.8) { this.through = true; this.place(); }
-    c.update(dt, { work: push, speed: pl.vel.length(), near: pl.pos.x < -2.75, holding: this.hold && pl.pos.distanceTo(STAND) < 0.9, west: pl.pos.x < -4.95 }); this.drain(); if (!this.on) return;
+    c.update(dt, { work: push, speed: pl.vel.length(), near: pl.pos.x < -2.75, holding: this.hold && !away && pl.pos.distanceTo(STAND) < 0.9, away, west: pl.pos.x < -4.95 }); this.drain(); if (!this.on) return;
     this.pressure = c.mission === 'end' || c.even === null ? null : c.pressure; this.grey += (this.thin() - this.grey) * damp(c.wind !== null ? 1.6 : 1.1, dt); h.grade.quad.material.uniforms.uSat.value = this.sat * (1 - 0.72 * this.grey);
 
     // Harmony's air goes through the valve, and draws him and whatever is loose towards it
@@ -94,7 +94,7 @@ export class AirHost {
   /** Right hand on the little wheel, left on the bar, and in the gale his body streams out behind him. */
   valve(dt) {
     const h = this.host, c = this.ch, b = h.body, pl = h.player, busy = this.hold && c.down === null && pl.pos.distanceTo(STAND) < 0.95;
-    if (busy) { const out = this.gust; pl.locked = STAND.clone().add(V(0.10 * out, 0.04 * out, 0)).toArray(); if (h.settings.guided) pl.quat.slerp(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(h.camera.position, V(-4.3, 0.0, -0.16), UP)), damp(2.2, dt));
+    if (busy) { const out = this.gust; pl.locked = STAND.clone().add(V(0.10 * out, 0.04 * out, 0)).toArray(); if (h.settings.guided && c.wind !== null) pl.quat.slerp(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(h.camera.position, V(-4.3, 0.0, -0.16), UP)), damp(2.2, dt));
       if (b) { const turn = Math.sin(c.turn * 18) * 0.55, qr = handFrame(V(0.93, 0.30, -0.12).normalize(), V(-0.30, 0.90, 0.30 + 0.4 * turn).normalize()), ql = handFrame(V(0.72, 0.05, 0.68).normalize(), V(-0.66, 0.05, 0.72).normalize()), qd = handFrame(V(0.93, 0.30, -0.12).normalize(), V(0.10, -0.60, -0.75 + 0.4 * turn).normalize()), qs = handFrame(V(0.93, 0.30, -0.12).normalize(), V(-0.10, -0.15 + 0.4 * turn, -0.98).normalize()), qu = handFrame(V(0.72, 0.05, 0.68).normalize(), V(0.66, 0.05, -0.72).normalize()), on = (at) => (q) => ({ q, p: at.clone().sub(PALM.clone().applyQuaternion(q)) }); this.R = b.easiest('R', [qr, qs, qd].map(on(VALVE.clone().add(V(0.012, -0.045, 0.03 * turn))))); this.L = b.easiest('L', [ql, qu].map(on(GRAB))); b.act = { R: () => this.R, L: () => this.L, gripR: RIM, gripL: FIST, bar: 'LR', close: true, low: 0.1 }; b.sit = out > 0.2 ? { q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.05 * out, Math.PI / 2, 0, 'YXZ')), hip: 0.15, knee: 0.35 } : null; }
     } else if (this.busy) { pl.locked = null; if (b) b.act = b.sit = null; }
     this.busy = busy;

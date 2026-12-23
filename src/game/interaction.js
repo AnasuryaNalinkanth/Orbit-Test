@@ -3,6 +3,7 @@
 // identification through the windows, the robotic arm, and the EVA procedure.
 
 import * as THREE from 'three';
+import { inSight } from './aim.js';
 import { FEATURES } from '../scene/earthData.js';
 
 const REACH = 1.6;
@@ -14,6 +15,7 @@ export class Interaction {
     this.prompt = el('div', 'prompt', hud);
     this.card = el('div', 'card', hud);
     this.toast = el('div', 'toast', hud);
+    this.ring = el('div', 'hold', hud); this.ring.append(document.createElement('i')); this.latch = this.was = this.working = false;
     this.focus = null;
     this.mode = null; // null | 'arm' | 'camera'
     this.armPose = [-0.9, 0.6, 2.1, 0.9, 0.0];
@@ -30,6 +32,16 @@ export class Interaction {
     clearTimeout(this._ct);
     if (ms) this._ct = setTimeout(() => this.card.classList.remove('on'), ms);
   }
+  /**
+   * A task done by holding E, called every frame while it is there: progress runs only while the cursor is on the thing.
+   * spots: where the thing is; p: how far it has got. Returns { held: E is down for it, on: and he is looking at it }.
+   */
+  task(spots, size, p, once = false) {
+    const down = this.player.enabled && this.player.keys.has('KeyE'), dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion), seen = spots.some((v) => inSight(this.camera.position, dir, v, size));
+    if (once) { if (down && !this.was && (seen || this.latch)) this.latch = !this.latch; } else this.latch = down && (this.latch || seen);
+    this.was = down; this.working = true; const show = p < 1 && (this.latch || seen && p > 0); this.ring.classList.toggle('on', show); this.ring.classList.toggle('away', !seen); this.ring.style.setProperty('--p', p);
+    return { held: this.latch, on: this.latch && seen };
+  }
   hide() { this.card.classList.remove('on'); }
   notify(text, ms = 3500) {
     this.toast.textContent = text; this.toast.classList.add('on');
@@ -37,6 +49,7 @@ export class Interaction {
   }
 
   update(dt, earthCtx) {
+    if (!this.working) { this.latch = this.was = false; this.ring.classList.remove('on'); } this.working = false;
     const cam = this.camera;
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
     const o = cam.position;

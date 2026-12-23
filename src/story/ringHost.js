@@ -8,7 +8,7 @@ import { CRACK, JETS, RING, inJet } from './burst.js';
 import { buildKey } from './unityProps.js';
 
 const V = (...a) => new THREE.Vector3(...a), Z = V(0, 0, 1), clamp = THREE.MathUtils.clamp, damp = (k, dt) => 1 - Math.exp(-k * dt), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-const EYES = V(-3.04, 0.36, -0.30), SEES = V(-2.30, 0.34, 0.02), BRACE = V(-2.56, 0.335, -0.90), OUT = 5.05, TURN = -1.05, TILT = 1.27;
+const EYES = V(-3.04, 0.36, -0.30), SEES = V(-2.30, 0.34, 0.02), BRACE = V(-2.56, 0.335, -0.90), OUT = 5.05, TURN = -1.05, TILT = 1.27, LOOK = V(-2.86, 0.10, -0.93), SPAN = [0, 0.25, 0.5, 0.75, 1].map((k) => LOCKS.left.clone().lerp(LOOK, k)); // from Mei's key to where the view settles while he stretches
 export const START = { 6.1: [[-4.5, 0.15, 0.15], [-3.0, 0.05, -0.7]], 6.2: [SEES.toArray(), RING.toArray()] };
 const PINCH = { curl: { index: [0.75, 0.75, 0.35], middle: [0.85, 0.85, 0.4], ring: [1.0, 1.0, 0.5], pinky: [1.05, 1.05, 0.5], thumb: [0.55, 0.40, 0.35] } }, FLAT = { curl: { index: [0.12, 0.18, 0.1], middle: [0.1, 0.2, 0.1], ring: [0.14, 0.24, 0.12], pinky: [0.2, 0.28, 0.14], thumb: [0.15, 0.2, 0.15] } }, AT = { R: V(-0.012, -0.050, -0.112), L: V(0.012, -0.050, -0.112) };
 const lookAt = (eye, to, up = V(0, 1, 0)) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, to, up));
@@ -58,8 +58,8 @@ export class RingHost {
   }
   update(dt) {
     if (!this.on) return; const h = this.host, c = this.ch, pl = h.player, cam = h.camera, a = h.audio, P = pl.pos, dir = V(0, 0, -1).applyQuaternion(cam.quaternion), t = h.time;
-    const to = PANEL_AT.clone().sub(cam.position), d = to.length(), focus = h.interaction.focus?.id, holding = pl.keys.has('KeyE') && (focus === 'both' || c.turn > 0) || (h.settings.pressOnce && c.turn > 0);
-    c.update(dt, { holding, looks: d < 1.7 && to.divideScalar(d).dot(dir) > 0.93, jet: this.jet > 0 && inJet(P, JETS.high), out: P.x > OUT, way: clamp((P.x + 2.3) / 7.3, 0, 1) }); this.drain(); if (!this.on) return;
+    const to = PANEL_AT.clone().sub(cam.position), d = to.length(), at = c.mission === '6.1' && c.inserted && c.hum === null && P.distanceTo(EYES) < 1.4 ? h.interaction.task(SPAN, 0.13, c.turn, h.settings.pressOnce) : null, holding = !!at?.on; this.away = !!at?.held && !at.on;
+    c.update(dt, { holding, away: this.away, looks: d < 1.7 && to.divideScalar(d).dot(dir) > 0.93, jet: this.jet > 0 && inJet(P, JETS.high), out: P.x > OUT, way: clamp((P.x + 2.3) / 7.3, 0, 1) }); this.drain(); if (!this.on) return;
     const pass = h.pass.ch; if (c.mission !== 'end') pass.left = Math.max(pass.left, AFTER);
     this.keys(dt); this.hum(dt);
     h.burst.power(c.left);
@@ -86,7 +86,7 @@ export class RingHost {
     } else if (this.placing) { this.placing = false; if (b) b.act = null; }
     const posed = c.mission === '6.1' && c.inserted && (c.turn > 0 && c.hum === null || c.hum !== null && c.hum < HUM.lead[0]), lead = c.hum !== null && c.hum >= HUM.lead[0] && c.hum < HUM.free; this.k += ((posed ? 1 : 0) - this.k) * damp(posed ? 5 : 4, dt);
     pl.locked = posed ? EYES.toArray() : lead ? EYES.clone().lerp(SEES, ease((c.hum - HUM.lead[0]) / 2.6)).toArray() : this.wasPosed ? null : pl.locked; this.wasPosed = posed || lead;
-    if (h.settings.guided && (posed || lead)) { const look = lead ? lookAt(cam.position, RING) : lookAt(EYES, V(-2.86, 0.10, -0.93), V(-0.30, 1, 0).normalize()); if (!lead || c.hum < HUM.lead[1]) pl.quat.slerp(look, damp(lead ? 1.9 * ease((c.hum - HUM.lead[0]) / 0.8)  : 4.5, dt)); }
+    if (h.settings.guided && (posed && !this.away || lead)) { const look = lead ? lookAt(cam.position, RING) : lookAt(EYES, V(-2.86, 0.10, -0.93), V(-0.30, 1, 0).normalize()); if (!lead || c.hum < HUM.lead[1]) pl.quat.slerp(look, damp(lead ? 1.9 * ease((c.hum - HUM.lead[0]) / 0.8)  : 4.5, dt)); }
     this.close1 = (this.close1 ?? 0) + ((lead ? 1 : 0) - (this.close1 ?? 0)) * damp(1.1, dt); h.setFov(72 + 12 * ease(this.k) - 10 * this.close1);
     if (!b) return;
     if (posed) { const q = handFrame(V(-0.25, 0.93, 0.25).normalize(), V(-0.16, -0.10, -0.98).normalize()), at = LOCKS.left.clone().setZ(PANEL_AT.z + 0.1075); this.L = { p: at.sub(AT.L.clone().applyQuaternion(q)), q }; const qr = handFrame(V(-0.1, 0.45, 0.9).normalize(), V(0.35, -0.75, -0.55).normalize()); this.B = { p: BRACE.clone().sub(V(0, -0.02, -0.12).applyQuaternion(qr)), q: qr }; b.act = { L: () => this.L, R: () => this.B, grip: PINCH, gripR: FLAT, close: true };

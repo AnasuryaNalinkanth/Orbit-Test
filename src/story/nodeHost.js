@@ -64,9 +64,9 @@ export class NodeHost {
   }
 
   update(dt) {
-    const h = this.host, P = this.props; P.root.visible = h.active; if (!this.on) return; const c = this.ch, pl = h.player, eye = h.camera.position, near = eye.distanceTo(CRANK) < 1.15, focus = h.interaction.focus?.id;
+    const h = this.host, P = this.props; P.root.visible = h.active; if (!this.on) return; const c = this.ch, pl = h.player, eye = h.camera.position, near = eye.distanceTo(CRANK) < 1.15;
     if (!this.placed && eye.y < -0.9) this.toCoast(75, 18); // set while the shutters are still shut
-    const holding = near && focus === 'crank' && pl.keys.has('KeyE'); c.update(dt, { holding, atWindow: eye.y < -1.3 }); this.drain(); if (!this.on) return;
+    const holding = c.mission === '4.1' && c.open < 1 && near && h.interaction.task([this.crankAt], 0.14, c.open, h.settings.pressOnce).on; c.update(dt, { holding, atWindow: eye.y < -1.3 }); this.drain(); if (!this.on) return;
     // the crank turns with his hand on it
     const turn = c.mission === '4.1' && c.turning > 0 && c.open < 1; if (turn) this.angle += dt * 6.4; P.turnCrank(this.angle); P.crank.updateMatrixWorld(true); const k = P.knobAt(); this.crankAt.copy(CRANK); P.setShutters(ease(c.open));
     if (turn && h.body) { this.wind = { p: k, t: 0.5 }; } if (this.wind) { this.wind.t -= dt; const out = V(0, 0.55, 1).normalize(), q = handFrame(V(0.86, 0.30, 0.42).normalize(), V(-0.42, 0.35, -0.84).normalize()), p = k.clone().sub(V(0, -0.030, -0.085).applyQuaternion(q)); void out; h.body.act = { R: () => ({ p, q }), grip: FIST, low: 0.34 }; pl.vel.multiplyScalar(Math.exp(-dt * 3)); if (this.wind.t < 0) { this.wind = null; this.release(); } }

@@ -54,7 +54,7 @@ const GLSL = /* glsl */ `
   float slab(int i, vec3 o, vec3 inv, float far) { vec3 a = (tx(tNode, i * 2).xyz - o) * inv, b = (tx(tNode, i * 2 + 1).xyz - o) * inv, lo = min(a, b), hi = max(a, b); float n = max(max(lo.x, lo.y), max(lo.z, 0.0)), f = min(min(hi.x, hi.y), min(hi.z, far)); return n <= f ? n : 1e9; }
   // nearest hit (or any hit): returns distance, and the triangle in id
   float trace(vec3 o, vec3 d, float far, bool any, out int id, out vec3 nrm) {
-    vec3 inv = 1.0 / (d + vec3(equal(d, vec3(0.0))) * 1e-7); int stack[32]; int sp = 0, node = 0; id = -1; nrm = vec3(0.0);
+    vec3 inv = 1.0 / (d + vec3(equal(d, vec3(0.0))) * 1e-7); int stack[40]; int sp = 0, node = 0; id = -1; nrm = vec3(0.0);
     for (int step = 0; step < 220; step++) {
       float a = tx(tNode, node * 2).w, c = tx(tNode, node * 2 + 1).w;
       if (c > 0.0) {
@@ -65,7 +65,7 @@ const GLSL = /* glsl */ `
         }
       } else {
         int l = int(a); float dl = slab(l, o, inv, far), dr = slab(l + 1, o, inv, far); bool swap = dr < dl; int first = swap ? l + 1 : l, other = swap ? l : l + 1; float df = min(dl, dr), ds = max(dl, dr);
-        if (df < 1e8) { if (ds < 1e8 && sp < 32) stack[sp++] = other; node = first; continue; }
+        if (df < 1e8) { if (ds < 1e8 && sp < 40) stack[sp++] = other; node = first; continue; }
       }
       if (sp == 0) break; node = stack[--sp];
     }
@@ -115,7 +115,8 @@ export class RayTracer {
   body(caps) { this.u.uCaps.value = Math.min(CAPS, caps.length); caps.slice(0, CAPS).forEach(([a, b, r, c], i) => { this.u.uCapA.value[i].set(...a, r); this.u.uCapB.value[i].set(...b, c); }); }
   setSize(w, h) { this.target.setSize(Math.max(1, Math.round(w * this.scale)), Math.max(1, Math.round(h * this.scale))); }
   render(gl) {
-    lighting.uRtOn.value = this.ready && this.on ? 1 : 0; if (!this.ready || !this.on) return;
+    const now = performance.now(); this.since ??= this.ready ? now : null; lighting.uRtOn.value = this.ready && this.on ? Math.min(1, this.instant ? 1 : (now - this.since) / 1500) : 0; // fades in, so nothing jumps on the walls when the tree is done
+    if (!this.ready || !this.on) return;
     this.u.uEye.value.setFromMatrixPosition(this.camera.matrixWorld); const rt = gl.getRenderTarget(); gl.setRenderTarget(this.target); this.quad.render(gl); gl.setRenderTarget(rt);
   }
 }

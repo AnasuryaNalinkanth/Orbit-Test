@@ -113,7 +113,7 @@ export class Player {
     const k = this.keys;
     // ---- look
     if (this.lookEnabled) {
-      const yaw = -this.mouse.dx * this.sensitivity, pitch = -this.mouse.dy * this.sensitivity;
+      const yaw = -this.mouse.dx * this.sensitivity, pitch = (this.invert ? 1 : -1) * this.mouse.dy * this.sensitivity;
       let roll = 0;
       if (k.has('KeyZ')) roll += 1.4 * dt;
       if (k.has('KeyX')) roll -= 1.4 * dt; // E only ever uses things

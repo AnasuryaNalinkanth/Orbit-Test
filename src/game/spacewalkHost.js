@@ -58,11 +58,16 @@ export class SpacewalkHost {
     this.setTime(t);
   }
 
+  /** E held, or pressed once if that is the setting; the press ends with the task. */
+  holds() {
+    const down = this.player.enabled && this.player.keys.has('KeyE'), w = this.walk; if (!this.settings?.pressOnce) return down;
+    if (down && !this.pressed) this.latch = !this.latch; this.pressed = down; const now = w.target?.id; if (this.latch && this.latchedOn && now !== this.latchedOn) this.latch = false; this.latchedOn = this.latch ? now : null; return !!this.latch;
+  }
   update(dt) {
     const w = this.walk, p = this.player, dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
     const clear = this.makeWay(dt);
     if (this.story) { if (p.eva) w.outer = w.hatchOpen ? 0 : 1; w.doors(dt, clear); } // the story says when the outer hatch opens; it swings here all the same
-    if (!this.story) w.update(dt, { clear, pos: p.pos, vel: p.vel, dir, holding: p.enabled && p.keys.has('KeyE'), outside: p.eva });
+    if (!this.story) w.update(dt, { clear, pos: p.pos, vel: p.vel, dir, holding: this.holds(), outside: p.eva });
     this.near = Math.abs(p.pos.x - HATCH.x) < 1.6 && p.pos.z > 1.7; // in the airlock
     this.swing();
     if (!this.story) p.locked = w.locked ? FOOT.eye : null;

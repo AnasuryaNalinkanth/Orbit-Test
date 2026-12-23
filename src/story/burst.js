@@ -1,6 +1,7 @@
 // The Meridian ring, its two helium tanks and the wreckage of the one that burst an hour ago. Everything loose drifts
 // about near its own place, gives way when it is pushed, and is thrown about once the second tank starts to go (chapter 6).
 import * as THREE from 'three';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit } from '../render/kit.js';
 import { patchMaterial } from '../render/materials.js';
 import { RNG } from '../core/rng.js';
@@ -19,16 +20,21 @@ export const HOLDS = { door: [V(0.98, -0.34, -0.42), V(0.42, -0.42, -0.22), V(0,
 
 const d3 = (a, b) => b.clone().sub(a).normalize().toArray(), toPath = (p) => { let m = 9; for (let i = 1; i < PATH.length; i++) { const a = PATH[i - 1], d = PATH[i].clone().sub(a), t = THREE.MathUtils.clamp(p.clone().sub(a).dot(d) / d.lengthSq(), 0, 1); m = Math.min(m, a.clone().addScaledVector(d, t).distanceTo(p)); } return m; };
 
-/** A torn scrap of sheet metal: jagged outline, curled and crumpled, with a real thickness. aHeat is 1 at the edge. */
-export function scrap(rng, { long = 1, curl = 0.8, crumple = 0.12, thick = 0.035 } = {}) {
-  const N = 44, K = 7, pos = [], heat = [], idx = [], R = [], ph = [rng.range(0, 6), rng.range(0, 6), rng.range(0, 6)], corners = 4 + Math.floor(rng.next() * 3), spike = Array.from({ length: corners }, () => rng.range(0.62, 1.15));
-  for (let i = 0; i < N; i++) { const t = i / N * corners, a = Math.floor(t), f = t - a, s = spike[a] * (1 - f) + spike[(a + 1) % corners] * f; R.push(s * (0.86 + 0.14 * Math.abs(f * 2 - 1)) + rng.range(-0.045, 0.045)); }
-  const bend = (x, y) => curl * (x * x * 0.55 + 0.25 * x * y) + crumple * (Math.sin(x * 5 + ph[0]) * Math.cos(y * 4 + ph[1]) + 0.5 * Math.abs(Math.sin((x + y) * 6 + ph[2])));
-  for (const side of [1, -1]) for (let k = 0; k <= K; k++) for (let i = 0; i < N; i++) { const r = R[i] * (k / K) ** 0.8, a = i / N * TAU, x = Math.cos(a) * r * long, y = Math.sin(a) * r; pos.push(x, y, bend(x, y) + side * thick * (k === K ? 0.35 : 1)); heat.push(Math.min(1, Math.max(0, 0.5 + 0.62 * Math.cos(a - ph[0]) * (k / K) + 0.18 * Math.sin(a * 5 + ph[1]) * (k / K)) * (0.55 + 0.45 * (k / K) ** 3))); }
+/** A torn scrap of sheet metal: jagged outline, folded along sharp lines, dented, with a thin raw edge. aHeat is 1 at the edge. */
+export function scrap(rng, { long = 1, curl = 0.8, crumple = 0.12, thick = 0.012, N = 60, K = 12 } = {}) {
+  const pos = [], heat = [], tint = [], idx = [], R = [], ph = [rng.range(0, 6), rng.range(0, 6), rng.range(0, 6)], corners = 5 + Math.floor(rng.next() * 4), spike = Array.from({ length: corners }, () => rng.range(0.55, 1.2));
+  for (let i = 0; i < N; i++) { const t = i / N * corners, a = Math.floor(t), f = t - a, s = spike[a] * (1 - f) + spike[(a + 1) % corners] * f; R.push(s * (0.80 + 0.20 * Math.abs(f * 2 - 1)) + rng.range(-0.05, 0.05) * (i % 2 ? 1 : 0.4)); }
+  // sheet metal cannot stretch: it stays flat and turns sharply along a few straight lines
+  const folds = Array.from({ length: 3 }, (_, k) => { const a = ph[k] + k * 1.9; return [Math.cos(a), Math.sin(a), rng.range(0.05, 0.45), curl * rng.range(0.5, 1.3) * (k === 1 ? -1 : 1)]; });
+  const bend = (x, y) => folds.reduce((z, [a, b, c, k]) => z + k * Math.max(0, x * a + y * b - c), 0) + 0.10 * curl * x * x + crumple * 0.5 * (Math.abs(Math.sin((x * 0.8 + y) * 3.1 + ph[2])) + 0.6 * Math.abs(Math.sin((x - y * 1.3) * 4.3 + ph[1])));
+  for (const side of [1, -1]) for (let k = 0; k <= K; k++) for (let i = 0; i < N; i++) {
+    const r = R[i] * k / K, a = i / N * TAU, x = Math.cos(a) * r * long, y = Math.sin(a) * r, h = Math.min(1, Math.max(0, 0.5 + 0.62 * Math.cos(a - ph[0]) * (k / K) + 0.18 * Math.sin(a * 5 + ph[1]) * (k / K)) * (0.55 + 0.45 * (k / K) ** 3)); pos.push(x, y, bend(x, y) + side * thick); heat.push(h);
+    const soot = 1 - 0.75 * h * (0.7 + 0.3 * Math.sin(x * 7 + ph[2]) * Math.sin(y * 9)), c = k === K ? 1 : (side > 0 ? 0.62 : 0.85) * soot; tint.push(c, c * (0.97 + 0.03 * soot), c * (0.93 + 0.07 * soot)); // soot towards the burnt side; bright where it has just torn
+  }
   const at = (s, k, i) => s * (K + 1) * N + k * N + (i % N);
   for (let k = 0; k < K; k++) for (let i = 0; i < N; i++) { idx.push(at(0, k, i), at(0, k + 1, i), at(0, k + 1, i + 1), at(0, k, i), at(0, k + 1, i + 1), at(0, k, i + 1), at(1, k, i), at(1, k + 1, i + 1), at(1, k + 1, i), at(1, k, i), at(1, k, i + 1), at(1, k + 1, i + 1)); }
   for (let i = 0; i < N; i++) idx.push(at(0, K, i), at(1, K, i), at(1, K, i + 1), at(0, K, i), at(1, K, i + 1), at(0, K, i + 1));
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aHeat', new THREE.Float32BufferAttribute(heat, 1)); g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.flatMap((_, i) => (i % 3 === 0 ? [pos[i] * 0.4, pos[i + 1] * 0.4] : [])), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aHeat', new THREE.Float32BufferAttribute(heat, 1)); g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.flatMap((_, i) => (i % 3 === 0 ? [pos[i] * 0.4, pos[i + 1] * 0.4] : [])), 2)); g.setIndex(idx); return toCreasedNormals(g, 0.30); // folds stay sharp
 }
 
 /** Steel with frost growing over it from the crack. */
@@ -68,7 +74,7 @@ const FIRE = {
 export function buildBurst(mats) {
   const P = mats.props, root = new THREE.Group(), rng = new RNG(4031); root.name = 'burst'; const materials = [], movers = [];
   const mk = (o, opt) => { const m = new THREE.MeshStandardMaterial(o); patchMaterial(m, { probes: true, detailStrength: 0.12, ...opt }); materials.push(m); return m; };
-  const copper = mk({ color: C(0.72, 0.3, 0.13), metalness: 0.95, roughness: 0.32 }), shell = mk({ color: C(0.055, 0.058, 0.066), metalness: 0.1, roughness: 0.38 }), wrap = mk({ color: C(0.5, 0.48, 0.42), roughness: 0.62, metalness: 0.0 }, { detailStrength: 0.5, smudge: 1 }), steel = mk({ color: C(0.15, 0.155, 0.17), roughness: 0.46, metalness: 0.75 }, { detailStrength: 0.35, smudge: 0.9 }), ice = frosted(); materials.push(ice);
+  const copper = mk({ color: C(0.72, 0.3, 0.13), metalness: 0.95, roughness: 0.32 }), shell = mk({ color: C(0.055, 0.058, 0.066), metalness: 0.1, roughness: 0.38 }), wrap = mk({ color: C(0.5, 0.48, 0.42), roughness: 0.62, metalness: 0.0 }, { detailStrength: 0.5, smudge: 1 }), steel = mk({ color: C(0.62, 0.63, 0.65), roughness: 0.34, metalness: 0.96, vertexColors: true }, { detailStrength: 0.5, smudge: 0.9 }), ice = frosted(); materials.push(ice);
 
   // ---- the ring: a dark housing in sixteen sectors, copper windings between them, coolant and power feeds
   { const k = new Kit(), S = 16, prof = [[0.8, -0.13], [0.785, -0.115], [0.785, 0.115], [0.8, 0.13], [0.94, 0.15], [1.0, 0.13], [1.0, -0.13], [0.94, -0.15], [0.8, -0.13]].map(([r, x]) => new THREE.Vector2(r, x));
@@ -134,14 +140,14 @@ export function buildBurst(mats) {
     for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; if (i % 5 === 2) { k.torus([Math.cos(a) * 0.27, 0.011, Math.sin(a) * 0.27], 0.011, 0.002, P.darkMetal, [0, 1, 0], null, 18); continue; } k.cyl([Math.cos(a) * 0.27, -0.022, Math.sin(a) * 0.27], [Math.cos(a) * 0.27, 0.026, Math.sin(a) * 0.27], 0.011, P.darkMetal, 6); } k.cyl([0, 0.1, 0], [0, 0.17, 0], 0.024, P.metal, 24); k.torus([0, 0.165, 0], 0.04, 0.008, P.metal, [0, 1, 0], null, 30); }, V(-1.46, -0.02, 0.0), E(0.12, 0.4, -0.16), { r: 0.13, wander: 0.055, pace: 0.33, axis: V(0.4, 0, 1).normalize(), rock: 0.16 });
 
   // ---- the scraps: torn metal, cold for an hour, drifting
-  const shapes = Array.from({ length: 6 }, (_, i) => scrap(rng, { long: rng.range(0.9, 1.9), curl: rng.range(0.3, 1.3), crumple: rng.range(0.05, 0.16), thick: 0.03 + 0.01 * (i % 2) })), pieces = [], any = () => V(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).normalize();
+  const shapes = Array.from({ length: 6 }, (_, i) => scrap(rng, { long: rng.range(0.9, 1.9), curl: rng.range(0.3, 1.3), crumple: rng.range(0.05, 0.16), thick: 0.010 + 0.004 * (i % 2) })), pieces = [], any = () => V(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).normalize();
   const add = (p, size) => pieces.push(body({ p, size, r: size * 0.7, q: new THREE.Quaternion(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).normalize(), wander: rng.range(0.07, 0.17), pace: rng.range(0.12, 0.32), axis: any(), spin: rng.range(0.05, 0.4) * (rng.next() < 0.5 ? -1 : 1), shape: Math.floor(rng.next() * shapes.length) }));
   for (let k = 0, tries = 0; k < 46 && tries < 9000; tries++) { const d = V(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)), r = rng.next() ** 0.6; if (d.lengthSq() > 1) continue; const p = RING.clone().add(V(0.5, 0, 0)).add(d.normalize().multiply(V(2.2, 0.82, 0.82)).multiplyScalar(r)), size = rng.range(0.035, 0.12);
     const through = Math.abs(p.x - RING.x) < 0.3 && Math.hypot(p.y, p.z) > 0.6; if (through || toPath(p) < 0.24 + size || Math.abs(p.z) > 0.8 || p.distanceTo(CRACK) < 0.3 || pieces.some((q) => q.p.distanceTo(p) < (q.size + size) * 1.25)) continue; add(p, size); k++; }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), meshes = shapes.map((g, s) => { const mine = pieces.filter((p) => p.shape === s), m = new THREE.InstancedMesh(g.clone(), steel, Math.max(1, mine.length)); m.name = 'burst-scraps'; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; root.add(m); return { m, mine }; });
   // crumbs too small to matter, and a spray of drops like glass beads
   const crumbs = Array.from({ length: 260 }, () => { let p; do { p = RING.clone().add(V(rng.range(-1.5, 1.7), rng.range(-0.8, 0.8), rng.range(-0.8, 0.8))); } while (toPath(p) < 0.10 || (Math.abs(p.x - RING.x) < 0.2 && Math.hypot(p.y, p.z) > 0.74)); return { p, r: rng.range(0.003, 0.012), seed: rng.range(0, 6.28), q: new THREE.Quaternion(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1), 1).normalize() }; });
-  const cm = new THREE.InstancedMesh(scrap(rng, { long: 1.3, thick: 0.1 }), steel, crumbs.length); cm.frustumCulled = false; cm.name = 'burst-crumbs'; root.add(cm);
+  const cm = new THREE.InstancedMesh(scrap(rng, { long: 1.3, thick: 0.05, N: 14, K: 3 }), steel, crumbs.length); cm.frustumCulled = false; cm.name = 'burst-crumbs'; root.add(cm);
   const water = new THREE.MeshPhysicalMaterial({ color: C(0.75, 0.85, 0.9), roughness: 0.03, metalness: 0, transparent: true, opacity: 0.35, envMapIntensity: 1.2, clearcoat: 1, clearcoatRoughness: 0.02 }); patchMaterial(water, { probes: true, detailStrength: 0, smudge: 0 }); materials.push(water);
   const drops = Array.from({ length: 170 }, (_, i) => { const t = rng.next(), a = rng.gauss?.() ?? rng.range(-1, 1), p = ORIGIN.clone().add(V(0.5 + 1.5 * t, 0.1 - 0.35 * t, -0.35 - 0.55 * t).add(V(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).multiplyScalar(0.08 + 0.26 * t))); return { p, r: 0.0012 + 0.0045 * rng.next() ** 3, seed: rng.range(0, 6.28), away: toPath(p) }; }).filter((d) => d.away > 0.14 && Math.abs(d.p.y) < 0.95 && Math.abs(d.p.z) < 0.9);
   const dm = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), water, drops.length); dm.frustumCulled = false; dm.name = 'burst-drops'; root.add(dm);
