@@ -60,7 +60,8 @@ export class SpacewalkHost {
 
   update(dt) {
     const w = this.walk, p = this.player, dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-    const clear = this.story ? null : this.makeWay(dt);
+    const clear = this.makeWay(dt);
+    if (this.story) { if (p.eva) w.outer = w.hatchOpen ? 0 : 1; w.doors(dt, clear); } // the story says when the outer hatch opens; it swings here all the same
     if (!this.story) w.update(dt, { clear, pos: p.pos, vel: p.vel, dir, holding: p.enabled && p.keys.has('KeyE'), outside: p.eva });
     this.near = Math.abs(p.pos.x - HATCH.x) < 1.6 && p.pos.z > 1.7; // in the airlock
     this.swing();
@@ -100,11 +101,11 @@ export class SpacewalkHost {
     const w = this.walk, p = this.player, inner = w.inner !== (w.innerShut ? 1 : 0), outer = w.outer !== (w.hatchOpen ? 0 : 1), clear = { inner: true, outer: true }; if (p.eva || p.pos.z < LOCK - 0.6 || !inner && !outer) return clear;
     const to = inner ? 6.2 : 5.95, off = inner ? to - p.pos.z : p.pos.z - to; if (off > 0) { p.rail = null; p.vel.multiplyScalar(Math.max(0, 1 - dt * 6)); p.pos.z += Math.sign(to - p.pos.z) * Math.min(off, dt * 0.8); p.pos.x += (-7.2 - p.pos.x) * Math.min(1, dt * 2); } clear[inner ? 'inner' : 'outer'] = off < 0.12; return clear;
   }
-  /** Hang both hatches where they are in their swing. In the story the outer one is simply there or not, and chapter 9 has its own inner one. */
+  /** Hang both hatches where they are in their swing. Chapter 9 has its own inner one; once the outer one is open in the story, the inner one is shut. */
   swing() {
     const w = this.walk, D = this.doors, ease = (t) => t * t * (3 - 2 * t); if (!D) return;
-    D.outer.rotation.y = this.story ? Math.PI / 2 : Math.PI / 2 - OPEN * (1 - ease(w.outer)); D.outer.visible = this.story ? !w.hatchOpen : true;
-    D.inner.visible = !this.story; D.inner.rotation.y = 0.03 - Math.PI + OPEN * ease(w.inner); /* the leaf lies along its own -z */ D.inner.updateMatrixWorld(); D.outer.updateMatrixWorld(); const h = new THREE.Vector3(0, 0, -0.97).applyMatrix4(D.inner.matrixWorld); w.places.inner = h.toArray();
+    D.outer.rotation.y = Math.PI / 2 - OPEN * (1 - ease(w.outer));
+    D.inner.visible = !this.story || w.hatchOpen && !D.own(); D.inner.rotation.y = 0.03 - Math.PI + OPEN * (this.story ? 1 : ease(w.inner)); /* the leaf lies along its own -z */ D.inner.updateMatrixWorld(); D.outer.updateMatrixWorld(); const h = new THREE.Vector3(0, 0, -0.97).applyMatrix4(D.inner.matrixWorld); w.places.inner = h.toArray();
     this.sys.lock = this.story ? null : { inner: w.innerShut ? (w.inner === 1 ? 'LOCKED' : 'CLOSING') : w.inner === 0 ? 'OPEN' : 'OPENING', outer: w.hatchOpen ? (w.outer === 0 ? 'OPEN' : 'OPENING') : w.outer < 1 ? 'CLOSING' : this.sys.airlock < 1 ? 'UNLOCKED' : 'LOCKED' };
   }
   /** Back indoors in station clothes with air in the lock, whatever was going on: the story starts from here. */

@@ -60,7 +60,7 @@ export class GloveHost {
     if (e.type === 'hooked' || e.type === 'freed') { a.play(e.type === 'hooked' ? 'hook' : 'click', RINGS[e.i].toArray()); h.interaction.toast.classList.remove('on'); this.lines.forEach((l) => { l.rope.fresh = true; }); }
     if (e.type === 'inner') { this.place(); h.later(() => a.play('hatch', [-7.2, 0, 5.03], 1), 0.7); h.later(() => a.play('depress'), 1.6); h.sound('The pumps start'); }
     if (e.type === 'empty') h.sound('Silence. Only breath and heartbeat');
-    if (e.type === 'outer') { this.place(); a.play('hatch', [-7.2, 0, 7.3], 0.5); }
+    if (e.type === 'outer') { this.place(); a.play('hatch', [-7.2, 0, 7.3], 0.5); } // it swings in and lies along the wall (spacewalkHost.js)
     void c;
   }
 

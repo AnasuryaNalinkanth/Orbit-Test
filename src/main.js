@@ -174,7 +174,7 @@ async function main() {
   api.setEva = setEva; api.audio = audio; let gripping = false;
   const suitProp = station.props.find((p) => p.id === 'suit-a'), cordMat = new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.6 });
   patchMaterial(cordMat, { probes: true, exterior: true }); const cordIn = cordMat.clone(); patchMaterial(cordIn, { probes: true }); gloveProps.cord = cordIn; gloveProps.cordOut = cordMat; // inside, a line takes the room's light, not the sky's
-  const spacewalk = new SpacewalkHost({ scene: R.scene, camera: R.camera, grade: R.grade, player, sys, clock, audio, hud: document.getElementById('hud'), site: exterior.site, body, interaction, doors: { inner: lockDoor, outer: hatchDoor }, hangSuit: (on) => hanging.hang(0, on), cordMaterial: cordMat,
+  const spacewalk = new SpacewalkHost({ scene: R.scene, camera: R.camera, grade: R.grade, player, sys, clock, audio, hud: document.getElementById('hud'), site: exterior.site, body, interaction, doors: { inner: lockDoor, outer: hatchDoor, own: () => gloveProps.root.visible }, hangSuit: (on) => hanging.hang(0, on), cordMaterial: cordMat,
     places: { suit: suitProp.p, panel: station.interactables.find((i) => i.id === 'depress').p, hatch: station.evaHatch.p, inner: [-7.75, 0, 6] }, setTime: (t) => { clock.setTime(t); envDirty = true; } });
   let story = null; interaction.isBusy = () => spacewalk.busy || !!(story?.active && story.waking);
   interaction.onAirlock = () => { const w = spacewalk.walk; if (w.step === 'done') w.again(); interaction.notify(w.text, 4500); };

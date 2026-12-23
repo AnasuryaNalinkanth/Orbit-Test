@@ -3,7 +3,7 @@
 export const MISSIONS = ['9.1', '9.2', 'end'];
 const GOALS = { 9.1: 'Get a spacesuit.', 9.2: 'Get into the suit.' };
 export const WAIT = 1200, SUITED = 840, CUT = 1.35, LED = 4, PUMP = 26, LAST = 2; // seconds left before and after getting dressed; the cut; how long the pumps take; the last hook's number
-const T = { say: 0.8, next: 3.4, hint: 16, outer: 3 };
+const T = { say: 0.8, next: 3.4, hint: 16, outer: 4.6 };
 
 /** Two short lines and a row of places to hook them. The rule: hook onto the next, then let go of the last. */
 export class Hooks {
