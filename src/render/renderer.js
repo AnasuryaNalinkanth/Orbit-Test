@@ -11,6 +11,7 @@ import { lighting } from './materials.js';
 import { GLASS_LAYER } from './layers.js';
 import { TemporalPass } from './taa.js';
 import { RayTracer } from './raytrace.js';
+import { SANE_GLSL } from './sane.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
 export { GLASS_LAYER };
@@ -54,9 +55,9 @@ class ExposurePass extends Pass {
       uniforms: { tDiffuse: { value: null } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D tDiffuse; varying vec2 vUv;
+        uniform sampler2D tDiffuse; varying vec2 vUv; ${SANE_GLSL}
         void main() {
-          vec3 c = texture2D(tDiffuse, vUv).rgb;
+          vec3 c = sane(texture2D(tDiffuse, vUv).rgb);
           float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
           // centre-weighted metering
           float w = (0.35 + exp(-dot(vUv - 0.5, vUv - 0.5) * 6.0)) * (0.03 + smoothstep(0.0005, 0.02, l));
@@ -84,10 +85,10 @@ class ExposurePass extends Pass {
       uniforms: { tDiffuse: { value: null }, tExp: { value: null }, uManual: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D tDiffuse, tExp; uniform float uManual; varying vec2 vUv;
+        uniform sampler2D tDiffuse, tExp; uniform float uManual; varying vec2 vUv; ${SANE_GLSL}
         void main() {
           float e = uManual > 0.0 ? uManual : texture2D(tExp, vec2(0.5)).r;
-          gl_FragColor = vec4(min(texture2D(tDiffuse, vUv).rgb * e, vec3(2000.0)), 1.0);
+          gl_FragColor = vec4(min(sane(texture2D(tDiffuse, vUv).rgb) * e, vec3(2000.0)), 1.0);
         }`,
     }));
     this.dt = 1 / 60;

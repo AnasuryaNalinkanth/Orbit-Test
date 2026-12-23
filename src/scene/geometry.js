@@ -5,6 +5,7 @@
 
 import { ShapeUtils, Vector2 } from 'three';
 import { surfacePoint } from './stationDef.js';
+import { CHART_SIZES } from './chartSizes.js';
 
 export const LIGHTMAP_DENSITY = 40; // texels per metre
 export const ATLAS_PAD = 2;
@@ -48,13 +49,15 @@ export function packAtlas(charts, width = 1024) {
  * Build triangle data for every surface.
  * Returns { atlas, meshes: [{surface, positions, normals, uvs, uv1s, indices}] }
  */
-export function buildSurfaceMeshes(station, { density = LIGHTMAP_DENSITY, atlasWidth = 1024 } = {}) {
+export function buildSurfaceMeshes(station, { density = LIGHTMAP_DENSITY, atlasWidth = 1024, sizes = density === LIGHTMAP_DENSITY ? CHART_SIZES : {} } = {}) {
+  // Computers differ in the last digit of a sine, which can round a size up by one texel and move every chart after it.
+  const texels = (id, k, metres) => { const n = Math.ceil(metres * density) + 2 * ATLAS_PAD, kept = sizes[id]?.[k]; return Math.abs(kept - n) <= 1 ? kept : n; };
   const charts = [];
   const items = [];
   for (const s of station.surfaces) {
     const xs = s.outer.map((p) => p[0]), ys = s.outer.map((p) => p[1]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const chart = s.bake ? { id: s.id, w: Math.ceil((x1 - x0) * density) + 2 * ATLAS_PAD, h: Math.ceil((y1 - y0) * density) + 2 * ATLAS_PAD, x0, y0 } : null;
+    const chart = s.bake ? { id: s.id, w: texels(s.id, 0, x1 - x0), h: texels(s.id, 1, y1 - y0), x0, y0 } : null;
     if (chart) charts.push(chart);
     items.push({ s, chart, x0, y0 });
   }
@@ -107,10 +110,12 @@ export function lightQuads(station) {
   });
 }
 
+const EDGE = 0.2371;
 /** Fingerprint of everything the bake depends on, so a stale bake is rejected. */
 export function sceneHash(station, built) {
   let h = 2166136261;
-  const mix = (v) => { h = Math.imul(h ^ Math.round(v * 1000), 16777619) >>> 0; };
+  // the odd offset keeps round numbers such as 0.0125 away from the edge where a last-digit difference would change the result
+  const mix = (v) => { h = Math.imul(h ^ Math.round(v * 1000 + EDGE), 16777619) >>> 0; };
   for (const m of built.meshes) { m.positions.forEach(mix); m.uv1s.forEach(mix); }
   for (const q of lightQuads(station)) { q.corners.flat().forEach(mix); q.emission.forEach(mix); }
   return h;

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { buildStation } from '../src/scene/stationDef.js';
@@ -9,6 +9,12 @@ import { buildRackFronts } from '../src/render/rackFronts.js';
 const station = buildStation();
 
 describe('lighting', () => {
+  it('is accepted on a computer whose sines differ in the last digit', () => {
+    const same = buildSurfaceMeshes(station), nudge = (v, d) => { const f = new Float64Array([v]), b = new BigInt64Array(f.buffer); if (v) b[0] += BigInt(d); return f[0]; };
+    for (const by of [() => 1, () => -1, (i) => (i % 3) - 1, (i) => (i * 7 % 5) - 2]) { let i = 0; const spies = ['sin', 'cos', 'hypot'].map((n) => { const real = Math[n]; return vi.spyOn(Math, n).mockImplementation((...a) => nudge(real(...a), by(i++))); });
+      const other = buildStation(), built = buildSurfaceMeshes(other), hash = sceneHash(other, built); spies.forEach((s) => s.mockRestore());
+      expect(built.charts.map((c) => [c.x, c.y, c.w, c.h])).toEqual(same.charts.map((c) => [c.x, c.y, c.w, c.h])); expect(hash).toBe(sceneHash(station, same)); }
+  });
   it('the committed bake matches the current station', () => {
     const man = JSON.parse(fs.readFileSync('public/bake/manifest.json', 'utf8'));
     const built = buildSurfaceMeshes(station);

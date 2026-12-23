@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { lighting, POWER_GLSL, ZONES_GLSL } from './materials.js';
+import { SANE_GLSL } from './sane.js';
 import { SPARE } from './bvhPack.js';
 
 const W = 2048, CAPS = 30;
@@ -49,7 +50,7 @@ const GLSL = /* glsl */ `
   uniform sampler2D tTri, tNode, tDepth, tNormal; uniform sampler3D uProbe0, uProbe1, uProbe2, uProbe3;
   uniform mat4 uInvP, uCam; uniform vec3 uEye, uProbeMin, uProbeSize, uEarthshine, uSunDir, uSunCol; uniform float uLightScale;
   uniform vec4 uCapA[${CAPS}], uCapB[${CAPS}]; uniform int uCaps, uLoose;
-  varying vec2 vUv; ${ZONES_GLSL} ${POWER_GLSL}
+  varying vec2 vUv; ${ZONES_GLSL} ${POWER_GLSL} ${SANE_GLSL}
   vec4 tx(sampler2D t, int i) { return texelFetch(t, ivec2(i % ${W}, i / ${W}), 0); }
   vec3 unpack(float f) { vec3 c = vec3(floor(f / 65536.0), floor(mod(f, 65536.0) / 256.0), mod(f, 256.0)) / 255.0; return c * c; }
   float slab(int i, vec3 o, vec3 inv, float far) { vec3 a = (tx(tNode, i * 2).xyz - o) * inv, b = (tx(tNode, i * 2 + 1).xyz - o) * inv, lo = min(a, b), hi = max(a, b); float n = max(max(lo.x, lo.y), max(lo.z, 0.0)), f = min(min(hi.x, hi.y), min(hi.z, far)); return n <= f ? n : 1e9; }
@@ -89,7 +90,7 @@ const GLSL = /* glsl */ `
     if (id < 0) return; // out of a window: the captured sky and Earth are used
     hn = normalize(hn); if (dot(hn, d) > 0.0) hn = -hn; vec3 h = o + d * t; vec3 lamps = lampPower(h), E = irradiance(h + hn * 0.06, hn) * lamps; float s = dot(hn, uSunDir);
     if (s > 0.0 && uSunCol.g > 0.01) { trace(h + hn * 0.004, uSunDir, 60.0, true, id2, lim); if (id2 < 0) E += uSunCol * s; }
-    gl_FragColor = vec4(min(alb * E * 0.3183 + glow * lamps, vec3(60.0)), 1.0);
+    vec3 seen = alb * E * 0.3183 + glow * lamps; if (!broken(seen)) gl_FragColor = vec4(min(seen, vec3(60.0)), 1.0);
   }`;
 
 export class RayTracer {

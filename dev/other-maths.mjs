@@ -1,0 +1,7 @@
+// The game on a computer whose sines differ in the last digit, as Macs may: node dev/other-maths.mjs outDir url name [url name ...]. PLAIN=1 leaves the maths alone.
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; const [, , out, ...rest] = process.argv; fs.mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+for (let i = 0; i < rest.length; i += 2) { const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('console', (m) => /bake|error/i.test(m.type() + m.text()) && console.log(rest[i + 1], m.text().slice(0, 200))); p.on('pageerror', (e) => console.log('ERROR', e.message));
+  if (!process.env.PLAIN) await p.addInitScript(() => { const f = new Float64Array(1), q = new BigInt64Array(f.buffer); let i = 0; for (const n of ['sin', 'cos', 'hypot']) { const o = Math[n]; Math[n] = (...a) => { f[0] = o(...a); if (f[0]) q[0] += BigInt((i++ % 3) - 1); return f[0]; }; } });
+  await p.goto(`${rest[i]}?capture&nohud`); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 120000 }); console.log(rest[i + 1], 'stored light used:', await p.evaluate(() => { const a = __iss; a.manual = true; a.setPose([3.2, 0.1, 0], [-3, 0, 0], 72); a.renderFrames(60, 1 / 30); return a.bake; })); await p.screenshot({ path: `${out}/${rest[i + 1]}.png` }); await p.close(); }
+await b.close();
