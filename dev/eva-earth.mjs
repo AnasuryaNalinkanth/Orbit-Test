@@ -1,5 +1,5 @@
 // The suited view straight down at Earth: node dev/eva-earth.mjs out.png [seconds along the orbit] [port]
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const [, , out = 'captures/eva-earth.png', t = '1800', port = '5173'] = process.argv;
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 1920, height: 1080 } }), logs = [];

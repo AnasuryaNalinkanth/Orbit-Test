@@ -1,5 +1,5 @@
 // The pod's inside from a few places, lit: node dev/pod-look.mjs outDir
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const out = process.argv[2] ?? 'captures/pod'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600))); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && console.log(m.text().slice(0, 600)));
 await p.addInitScript(() => localStorage.setItem('story', '7.1')); await p.goto('http://localhost:5173/?nohud'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 90000 }).catch(() => {}); if (!(await p.evaluate(() => window.__iss?.ready))) { console.log(await p.evaluate(() => String(window.__iss?.error?.stack ?? 'not ready'))); await b.close(); process.exit(1); }

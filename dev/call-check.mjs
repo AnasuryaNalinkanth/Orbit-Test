@@ -1,5 +1,5 @@
 // Nadia's call with real keys: Join and Snooze, what the screen shows and what is remembered: node dev/call-check.mjs [url]
-import { chromium } from 'playwright-core'; import { execFileSync } from 'node:child_process';
+import { chromium } from './browser.mjs'; import { execFileSync } from 'node:child_process';
 const url = process.argv[2] ?? 'http://localhost:5173/', b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), files = [];
 for (const pick of ['join', 'snooze']) {
   const c = await b.newContext({ viewport: { width: 1280, height: 720 } }), p = await c.newPage(); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 400)));

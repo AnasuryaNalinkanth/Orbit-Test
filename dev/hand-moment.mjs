@@ -1,5 +1,5 @@
 // Chapter 1: the hand he looks at, frame by frame: node dev/hand-moment.mjs outDir
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; const out = process.argv[2] ?? 'captures/hand1'; fs.mkdirSync(out, { recursive: true });
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; const out = process.argv[2] ?? 'captures/hand1'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500)));
 await p.goto('http://localhost:5173/?capture&nohud'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 90000 });
 await p.addScriptTag({ path: 'dev/wrist.js' }); await p.evaluate(() => { const a = __iss; a.manual = true; a.setPose([5, 0, 0], [4, 0, 0], 78); a.story.start('1.2'); a.go = (s) => { for (let i = 0; i < s * 30; i++) { a.player.update(1 / 30); a.renderFrames(1, 1 / 30); } }; a.go(1); a.player.mouse.right = true; for (let i = 0; i < 600 && !a.story.moment; i++) a.go(0.034); });

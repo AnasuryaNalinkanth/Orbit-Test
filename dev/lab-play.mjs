@@ -1,5 +1,5 @@
 // Chapter 2 with real keys: through the hatch, along the clear way, to the far side: node dev/lab-play.mjs outDir [start]
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const out = process.argv[2] ?? 'captures/lab', at = process.argv[3] ?? '2.1'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500))); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && console.log(m.text().slice(0, 700)));

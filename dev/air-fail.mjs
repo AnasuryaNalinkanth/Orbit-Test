@@ -1,5 +1,5 @@
 // Chapter 8: running out of air in the Lab, and being put back: node dev/air-fail.mjs outDir
-import { chromium } from 'playwright-core'; import fs from 'node:fs';
+import { chromium } from './browser.mjs'; import fs from 'node:fs';
 const out = process.argv[2] ?? 'captures/airfail'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600)));
 await p.addInitScript(() => localStorage.setItem('story', '8.2')); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 90000 }); await p.click('button:visible >> nth=0'); await p.waitForTimeout(2500);

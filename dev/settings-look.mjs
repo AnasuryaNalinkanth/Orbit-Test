@@ -1,5 +1,5 @@
 // The pause screen with its settings: picture, and do the controls change the game? node dev/settings-look.mjs [outDir]
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; const out = process.argv[2] ?? 'captures/settings'; fs.mkdirSync(out, { recursive: true });
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; const out = process.argv[2] ?? 'captures/settings'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600)));
 const ready = async () => { await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 90000 }); await p.waitForTimeout(1500); };
 await p.goto('http://localhost:5173/'); await ready(); await p.screenshot({ path: `${out}/start.png` });

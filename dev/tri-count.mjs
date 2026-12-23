@@ -1,5 +1,5 @@
 // What the triangles go on: node dev/tri-count.mjs [mission]
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
 await p.addInitScript((m) => localStorage.setItem('story', m), process.argv[2] ?? '4.2'); await p.goto('http://localhost:5173/?prof'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 45000 }); await p.click('button:visible >> nth=0'); await p.waitForTimeout(2500);
 console.log(await p.evaluate(async () => { const a = __iss, T = new Map(); let root = a.story.node.props.root; while (root.parent) root = root.parent; const g = a.R.renderer ?? a.R.gl, tag = (o) => { const n = []; for (let q = o; q && n.length < 4; q = q.parent) if (q.name) n.push(q.name); return n.join(' < ') || o.type + ' ' + (o.material?.name ?? ''); };

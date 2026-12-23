@@ -1,5 +1,5 @@
 // What the player's body costs on the graphics card, by taking turns with and without it: node dev/body-cost.mjs
-import { chromium } from 'playwright-core'; import fs from 'node:fs';
+import { chromium } from './browser.mjs'; import fs from 'node:fs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
 await p.goto('http://localhost:5173/?capture&nohud&q=high'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 60000 });
 const S = [['lab', [3.2, 0.1, 0], [-3, 0, 0], 72], ['looking down', [1.8, 0.2, 0.1], [1.2, -1.2, 0.1], 80]];

@@ -1,5 +1,5 @@
 // Every task done by holding E: does it stop when he looks away, wait, and go on when he looks back? node dev/hold-check.mjs [outDir]
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; const out = process.argv[2] ?? 'captures/hold'; fs.mkdirSync(out, { recursive: true });
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; const out = process.argv[2] ?? 'captures/hold'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600)));
 await p.goto('http://localhost:5173/?capture'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 90000 }); console.log(await p.evaluate(() => String(__iss.error?.stack ?? 'ready')));
 const tasks = [['crank', '4.1', [-7.2, -2.1, -4.75], [-7.2, -2.5, -5.46], (s) => [s.node.ch, 'open']], ['valve', '8.2', [-3.36, 0.07, -0.02], [-3.86, -0.04, -0.70], (s) => [s.cross.ch, 'turn']], ['keys', '6.1', [-3.04, 0.3, -0.25], [-3.45, 0.12, -0.9], (s) => [s.ring.ch, 'turn']], ['bolt', '11.1', null, 'bolt', (s) => [s.chapters.map((c) => c.ch).find((c) => c?.angle !== undefined && c.socket !== undefined), 'angle']]];

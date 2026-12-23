@@ -1,6 +1,6 @@
 // Finds text that runs off a screen, or over other text, in free play and in every mission; then photographs every screen straight on.
 // node dev/screens-check.mjs outDir [text | photos | story]
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const out = process.argv[2] ?? 'captures/screens', only = process.argv[3]; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 600 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 400)));
 await p.addInitScript(() => {

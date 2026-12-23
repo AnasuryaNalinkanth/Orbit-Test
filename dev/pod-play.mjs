@@ -1,5 +1,5 @@
 // Chapter 7 with real keys: into the pod, two tries to undock, the nine seconds, the side hatch: node dev/pod-play.mjs outDir [joined|snoozed]
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const out = process.argv[2] ?? 'captures/podplay', call = process.argv[3] ?? 'snoozed'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: process.argv[4] ? { width: 1920, height: 1080 } : { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600))); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && console.log(m.text().slice(0, 700)));

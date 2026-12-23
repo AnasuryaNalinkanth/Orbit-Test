@@ -1,5 +1,5 @@
 // Throws every kind of loose thing at drawn surfaces and at each other in the real game, and measures how far anything pokes in. node dev/throw-check.mjs [outDir]
-import { chromium } from 'playwright-core'; import fs from 'node:fs';
+import { chromium } from './browser.mjs'; import fs from 'node:fs';
 const out = process.argv[2] ?? 'captures/throw'; fs.mkdirSync(out, { recursive: true }); const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 600 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500)));
 await p.goto('http://localhost:5173/?capture&nohud&noworker'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 60000 }); await p.evaluate(() => __iss.solid.ready);
 const r = await p.evaluate(() => { const a = __iss, f = a.floating, S = a.solid, V = a.R.camera.position, kinds = new Map(); f.items.forEach((it, i) => { if (!it.liquid && !kinds.has(it.name)) kinds.set(it.name, i); }); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 * 2 - 1;

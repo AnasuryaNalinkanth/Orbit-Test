@@ -1,5 +1,5 @@
 // What is drawn near a point on the airlock's side wall: node dev/quest-mesh.mjs
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERROR', e.message)); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 90000 });
 console.log(await p.evaluate(() => { const a = __iss, out = []; const box = new (a.R.camera.position.constructor.prototype.constructor)(); void box;

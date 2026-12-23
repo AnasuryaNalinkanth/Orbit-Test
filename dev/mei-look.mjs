@@ -1,5 +1,5 @@
 // Mei's head from several sides in plain light: node dev/mei-look.mjs out.png [nohair]
-import { chromium } from 'playwright-core'; import { execFileSync } from 'node:child_process';
+import { chromium } from './browser.mjs'; import { execFileSync } from 'node:child_process';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 900, height: 700 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500))); await p.goto('http://localhost:5173/?capture&nohud&nobody'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 45000 }).catch(() => {});
 if (!(await p.evaluate(() => window.__iss?.ready))) { console.log(await p.evaluate(() => String(window.__iss?.error?.stack ?? 'not ready'))); process.exit(1); }

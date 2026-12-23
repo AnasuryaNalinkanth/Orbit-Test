@@ -1,5 +1,5 @@
 // Chapter 3 with real keys: node dev/unity-play.mjs outDir
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const out = process.argv[2] ?? 'captures/unity-play'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500))); await p.addInitScript(() => { if (!localStorage.getItem('story')) localStorage.setItem('story', '3.1'); }); await p.goto((process.env.GAME ?? 'http://localhost:5173/') + '?prof'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 45000 }).catch(() => {});

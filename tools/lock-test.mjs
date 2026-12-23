@@ -1,5 +1,5 @@
 // Real clicks and keys: does the cursor lock, does Esc pause, does the game continue?
-import { chromium } from 'playwright-core';
+import { chromium } from '../dev/browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('PAGE ERROR', e.message));

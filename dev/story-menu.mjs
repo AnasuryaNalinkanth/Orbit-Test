@@ -1,5 +1,5 @@
 // Starts the story from the real menu, with sound running, and measures GPU time at 1080p: node dev/story-menu.mjs
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600))); p.on('console', (m) => { if (/error|warn/.test(m.type()) && !/404/.test(m.text())) console.log(m.type(), m.text().slice(0, 300)); });
 await p.goto('http://localhost:5173/?prof'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 45000 }); await p.waitForTimeout(500); await p.screenshot({ path: 'captures/menu.png' });

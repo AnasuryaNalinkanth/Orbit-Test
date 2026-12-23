@@ -1,5 +1,5 @@
 // Chapter 8 with real keys: the mask, the airless Lab, the valve and the wind: node dev/air-play.mjs outDir [8.1|8.2] [big] [letgo]
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const out = process.argv[2] ?? 'captures/podplay', at = process.argv[3] ?? '8.1', letgo = process.argv.includes('letgo'); fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: process.argv.includes('big') ? { width: 1920, height: 1080 } : { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600))); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && console.log(m.text().slice(0, 700)));

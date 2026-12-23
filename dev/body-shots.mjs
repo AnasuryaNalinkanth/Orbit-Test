@@ -1,4 +1,4 @@
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 import fs from 'node:fs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 800, height: 800 } });
 p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && console.log(m.text().slice(0, 500))); p.on('pageerror', (e) => console.log(e.message));

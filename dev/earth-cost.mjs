@@ -1,5 +1,5 @@
 // Whole-frame GPU time at 1080p high for Earth-heavy views. With two ports, two versions of the game take turns.
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const ports = process.argv.slice(2); if (!ports.length) ports.push('5173');
 const V = { down: { p: [-7.2, -20, -4.5], look: [-7.2, -100, -10], fov: 65, t: 1800 }, horizon: { p: [-7.2, -20, -4.5], look: [100, -45, 10], fov: 65, t: 1500 }, lowsun: { p: [-7.2, -20, -4.5], look: [100, -60, 10], fov: 65, event: 'sunrise', offset: 240 }, cupola: { p: [-7.2, -3.0, -4.5], look: [-7.2, -8, -5.5], fov: 72, t: 1800 } };
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });

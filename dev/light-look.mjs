@@ -1,5 +1,5 @@
 // Story rooms with live reflections off and on, a turn of the head, and his own body: node dev/light-look.mjs outDir
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; const out = process.argv[2] ?? 'captures/light'; fs.mkdirSync(out, { recursive: true });
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; const out = process.argv[2] ?? 'captures/light'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1600, height: 900 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500)));
 await p.goto('http://localhost:5173/?capture&nohud'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 90000 });
 await p.evaluate(() => __iss.R.rays.done);

@@ -1,5 +1,5 @@
 // Chapter 10's mishaps with real keys: letting go in the tear, and being thrown off by a jolt: node dev/walk-fall.mjs outDir
-import { chromium } from 'playwright-core'; import fs from 'node:fs';
+import { chromium } from './browser.mjs'; import fs from 'node:fs';
 const out = process.argv[2] ?? 'captures/walkfall'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500)));
 await p.addInitScript(() => localStorage.setItem('story', '10.1')); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 90000 }); await p.click('button:visible >> nth=0'); await p.waitForTimeout(2500);

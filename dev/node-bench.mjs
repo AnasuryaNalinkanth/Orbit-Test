@@ -1,5 +1,5 @@
 // Frame times at 1080p in the story's heaviest places, played live: node dev/lab-bench.mjs
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
 await p.addInitScript(() => localStorage.setItem('story', '4.2')); await p.goto(process.argv[2] ?? 'http://localhost:5173/?prof'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 45000 }); await p.click('button:visible >> nth=0'); await p.waitForTimeout(1500);
 console.log('quality', await p.evaluate(() => JSON.stringify(__iss.quality).slice(0, 300)));

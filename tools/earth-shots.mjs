@@ -1,7 +1,7 @@
 // Finds when the station next passes over well-known places in daylight or at night, and writes
 // tools/earth-shots.json for tools/shot.mjs. Run again whenever the orbit's starting point changes.
 import fs from 'node:fs';
-import { chromium } from 'playwright-core';
+import { chromium } from '../dev/browser.mjs';
 const DOWN = { p: [-7.2, -20, -4.5], look: [-7.2, -100, -10], fov: 50 }, AHEAD = { p: [-7.2, -20, -4.5], look: [100, -62, -4.5], fov: 55 };
 const NORTH = { p: [-7.2, -20, -4.5], look: [60, -52, -104], fov: 60 }, SOUTH = { p: [-7.2, -20, -4.5], look: [60, -52, 95], fov: 60 };
 const PLACES = [ // name, lat, lon, view, wanted sun height in degrees [min, max]

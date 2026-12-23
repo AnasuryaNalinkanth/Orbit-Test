@@ -1,5 +1,5 @@
 // Which code made the script memory that is still alive after loading: node dev/heap-who.mjs url mission
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }), c = await p.context().newCDPSession(p);
 await p.addInitScript((m) => localStorage.setItem('story', m), process.argv[3]); await c.send('HeapProfiler.enable'); await c.send('HeapProfiler.startSampling', { samplingInterval: 262144 }); await p.goto(process.argv[2]); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 80000 }); await p.click('button:visible >> nth=0'); await p.waitForTimeout(2500); await c.send('HeapProfiler.collectGarbage');
 const { profile } = await c.send('HeapProfiler.stopSampling'), by = new Map(); (function walk(n, path) { const f = n.callFrame, here = f.url.includes('/src/') || f.url.includes('three') ? [...path, `${f.functionName || '(anon)'} ${f.url.split('/').pop().split('?')[0]}:${f.lineNumber + 1}`] : path; if (n.selfSize) { const k = here.slice(-4).reverse().join(' < '); by.set(k, (by.get(k) ?? 0) + n.selfSize); } n.children.forEach((x) => walk(x, here)); })(profile.head, []);

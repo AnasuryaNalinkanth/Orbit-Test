@@ -1,5 +1,5 @@
 // Plays chapter 1 from start to end with simulated input and photographs each moment: node dev/story-play.mjs outDir [from]
-import { chromium } from 'playwright-core'; import fs from 'node:fs';
+import { chromium } from './browser.mjs'; import fs from 'node:fs';
 const out = process.argv[2] ?? 'captures/story', from = process.argv[3] ?? '1.1'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600))); p.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) console.log('console', m.text().slice(0, 700)); });

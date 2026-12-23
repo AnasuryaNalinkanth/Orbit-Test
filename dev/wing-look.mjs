@@ -1,5 +1,5 @@
 // The torn wing and the glow, frozen at chosen moments from a rail and from the Cupola: node dev/wing-look.mjs outDir
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const out = process.argv[2] ?? 'captures/wing'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600))); await p.addInitScript(() => localStorage.setItem('story', '5.1')); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 60000 });

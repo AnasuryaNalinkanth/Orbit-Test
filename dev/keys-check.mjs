@@ -1,5 +1,5 @@
 // Plays with real key presses and checks that each does one thing: node dev/keys-check.mjs [url]
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const url = process.argv[2] ?? 'http://localhost:5173/', b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500))); await p.goto(url); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 45000 }); await p.waitForTimeout(800);
 let bad = 0; const ok = (name, yes, info = '') => { if (!yes) bad++; console.log(yes ? 'ok  ' : 'FAIL', name, info); };

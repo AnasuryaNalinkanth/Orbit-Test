@@ -1,7 +1,7 @@
 // Headless capture helper: node tools/shot.mjs <outPrefix> [w h] [url-query]
 // Loads the game in Edge (playwright-core, channel msedge, GPU enabled) and runs the
 // shots described by a JSON list of { name, p, look, fov, t, frames }.
-import { chromium } from 'playwright-core';
+import { chromium } from '../dev/browser.mjs';
 import fs from 'node:fs';
 
 const [, , shotsFile, outDir = 'captures', W = '1920', H = '1080', query = ''] = process.argv;

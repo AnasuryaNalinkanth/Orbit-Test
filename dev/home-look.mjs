@@ -1,5 +1,5 @@
 // Close pictures of chapter 12: seat, hand control, hands, and the window at each stage of the way down: node dev/home-look.mjs outDir [names,with,commas]
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const out = process.argv[2] ?? 'captures/home', only = process.argv[3]?.split(','); fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600))); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && console.log(m.text().slice(0, 900)));
 await p.addInitScript(() => localStorage.setItem('story', '12.1')); await p.goto('http://localhost:5173/?nohud'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 90000 }); const err = await p.evaluate(() => window.__iss?.error && String(window.__iss.error.stack ?? window.__iss.error)); if (err) { console.log(err); await b.close(); process.exit(1); }

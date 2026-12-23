@@ -1,5 +1,5 @@
 // CPU time per frame at one spot of the story: node dev/cpu.mjs 8.1 x,y,z [lookx,y,z]
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } }); const [m, at, to = '-4,0,0'] = process.argv.slice(2);
 await p.addInitScript((m) => localStorage.setItem('story', m), m); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 90000 }); await p.click('button:visible >> nth=0'); await p.waitForFunction(() => __iss.story.time > 1.5, null, { timeout: 40000 });
 await p.evaluate(([at, to]) => { __iss.player.spawn(at, to); __iss.player.locked = at; window.n = 0; const t = () => { n++; requestAnimationFrame(t); }; t(); }, [at.split(',').map(Number), to.split(',').map(Number)]); await p.waitForTimeout(5500);

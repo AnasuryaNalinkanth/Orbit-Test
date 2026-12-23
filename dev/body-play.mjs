@@ -1,5 +1,5 @@
 // Drives the player by script and photographs the body: node dev/body-play.mjs scenes.json
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 import fs from 'node:fs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 960, height: 600 } }), logs = [];

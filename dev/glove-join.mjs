@@ -1,5 +1,5 @@
 // Chapter 8 running on into 9, then everything put away for free play: node dev/glove-join.mjs [url]
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500)));
 await p.addInitScript(() => { if (!localStorage.getItem('story')) localStorage.setItem('story', '8.1'); }); await p.goto(process.argv[2] ?? 'http://localhost:5173/'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 90000 }); await p.click('button:visible >> nth=0'); await p.waitForTimeout(3000);
 let bad = 0; const get = (f) => p.evaluate(f), ok = (n, v) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n); }, wait = (f, t = 30000) => p.waitForFunction(f, null, { timeout: t }).then(() => true, () => false);

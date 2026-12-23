@@ -1,7 +1,7 @@
 // Measured performance: GPU time (timer queries) and CPU frame time along fixed
 // viewpoints, per resolution and quality preset. Needs `npm run dev` running.
 // Writes docs/PERFORMANCE.md. Usage: npm run bench
-import { chromium } from 'playwright-core';
+import { chromium } from '../dev/browser.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 

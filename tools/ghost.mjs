@@ -1,7 +1,7 @@
 // Do moving objects leave trails? Floats a real object across the lab, then compares the frame with
 // the same moment rendered without history. Prints the mean error in the strip behind the object.
 import fs from 'node:fs';
-import { chromium } from 'playwright-core';
+import { chromium } from '../dev/browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 await p.goto('http://localhost:5173/?capture&nohud&q=high&noworker&' + (process.argv[2] || ''));

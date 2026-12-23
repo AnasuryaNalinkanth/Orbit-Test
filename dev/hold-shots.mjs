@@ -1,5 +1,5 @@
 // Every loose object held, as the player sees it, then close up from two sides: node dev/hold-shots.mjs outDir [name part] [suit]
-import { chromium } from 'playwright-core'; import fs from 'node:fs';
+import { chromium } from './browser.mjs'; import fs from 'node:fs';
 const out = process.argv[2] ?? 'captures/hold', only = process.argv[3] ?? '', suit = process.argv[4] === 'suit'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 900, height: 600 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600))); await p.goto('http://localhost:5173/?capture&nohud'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 45000 }); const err = await p.evaluate(() => __iss.error); if (err) { console.log(err); process.exit(1); }

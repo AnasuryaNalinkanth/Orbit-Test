@@ -1,5 +1,5 @@
 // The chapter 1 props close up under full light: node dev/story-props.mjs outDir
-import { chromium } from 'playwright-core'; import fs from 'node:fs';
+import { chromium } from './browser.mjs'; import fs from 'node:fs';
 const out = process.argv[2] ?? 'captures/story-props'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 640 } });
 p.on('pageerror', (e) => console.log(e.stack.slice(0, 500))); await p.goto('http://localhost:5173/?capture&nohud&nobody'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 45000 });

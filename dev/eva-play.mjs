@@ -1,5 +1,5 @@
 // Plays the whole spacewalk in the real game by script: walks the route, does every task, photographs each step.
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 import fs from 'node:fs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } }), logs = [], t0 = Date.now();

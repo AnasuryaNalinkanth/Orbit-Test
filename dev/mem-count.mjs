@@ -1,5 +1,5 @@
 // What the page's memory goes on: node dev/mem-count.mjs url mission
-import { chromium } from 'playwright-core'; import { execFileSync } from 'node:child_process';
+import { chromium } from './browser.mjs'; import { execFileSync } from 'node:child_process';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 const mem = (t) => console.log(t, execFileSync('powershell', ['-NoProfile', '-Command', '(Get-Process msedge | Sort-Object PrivateMemorySize64 -Descending | Select-Object -First 3 | ForEach-Object { "{0:n2}" -f ($_.PrivateMemorySize64/1GB) }) -join " / "']).toString().trim());
 const m = process.argv[3]; await p.addInitScript((m) => { window.__big = []; if (m) localStorage.setItem('story', m); }, m);

@@ -2,7 +2,7 @@
 // Pans by a fraction of a pixel per frame and compares each frame with the same view rendered at
 // 4x4 the pixels and averaged. Prints, per view, the shimmer (frame-to-frame jumps that smooth motion
 // can't explain) and the error against the reference, both as rms 8-bit levels.
-import { chromium } from 'playwright-core';
+import { chromium } from '../dev/browser.mjs';
 import fs from 'node:fs';
 import { writePNG } from './png.mjs';
 const W = 640, H = 360, N = 10, STEP = 0.13;

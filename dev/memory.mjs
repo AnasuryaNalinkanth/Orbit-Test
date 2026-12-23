@@ -1,5 +1,5 @@
 // What the game's memory goes on, largest first: node dev/memory.mjs [mission] [url]
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 400)));
 // every texture, buffer and render target the page asks the graphics card for
 await p.addInitScript(() => {

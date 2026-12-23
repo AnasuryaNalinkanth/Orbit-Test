@@ -1,5 +1,5 @@
 // What each part of the Lab costs from its middle: hides one thing at a time and measures the frame. node dev/lab-cost.mjs [x,y,z]
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 400)));
 const at = (process.argv[2] ?? '0.2,0.1,0').split(',').map(Number); await p.addInitScript(() => localStorage.setItem('story', '8.1')); await p.goto('http://localhost:5173/?prof'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 90000 }); await p.click('button:visible >> nth=0'); await p.waitForFunction(() => __iss.story.time > 1.5, null, { timeout: 40000 });
 await p.evaluate((at) => { __iss.player.spawn(at, [-4, 0, 0]); __iss.player.locked = at; }, at); await p.waitForTimeout(5000);

@@ -1,5 +1,5 @@
 // Chapter 5 at 1080p: frame times while the air burns, the restart after two blows, and how loud it is: node dev/pass-bench.mjs
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500))); await p.addInitScript(() => localStorage.setItem('story', '5.1')); await p.goto('http://localhost:5173/?prof'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 60000 }); await p.click('button:visible >> nth=0'); await p.waitForTimeout(3000);
 const ALL = ['pencil', 'shake-warn0', 'shake0', 'shake-warn1', 'shake1', 'shake-warn2', 'shake2'];

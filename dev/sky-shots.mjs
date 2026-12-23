@@ -1,5 +1,5 @@
 // Photographs the Moon at several phases through a long lens, a setting Sun and Moon, and known constellations.
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 import fs from 'node:fs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 960 } }), logs = [];

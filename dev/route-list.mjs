@@ -1,4 +1,4 @@
 // Handrails outside on the side the walk uses, and what stands in the way: node dev/route-list.mjs
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 640, height: 360 } }); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 90000 });
 console.log(await p.evaluate(async () => { const s = __iss.story, st = __iss.station ?? s.station, f = (v) => v.map((x) => x.toFixed(2)).join(','), D = await import('/src/scene/stationDef.js'), o = []; for (const m of D.MODULES) o.push(`${m.id} c ${f(m.center)} L ${m.length} R ${m.hullR} axis ${m.axis}`); st.evaRails.forEach((r, i) => { const z = (r.a[2] + r.b[2]) / 2, x = (r.a[0] + r.b[0]) / 2; if (z > 0.6 && x > -9) o.push(`${i} ${f(r.a)} > ${f(r.b)} n ${f(r.n.toArray ? r.n.toArray() : r.n)}`); }); return o.join('\n'); })); await b.close();

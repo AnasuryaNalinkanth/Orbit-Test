@@ -1,5 +1,5 @@
 // Finds what runs inside slow frames (over 30 ms), anywhere: node dev/hitch.mjs [mission|free]
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const at = process.argv[2] ?? '9.2', b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } }); p.on('pageerror', (e) => console.log('ERROR', e.message));
 await p.addInitScript((m) => localStorage.setItem('story', m), at); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 90000 }); await p.click('button:visible >> nth=0'); await p.waitForTimeout(12000);
 if (process.argv[3] === 'pump') { await p.evaluate(() => __iss.story.glove.use('glove')); await p.waitForTimeout(8000); await p.evaluate(() => { const g = __iss.story.glove; g.use('line', { i: 1 }); g.use('line', { i: 0 }); __iss.player.spawn([-7.17, 0.3, 6.3], [-6.6, -0.2, 5.4]); }); await p.waitForTimeout(1500); await p.evaluate(() => __iss.story.glove.use('inner')); await p.waitForTimeout(2500); }

@@ -1,6 +1,6 @@
 // Finds what each outside handrail foot is fixed to: the hull straight under it, or else a post to the nearest structure.
 // Run after moving rails or changing the hull, with the dev server on 5173: node tools/make-rail-mounts.mjs [show]  -> src/scene/railMounts.js
-import fs from 'node:fs'; import { chromium } from 'playwright-core';
+import fs from 'node:fs'; import { chromium } from '../dev/browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 640, height: 400 } }); p.on('pageerror', (e) => console.log('ERROR', e.message));
 await p.route('**/render/exterior.js*', async (route) => { const r = await route.fetch(), t = await r.text(), u = t.replace('root.add(ri, feet, stems, pads);', 'root.add(ri, feet, stems, pads); ri.visible = feet.visible = stems.visible = pads.visible = false;'); if (u === t) throw new Error('the rails could not be hidden'); await route.fulfill({ response: r, body: u }); });
 await p.goto('http://localhost:5173/?capture&nohud'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 90000 }); await p.evaluate(() => __iss.solid.ready);

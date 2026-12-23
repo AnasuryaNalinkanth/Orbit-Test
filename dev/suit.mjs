@@ -1,5 +1,5 @@
 // Close photographs of the suited arms in the real game, several poses: node dev/suit.mjs outDir
-import { chromium } from 'playwright-core'; import fs from 'node:fs';
+import { chromium } from './browser.mjs'; import fs from 'node:fs';
 const out = process.argv[2] ?? 'captures/suit'; fs.mkdirSync(out, { recursive: true });
 const one = process.argv[3];
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: one ? 2 : 1 });

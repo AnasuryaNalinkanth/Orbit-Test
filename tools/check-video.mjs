@@ -1,6 +1,6 @@
 // Decodes the trailer in the browser and writes a contact sheet of stills:
 // node tools/check-video.mjs [video] [out.png]
-import { chromium } from 'playwright-core';
+import { chromium } from '../dev/browser.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 const [, , video = 'captures/iss-trailer.mp4', out = 'captures/trailer-sheet.png'] = process.argv;

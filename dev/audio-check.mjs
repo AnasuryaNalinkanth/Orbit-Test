@@ -1,5 +1,5 @@
 // Listens to the running game: level and brightness of each room, silence in vacuum, and no clipping under load.
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 640, height: 360 } });
 p.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
 await p.goto('http://localhost:5173/?quality=low'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 60000 });

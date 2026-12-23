@@ -1,5 +1,5 @@
 // Plays chapter 12 with real keys, from under the hatch to the ground: node dev/home-play.mjs outDir [big] [lazy: lets go of the control]
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const out = process.argv[2] ?? 'captures/homeplay', has = (k) => process.argv.includes(k); fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: has('big') ? { width: 1920, height: 1080 } : { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500)));
 await p.addInitScript(() => localStorage.setItem('story', '12.1')); await p.goto((process.env.GAME ?? 'http://localhost:5173/')); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 90000 }); await p.click('button:visible >> nth=0'); await p.waitForFunction(() => __iss.story.time > 1.5, null, { timeout: 40000 });

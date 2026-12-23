@@ -1,5 +1,5 @@
 // npm run trailer [-- width height fps]  (needs `npm run dev` running)
-import { chromium } from 'playwright-core';
+import { chromium } from '../dev/browser.mjs';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 

@@ -1,6 +1,6 @@
 // Plays with real keys and measures, every few frames, how far skin or clothes are inside anything drawn: node dev/clip.mjs outDir [free|story] [seed]
 // Seeds from 10 on play calmly, keeping the view about level. Keeps a picture every two seconds and one of each worst moment.
-import { chromium } from 'playwright-core'; import fs from 'node:fs';
+import { chromium } from './browser.mjs'; import fs from 'node:fs';
 const out = process.argv[2] ?? 'captures/clip', mode = process.argv[3] ?? 'free', seed = +(process.argv[4] ?? 1); fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, ignoreDefaultArgs: process.env.DUMPS ? ['--disable-breakpad'] : [], args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.env.DUMPS ? ['--enable-crash-reporter', `--crash-dumps-dir=${process.cwd()}/${process.env.DUMPS}`] : []), ...(process.env.CLOG ? ['--enable-logging', '--v=0', `--log-file=${process.cwd()}/${process.env.CLOG}`] : [])] }), p = await b.newPage({ viewport: { width: 960, height: 540 } });
 { const c = await b.newBrowserCDPSession(), t0 = Date.now(); c.on('Target.targetCrashed', (e) => console.log(`CRASHED after ${((Date.now() - t0) / 1000).toFixed(0)} s: status ${e.status}, code ${e.errorCode} (0x${(e.errorCode >>> 0).toString(16)})`)); await c.send('Target.setDiscoverTargets', { discover: true }); }

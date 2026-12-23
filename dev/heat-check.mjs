@@ -1,5 +1,5 @@
 // Chapter 10's burning side: put him on the sheltered side, then round the far side, and see what happens. node dev/heat-check.mjs outDir
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; const out = process.argv[2] ?? 'captures/heat'; fs.mkdirSync(out, { recursive: true });
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; const out = process.argv[2] ?? 'captures/heat'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500)));
 await p.addInitScript(() => localStorage.setItem('story', '10.1')); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 90000 }); await p.click('button:visible >> nth=0'); await p.waitForTimeout(5000);
 await p.evaluate(() => { const w = __iss.story.walk, c = w.ch; w.host.setEva(true); c.line.on = [7]; c.line.last = 7; c.stretch = 2; c.dusk = 60; window.seen = []; const e = w.event.bind(w); w.event = (x) => { seen.push(`${x.type}@${c.t.toFixed(1)}`); e(x); }; });

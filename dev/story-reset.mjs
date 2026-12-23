@@ -1,5 +1,5 @@
 // Starts the story from awkward places (outside in the suit, holding something) and checks nothing is left behind.
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500))); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 45000 }); await p.waitForTimeout(1500);
 const st = (n) => p.evaluate((n) => { const a = __iss, i = a.story.shears * 16, f = a.floating; return `${n} | story ${a.story.active} ${a.story.ch?.mission} eva ${a.player.eva} suited ${a.spacewalk.walk.suited} step ${a.spacewalk.walk.step} pos ${a.player.pos.toArray().map((v) => v.toFixed(1))} rails ${a.player.rails.length} mode ${a.interaction.mode} enabled ${a.player.enabled} held ${f.held} shears ${[...f.state.subarray(i, i + 3)].map((v) => v.toFixed(2))} pendingItems ${a.interaction.items.length} fps ${a.stats().fps.toFixed(0)}`; }, n);

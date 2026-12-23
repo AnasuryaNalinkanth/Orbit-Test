@@ -1,5 +1,5 @@
 // What the two suits on their mounts cost, taking turns in one run: node dev/hang-cost.mjs
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
 await p.goto('http://localhost:5173/?capture&nohud&nobody&q=high'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 40000 });
 for (const [n, pos, look, fov] of [['airlock', [-6.75, 0.35, 3.3], [-7.9, 0.1, 3.5], 75], ['lab', [3.2, 0.1, 0], [-3, 0, 0], 72]]) console.log(n, await p.evaluate(async ([pos, look, fov]) => {

@@ -1,5 +1,5 @@
 // Chapters 6, 7 and 8 running on from each other without a checkpoint in between: node dev/joins.mjs [url]
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600)));
 await p.addInitScript(() => { if (!localStorage.getItem('story')) localStorage.setItem('story', '6.2'); }); await p.goto(process.argv[2] ?? 'http://localhost:5173/'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 90000 }); console.log('menu:', await p.evaluate(() => [...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.textContent).join(' | '))); await p.click('button:visible >> nth=0'); await p.waitForTimeout(2500);
 let bad = 0; const ok = (n, v) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n); }, get = (f, a) => p.evaluate(f, a), put = (at) => get((at) => { const P = __iss.player; P.locked = null; P.pos.set(...at); P.vel.set(0, 0, 0); P.spin.set(0, 0, 0); }, at), wait = (f, t = 30000) => p.waitForFunction(f, null, { timeout: t }).then(() => true, () => false);

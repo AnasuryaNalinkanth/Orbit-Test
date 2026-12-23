@@ -1,5 +1,5 @@
 // Opens the published game as a stranger would: node dev/site-check.mjs url [shot.png]. Loading, errors, download size, chapter 1, free roam, a phone.
-import { chromium } from 'playwright-core'; const url = process.argv[2], shot = process.argv[3];
+import { chromium } from './browser.mjs'; const url = process.argv[2], shot = process.argv[3];
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const c = await b.newContext({ viewport: { width: 1920, height: 1080 } }), p = await c.newPage(); let bytes = 0, bad = 0; const cdp = await c.newCDPSession(p); await cdp.send('Network.enable'); cdp.on('Network.loadingFinished', (e) => { bytes += e.encodedDataLength; });
 p.on('pageerror', (e) => { bad++; console.log('ERROR', e.message); }); p.on('response', (r) => { if (r.status() >= 400) { bad++; console.log(r.status(), r.url()); } }); p.on('console', (m) => { if (m.type() === 'error') console.log('console:', m.text().slice(0, 200)); });

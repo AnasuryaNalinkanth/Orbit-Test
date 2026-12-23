@@ -1,5 +1,5 @@
 // The wrecked Lab from chosen places, close up and wide: node dev/wreck-shots.mjs outDir [names]
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; const out = process.argv[2] ?? 'captures/wreck', only = process.argv[3]?.split(' '); fs.mkdirSync(out, { recursive: true });
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; const out = process.argv[2] ?? 'captures/wreck', only = process.argv[3]?.split(' '); fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 700))); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && console.log(m.text().slice(0, 900)));
 await p.goto((process.env.GAME ?? 'http://localhost:5173/') + '?capture&nohud'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 90000 }); console.log(await p.evaluate(() => String(__iss.error?.stack ?? 'ready')));
 const shots = [ // name, mission, clock of the tank (or x of the escape), from, look, field of view

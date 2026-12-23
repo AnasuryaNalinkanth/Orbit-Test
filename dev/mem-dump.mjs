@@ -1,5 +1,5 @@
 // The browser's own breakdown of the page's memory: node dev/mem-dump.mjs url mission
-import { chromium } from 'playwright-core';
+import { chromium } from './browser.mjs';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }), s = await b.newBrowserCDPSession(), ev = []; s.on('Tracing.dataCollected', (e) => ev.push(...e.value));
 await p.addInitScript((m) => localStorage.setItem('story', m), process.argv[3]); await p.goto(process.argv[2]); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 60000 }); await p.click('button:visible >> nth=0'); await p.waitForTimeout(3000);
 await s.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['disabled-by-default-memory-infra'], excludedCategories: ['*'], memoryDumpConfig: { triggers: [] } } }); await s.send('Tracing.requestMemoryDump', { levelOfDetail: 'detailed' }).catch((e) => console.log(e.message)); const done = new Promise((r) => s.once('Tracing.tracingComplete', r)); await s.send('Tracing.end'); await done;

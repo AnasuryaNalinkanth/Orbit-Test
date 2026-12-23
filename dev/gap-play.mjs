@@ -1,5 +1,5 @@
 // Plays chapter 11 with real keys, from hook 7 to the air valve: node dev/gap-play.mjs outDir [big] [on: into the next chapter] [miss] [rush]
-import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const out = process.argv[2] ?? 'captures/gapplay', has = (k) => process.argv.includes(k), big = has('big'); fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: big ? { width: 1920, height: 1080 } : { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500)));
 await p.addInitScript((at) => localStorage.setItem('story', at), has('two') ? '11.2' : '11.1'); await p.goto((process.env.GAME ?? 'http://localhost:5173/')); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 90000 }); await p.click('button:visible >> nth=0'); await p.waitForFunction(() => __iss.story.time > 1.5, null, { timeout: 30000 }); await p.waitForTimeout(800);
