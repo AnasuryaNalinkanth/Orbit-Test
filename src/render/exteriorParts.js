@@ -156,7 +156,8 @@ export function buildVehicle(P, x0) {
   windowAt(S + 0.95, PI);
   // small thrusters round the nose
   for (let i = 0; i < 8; i++) { k.push(onShell(S + 0.28, i / 8 * PI * 2 + PI / 8)); k.add(new THREE.CylinderGeometry(0.036, 0.036, 0.012, 28), P.darkMetal); k.add(new THREE.LatheGeometry([[0.022, 0], [0.028, 0.014], [0.024, 0.014], [0.012, 0.002], [0, 0]].map((b) => new THREE.Vector2(...b)), 24), P.metal, at(0, 0.004, 0)); k.pop(); }
-  // nose cover, hinged open to the side
+  // nose cover, hinged open to the side; it and the trunk are left behind before the way down
+  const shed = k = new Kit();
   k.push(new THREE.Matrix4().makeRotationX(PI * 0.75).multiply(at(S + 0.10, 0.98, 0)).multiply(new THREE.Matrix4().makeRotationZ(-0.35)));
   { const dome = smooth([[0.0, 0.50], [0.28, 0.44], [0.55, 0.30], [0.74, 0.12], [0.80, 0.001]].map(([r, y]) => [r, y]), 24); k.add(new THREE.LatheGeometry(dome.reverse(), 72), P.paint, at(-0.30, 0.78, 0).multiply(new THREE.Matrix4().makeRotationZ(-PI / 2)).multiply(at(0, -0.1, 0)));
     k.cyl([0, 0, -0.10], [0, 0, 0.10], 0.035, P.metal, 24); k.box([-0.10, 0.10, 0], [0.20, 0.05, 0.12], P.metal, [0, 0, -0.8]); } k.pop();
@@ -167,5 +168,5 @@ export function buildVehicle(P, x0) {
   for (let i = 0; i <= 8; i++) { const a = PI * 0.02 + i / 8 * PI * 0.96; k.push(new THREE.Matrix4().makeRotationX(0)); k.cyl([T0 + 0.14, Math.sin(a) * 1.947, Math.cos(a) * -1.947], [T1 - 0.10, Math.sin(a) * 1.947, Math.cos(a) * -1.947], 0.008, P.metal, 8); k.pop(); }
   for (let i = 0; i < 4; i++) { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(0.75, 0.42); s.lineTo(1.0, 0.42); s.lineTo(1.0, 0); s.closePath(); k.push(new THREE.Matrix4().makeRotationX(PI / 4 + i * PI / 2)); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 3 }), P.paint, at(T1 - 1.02, 1.92, -0.018)); k.pop(); }
   k.push(new THREE.Matrix4().makeRotationX(PI * 1.12)); k.add(new RoundedBoxGeometry(0.62, 0.12, 0.26, 4, 0.05), P.paint, at(S + 2.74, 1.98, 0)); k.pop();
-  return { dock: dock.build('vehicle-dock'), pod: pod.build('vehicle'), hatch: hatch.build('vehicle-hatch') };
+  return { dock: dock.build('vehicle-dock'), pod: pod.build('vehicle'), hatch: hatch.build('vehicle-hatch'), shed: shed.build('vehicle-shed') };
 }

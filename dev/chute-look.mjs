@@ -1,0 +1,8 @@
+// The parachutes from outside, frame by frame: node dev/chute-look.mjs outDir [w h]
+import { chromium } from './browser.mjs'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+const [, , out = 'captures/chute', w = '1280', hh = '720'] = process.argv; fs.mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +w, height: +hh } }); p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600))); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && console.log(m.text().slice(0, 1200)));
+await p.goto('http://localhost:5173/?capture&nohud'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 90000 }); const files = [];
+await p.evaluate(() => { const a = __iss, h = a.story; a.manual = true; h.start('12.1'); a.renderFrames(20, 1 / 30); h.homeward.use('sit'); a.renderFrames(120, 1 / 30); h.homeward.use('fire'); h.homeward.ch.run = 71; a.renderFrames(45, 1 / 30); });
+for (const s of [73.2, 73.5, 74.2, 74.9, 75.4, 76.0, 76.6, 77.4, 78.4, 79.4, 80.2, 80.9, 81.5, 82.0, 82.5, 84]) { const ms = await p.evaluate((s) => { const a = __iss, c = a.story.homeward.ch; let n = 0; const t = performance.now(); while (c.run < s && n++ < 200) a.renderFrames(1, 1 / 30); a.R.gl.getContext().finish(); return (performance.now() - t) / Math.max(1, n); }, s); await p.screenshot({ path: `${out}/${s}.png` }); files.push(`${s}.png`); console.log(s, ms.toFixed(1), 'ms a frame'); }
+await b.close(); process.chdir(out); execFileSync('node', ['../../tools/sheet.mjs', `../${out.split('/').pop()}.png`, '4', ...files]);

@@ -3,14 +3,14 @@
 export const MISSIONS = ['12.1', 'end'];
 const GOALS = { '12.1': 'Fire the engine.' };
 /** Seconds after the engine fires. */
-export const T = { sit: 3.4, burn: 11, glow: 13, steer: 17, white: 44, fade: 58, grey: 68, tugs: [73, 76.2, 80], clear: 86, land: 112, rest: 7 };
+export const T = { sit: 3.4, burn: 11, glow: 13, steer: 17, white: 44, fade: 58, grey: 68, jolt: 73, tugs: [74.7, 75.8, 76.9], shot: [73.4, 82.2], clear: 86, land: 112, rest: 7 };
 export const IGNORE = 10; // seconds the alarm may ring before it goes wrong
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
 
 export class Chapter12 {
   constructor(at = '12.1') { this.events = []; this.time = 0; this.hinted = new Set(); this.sat = null; this.clear(); if (at === 'end') { this.sat = 99; this.run = T.land + T.rest; } this.go(MISSIONS.includes(at) ? at : '12.1'); }
   /** Seated, with the engine not yet lit. */
-  clear() { this.run = null; this.told = new Set(); this.x = this.y = this.vx = this.vy = 0; this.alarm = null; this.waited = 0; this.shut = null; }
+  clear() { this.run = null; this.told = new Set(); this.x = this.y = this.vx = this.vy = 0; this.alarm = null; this.waited = 0; this.shut = null; this.skipped = false; }
   emit(type, more) { this.events.push({ type, ...more }); }
   go(mission) { this.mission = mission; this.t = 0; this.emit('mission', { mission, goal: GOALS[mission] ?? null }); }
   hint(id, text) { if (!this.hinted.has(id)) { this.hinted.add(id); this.emit('hint', { text }); } }
@@ -31,6 +31,10 @@ export class Chapter12 {
   get height() { const s = this.run ?? 0; return s >= T.land ? 0 : 7.6 * (T.land - s) + 140 * clamp((T.clear - s) / 20); }
   /** The swing under the parachutes, dying down. */
   get sway() { const s = (this.run ?? 0) - T.tugs[0]; return s < 0 || this.run >= T.land ? 0 : Math.exp(-s / 9) * Math.min(1, s / 0.5); }
+  /** Is the camera outside, watching the parachutes? */
+  get outside() { return this.run !== null && this.run >= T.shot[0] && this.run < T.shot[1] && !this.skipped; }
+  /** How open each parachute is: a quick gulp of air, a little too wide, then settled. */
+  get opened() { return T.tugs.map((s) => { const t = (this.run ?? 0) - s; return t < 0 ? 0 : 1 - Math.exp(-t * 3.2) * Math.cos(t * 4.2); }); }
   /** How far the shield is off the heat: 1 is where the alarm starts. */
   get drift() { return Math.hypot(this.x, this.y); }
 
@@ -41,7 +45,7 @@ export class Chapter12 {
     const was = this.sat; this.sat += dt; if (was < T.sit && this.sat >= T.sit) { this.emit('seated'); this.waited = 0; } if (!this.seated) return this;
     if (this.run === null) { this.waited += dt; if (this.waited > 7) this.hint('fire', 'The ENGINE button is beside the hand control.'); return this; }
     const before = this.run; this.run += dt; const at = (id, s) => { if (before < s && this.run >= s && !this.told.has(id)) { this.told.add(id); this.emit(id); } };
-    at('cutoff', T.burn); at('glow', T.glow); at('steer', T.steer); at('roar', 26); at('white', T.white); at('fading', T.fade); at('grey', T.grey); at('clear', T.clear); T.tugs.forEach((s, i) => { if (before < s && this.run >= s) this.emit('tug', { n: i + 1 }); });
+    at('cutoff', T.burn); at('glow', T.glow); at('steer', T.steer); at('roar', 26); at('white', T.white); at('fading', T.fade); at('grey', T.grey); at('clear', T.clear); at('jolt', T.jolt); T.tugs.forEach((s, i) => { if (before < s && this.run >= s) this.emit('tug', { n: i + 1 }); });
     if (this.steering) {
       // the air pushes the pod over, harder as it thickens, and the control grows heavy
       const load = clamp((this.weight - 0.3) / 3.6), s = this.run, push = 0.055 + 0.085 * load, reach = 0.50 - 0.17 * load;
@@ -52,8 +56,9 @@ export class Chapter12 {
     if (before < T.land && this.run >= T.land) this.emit('land'); if (this.run >= T.land + T.rest) this.go('end');
     return this;
   }
-  /** what: 'sit', 'fire' */
+  /** what: 'sit', 'fire', 'skip' */
   act(what) {
+    if (what === 'skip' && this.outside) { this.skipped = true; return true; }
     if (what === 'sit' && this.sat === null) { this.sat = 0; this.t = 0; this.emit('sit'); return true; }
     if (what === 'fire' && this.seated && this.run === null && this.mission === '12.1') { this.run = 0; this.emit('fire'); return true; }
     return false;

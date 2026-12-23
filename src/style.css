@@ -118,3 +118,6 @@ body:has(#gate:not(.off)) #hud { visibility: hidden; }
 .meter { position: absolute; left: calc(50% - 150px); bottom: 118px; width: 300px; padding: 9px 14px 12px; box-sizing: border-box; background: rgba(6, 9, 14, 0.74); border-radius: 6px; color: #eef4f8; font: 400 16px/1.4 "Segoe UI", system-ui, sans-serif; opacity: 0; transition: opacity 0.5s; pointer-events: none; }
 .meter.on { opacity: 1; } .meter b { float: right; font-weight: 600; font-variant-numeric: tabular-nums; } .meter i { display: block; clear: both; height: 6px; margin-top: 7px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); overflow: hidden; } .meter u { display: block; height: 100%; background: #8fd0ff; transform-origin: 0 50%; }
 @media (prefers-reduced-motion: reduce) { .suitclock.low { animation: none; } }
+
+/* an outside shot: only words stay */
+#hud.shot > :not(.caption):not(.subs):not(.toast) { opacity: 0 !important; }

@@ -137,6 +137,7 @@ export class Body {
   wearOutside(on) { for (const n of ['suit', 'gloves']) if (this.fig.meshes[n]) this.fig.meshes[n].material = on ? this.materials.suitOut : this.materials.suit; this.unit?.outside(on); }
 
   update(dt) {
+    if (this.away) { this.root.visible = false; return; } // the camera is not in his eyes just now
     this.root.visible = this.suit || (!this.player.eva && !this.outside); // no bare skin in space
     if (this.suit) this.wearOutside(!!this.player.eva);
     if (this.suit && dt > 0) { this.worn = (this.worn ?? 0) + dt / 60; this.unit?.set({ oxygen: 1 - this.worn / 420, power: 1 - this.worn / 450, minutes: Math.max(0, 390 - this.worn) }); } // supplies for about seven hours

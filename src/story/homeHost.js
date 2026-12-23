@@ -14,8 +14,8 @@ const PALM = V(0, -0.031, -0.084), TIP = V(-0.030, -0.004, -0.180), GLASS = V(14
 export const START = { 12.1: [[14.88, 0.45, 0.0], [14.7, -0.05, -0.31]] };
 
 export class HomeHost {
-  constructor(host, props, land) {
-    this.host = host; this.props = props; this.land = land; this.on = false; this.kick = 0; this.dark = 0;
+  constructor(host, props, land, chutes) {
+    this.chutes = chutes; this.host = host; this.props = props; this.land = land; this.on = false; this.kick = 0; this.dark = 0;
     const item = (o) => ({ kind: 'story', ...o }), at = (f) => () => this.on && f(this.ch);
     this.items = [item({ id: 'home-seat', v: V(15.55, -0.15, SEAT.z), label: 'Seat', verb: 'strap in', act: () => this.use('sit'), on: at((c) => c.mission === '12.1' && c.sat === null) }), item({ id: 'engine', v: ENGINE, label: 'ENGINE', verb: 'press', act: () => this.use('fire'), on: at((c) => c.mission === '12.1' && c.seated && c.run === null) })];
   }
@@ -23,7 +23,7 @@ export class HomeHost {
     const h = this.host; this.ch = new Chapter12(at); if (at === 'end') this.ch.events.length = 0; this.on = true; this.kick = this.kickV = 0; this.press = null; this.bared = false; this.lean = V(); this.stick = { x: 0, y: 0 }; this.jerk = 0; this.fall = 0; this.props.root.visible = true; this.props.reset(); this.warm = 0; h.pod.sit(false); if (h.body) h.body.sit = null; h.spacewalk.lampOn = false; h.player.locked = null; if (this.ch.sat !== null) { this.bare(); this.belt(); } this.drain();
   }
   end() {
-    const h = this.host; this.props.root.visible = this.land.root.visible = false; SORE.value = 0; h.spacewalk.bare = false; h.podProps.overSuit.visible = false; if (this.lid) this.neck(false); if (!this.on) return; this.on = false; this.ch = null; this.dark = 0; if (h.body) { h.body.sit = h.body.act = null; h.body.setSuit(false); } h.player.locked = null; h.player.eyeOffset.set(0, 0, 0); h.beam.intensity = 0; h.setFov(72); this.zoom = 0; h.pod.sit(false); if (h.body) h.body.sit = null; for (const { o, seen } of this.gone ?? []) o.visible = seen; this.gone = null; for (const l of Object.values(this.loops ?? {})) l?.stop(); this.loops = null;
+    const h = this.host; if (this.filming) this.film(false, h.camera, h.player.keys, 0); this.props.root.visible = this.land.root.visible = false; SORE.value = 0; h.spacewalk.bare = false; h.podProps.overSuit.visible = false; if (this.lid) this.neck(false); if (!this.on) return; this.on = false; this.ch = null; this.dark = 0; if (h.body) { h.body.sit = h.body.act = null; h.body.setSuit(false); } h.player.locked = null; h.player.eyeOffset.set(0, 0, 0); h.beam.intensity = 0; h.setFov(72); this.zoom = 0; h.pod.sit(false); if (h.body) h.body.sit = null; for (const { o, seen } of this.gone ?? []) o.visible = seen; this.gone = null; for (const l of Object.values(this.loops ?? {})) l?.stop(); this.loops = null;
   }
   /** The next step, for the list and the marker (objectives.js). */
   get guide() {
@@ -55,6 +55,7 @@ export class HomeHost {
     if (e.type === 'alarm') { this.beeps = 0; h.sound('The pod’s alarm'); } if (e.type === 'lost') this.back();
     if (e.type === 'roar') h.sound('The whisper has become a roar'); if (e.type === 'fading') { h.goal.classList.remove('on'); h.ch.goalText = ''; h.sound('The roar fades'); }
     if (e.type === 'tug') { this.kick = 1.1 - 0.15 * e.n; this.jerk = 1; a.play('blast-door'); a.once('blast-door', [14.0, 0, 0], 0.75); a.play('bump', null, 1.6); a.once(`strap-${e.n}`, SEAT.toArray(), 0.5); h.sound(['A parachute opens', 'The second', 'The third'][e.n - 1]); }
+    if (e.type === 'jolt') { this.kick = 1.3; this.jerk = 1; a.play('blast-door'); a.play('bump', null, 2); a.once('strap-2', SEAT.toArray(), 0.6); }
     if (e.type === 'clear') h.sound('Wind');
     if (e.type === 'land') { this.kick = 1.7; this.jerk = 1.4; a.once('blast-door', [15.9, 0, 0], 1.0); a.play('bump', null, 2); a.once('groan-2', [15.9, 0, 0], 0.5); h.sound('The ground'); }
   }
@@ -83,7 +84,7 @@ export class HomeHost {
     // ---- light: the lamps give up as the fire comes; then the cabin is lit by its windows alone
     const flick = 0.80 + 0.13 * Math.sin(t * 23) * Math.sin(t * 7.1) + 0.12 * Math.sin(t * 41 + 1), lamps = s === null ? 1 : 1 - 0.965 * ease((s - T.glow - 2) / 5) * (1 - 0.35 * ease((s - T.tugs[0]) / 4)), day = s === null ? 0 : ease((s - T.fade - 2) / 8), F2 = heat * heat;
     for (const m of h.podProps.lamps) m.material.color.multiplyScalar(lamps); lighting.uPower.value[h.zone('harmony')].multiplyScalar(0.10 + 0.90 * lamps); const hot = new THREE.Color(1, 0.30, 0.14).lerp(new THREE.Color(1, 0.80, 0.60), white), grey = new THREE.Color(0.80, 0.90, 1.0), glow = hot.multiplyScalar(F2 * flick * (1 + 2.0 * white)).add(grey.multiplyScalar(0.55 * day)), power = Math.max(glow.r, glow.g, glow.b);
-    h.beam.position.set(14.74, 0.10, -2.15); h.beam.target.position.set(15.35, -0.12, 0.05); h.beam.angle = 0.42; h.beam.penumbra = 0.7; h.beam.distance = 7; h.beam.decay = 1; h.beam.color.copy(glow).multiplyScalar(1 / Math.max(power, 1e-4)); h.beam.intensity = 9 * power; h.beam.updateMatrixWorld(); h.beam.target.updateMatrixWorld();
+    h.beam.position.set(14.74, 0.10, -2.15); h.beam.target.position.set(15.35, -0.12, 0.05); h.beam.angle = 0.42; h.beam.penumbra = 0.7; h.beam.distance = 7; h.beam.decay = 1; h.fire.decay = 2; h.beam.color.copy(glow).multiplyScalar(1 / Math.max(power, 1e-4)); h.beam.intensity = 9 * power; h.beam.updateMatrixWorld(); h.beam.target.updateMatrixWorld();
     if (lamps < 0.5) { h.fire.position.set(14.95, 0.02, 0.98); h.fire.color.copy(h.beam.color); h.fire.distance = 5; h.fire.intensity = 0.55 * power; } else h.fire.position.set(15.62, 0.42, -0.42).lerp(V(15.0, 0.78, 0.30), ease((c.sat ?? 0) / 1.6)), h.fire.intensity *= 0.35 + 0.65 * ease((c.sat ?? 0) / 1.6);
     this.props.red.emissiveIntensity = c.seated && s === null ? 0.7 + 0.6 * Math.sin(t * 4) : s !== null && s < T.burn ? 1.6 : 0.1;
 
@@ -98,7 +99,15 @@ export class HomeHost {
     // ---- shaking: the air's tremble with the heat, blows from the parachutes and the ground, and the slow swing
     this.kick *= Math.exp(-dt * 2.6); this.jerk *= Math.exp(-dt * 3.4); const rough = 0.0035 * heat ** 1.5 + 0.0016 * (s !== null && s < T.burn ? w / 0.35 : 0) + (c.alarm !== null ? 0.006 : 0) * (0.5 + heat), amp = (rough + 0.030 * this.kick) * (h.settings.shake ?? 1), n = (q) => Math.sin(t * (41 + 9 * q) + q * 2.1) * 0.6 + Math.sin(t * (67 + 5 * q) + q) * 0.4, roll = 0.5 * lean[1] * (s < T.land ? 1 : 0) + 0.06 * c.x * (c.steering ? 1 : 0);
     if (s !== null) { cam.quaternion.multiply(Q().setFromEuler(new THREE.Euler(n(1) * amp - 0.16 * this.jerk * this.kick, n(2) * amp, n(3) * amp * 0.8 + 0.12 * roll))); cam.position.x += 0.03 * this.jerk; cam.updateMatrixWorld(); }
-    this.sounds(dt);
+    this.film(c.outside, cam, K, dt); this.sounds(dt);
+  }
+  /** The camera leaves him for the parachutes, and comes back when the cloud fills the picture. A press of a key ends it early. */
+  film(on, cam, K, dt) {
+    const h = this.host, C = this.chutes, b = h.body, press = ['Space', 'KeyE', 'Enter'].some((k) => K.has(k));
+    if (on !== !!this.filming) { this.filming = on; C.root.visible = on; h.hud.classList.toggle('shot', on); if (b) b.away = on; if (h.rays) { if (on) { this.raysOn = h.rays.on; h.rays.on = false; } else h.rays.on = this.raysOn; } h.podHull.traverse((o) => { const m = o.material; if (!m?.color || m.isShaderMaterial) return; if (on) { m.userData.clean ??= m.color.clone(); m.color.copy(m.userData.clean).multiplyScalar(0.5); } else if (m.userData.clean) m.color.copy(m.userData.clean); }); if (on) { this.aside = []; const hide = (o) => { if (o.visible && !o.isLight) { this.aside.push(o); o.visible = false; } }; for (const o of h.scene.children) if (![h.podHull, h.podProps.root, C.root].includes(o) ) o.getObjectsByProperty('isLight', true).length ? o.traverse((q) => { if (q.isMesh) hide(q); }) : hide(o); for (const r of [h.podHull, h.podProps.root]) r.traverse((o) => { if (/^(vehicle-shed|pod-tunnel|pod-side-frame|hook-keeper)$/.test(o.name) && !o.isMesh) hide(o); }); } else for (const o of this.aside.splice(0)) o.visible = true; h.resetExposure(); this.pressed = press; this.shown = 0; if (on) h.interaction.notify('Space to skip', 2600); else h.interaction.toast.classList.remove('on'); }
+    if (!on) return; for (const o of this.aside) o.visible = false; /* some switch themselves on again */ this.shown += dt; if (press && !this.pressed && this.shown > 0.5 && this.ch.act('skip')) return this.film(false, cam, K, 0); this.pressed = press;
+    this.land.root.visible = false; h.setFov(56); C.set(this.ch.run - T.shot[0], h.time, this.ch.opened, cam);
+    h.beam.position.set(15.1, 0, 0).addScaledVector(C.sun, 14); h.beam.target.position.set(15.1, 0, 0); h.beam.angle = 0.3; h.beam.penumbra = 0.3; h.beam.distance = 0; h.beam.decay = 0; h.beam.color.set(0xfff0da); h.beam.intensity = 1.5; h.beam.updateMatrixWorld(); h.beam.target.updateMatrixWorld(); h.fire.position.set(15.1, 0, 0).add(C.side.clone().sub(V(15.1, 0, 0)).setLength(7)); h.fire.color.set(0x9db8e0); h.fire.distance = 14; h.fire.intensity = 9;
   }
   /** Bare hands: floating in front of him, then sinking to his lap; the right one goes to the button and the hand control. */
   hands(dt, w) {
@@ -115,7 +124,7 @@ export class HomeHost {
   }
   sounds(dt) {
     const h = this.host, a = h.audio, c = this.ch, s = c.run; if (!a.live || !h.loops) return; this.loops ??= { engine: a.loopAt('pass-hum', [15.9, 0, 0], 1.0, 'effects', 2.5), air: a.loopAt('pass-air', [14.7, 0, -1.2], 0.9, 'effects', 2.5), roar: a.loopAt('fire-roar', [15.6, 0, 0], 1.3, 'effects', 3), buzz: a.loopAt('buzz', [15.2, 0.9, 0.3], 0.25, 'effects', 1.5), wind: a.loopAt('wind', [14.7, 0.2, -1.4], 0.9, 'effects', 2.5) };
-    const L = this.loops, run = s ?? 0, heat = c.heat; L.engine?.level(s !== null && s < T.burn ? ease(s / 0.8 - 0.6) : 0.35 * heat ** 2); L.engine?.rate?.(s !== null && s < T.burn ? 1.15 : 0.7); L.air?.level(0.75 * ease((run - T.glow) / 7) * (1 - ease((run - T.tugs[0]) / 2)) * (1 - 0.5 * heat)); L.roar?.level(heat ** 1.7); L.buzz?.level(0.8 * heat ** 2 + (c.alarm !== null ? 0.6 : 0)); L.wind?.level(s === null ? 0 : 0.8 * ease((run - T.tugs[2] - 0.6) / 4) * (run > T.land ? 0.75 : 1));
+    const L = this.loops, run = s ?? 0, heat = c.heat; L.engine?.level(s !== null && s < T.burn ? ease(s / 0.8 - 0.6) : 0.35 * heat ** 2); L.engine?.rate?.(s !== null && s < T.burn ? 1.15 : 0.7); L.air?.level(0.75 * ease((run - T.glow) / 7) * (1 - ease((run - T.tugs[0]) / 2)) * (1 - 0.5 * heat)); L.roar?.level(heat ** 1.7); L.buzz?.level(0.8 * heat ** 2 + (c.alarm !== null ? 0.6 : 0)); L.wind?.level(s === null ? 0 : c.outside ? 9 * (0.45 + 0.55 * (1 - ease((run - T.shot[0]) / 4))) : 0.8 * ease((run - T.tugs[2] - 0.6) / 4) * (run > T.land ? 0.75 : 1));
     if (c.alarm !== null && (this.beeps = (this.beeps ?? 0) - dt) < 0) { this.beeps = 0.5; a.once('call', h.podProps.screen.at.toArray(), 0.10, 'alarms'); }
     if (run > T.tugs[0] && run < T.land + 4 && (this.creak = (this.creak ?? 1.2) - dt) < 0) { this.creak = 1.1 + 1.7 * Math.random() * (1.4 - c.sway); a.once(Math.random() < 0.6 ? 'strap-1' : 'strap-2', [14.1, 0.2, 0], 0.10 + 0.25 * c.sway); if (Math.random() < 0.4) a.play('creak', [14.2, 0.4, 0], 0.4); }
   }
