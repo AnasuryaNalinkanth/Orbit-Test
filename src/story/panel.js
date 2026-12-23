@@ -27,7 +27,9 @@ export function drawPanel(c, { muted, calling, call, time, aim, left = null }) {
     c.textAlign = 'right'; c.font = F(34, 600); c.fillStyle = off ? '#697583' : '#ffc9bd'; c.fillText(off ? 'SILENCED' : 'ALARM', W - 74, y + 80); c.textAlign = 'left';
   });
 }
-export function drawGauge(c) {
+/** kPa: the pressure in the Lab; ordinary air is about 101. */
+export function drawGauge(c, kPa = 101) {
+  if (kPa < 90) { c.fillStyle = '#120807'; c.fillRect(0, 0, 512, 291); c.textBaseline = 'middle'; c.fillStyle = '#b08a7c'; c.font = F(34, 600); c.fillText('AIR IN THE LAB', 28, 44); c.fillStyle = '#ff6a3c'; c.font = F(84, 700); c.fillText(kPa < 1 ? 'NONE' : `${Math.round(kPa)} kPa`, 28, 132); c.fillStyle = '#b08a7c'; c.font = F(32); c.fillText(kPa < 1 ? 'Do not open' : 'Too thin to breathe', 28, 212); c.fillText('Normal is 101 kPa', 28, 254); return; }
   c.fillStyle = '#081009'; c.fillRect(0, 0, 512, 291); c.textBaseline = 'middle'; c.fillStyle = '#86a68c'; c.font = F(34, 600); c.fillText('AIR IN THE LAB', 28, 44);
   c.fillStyle = '#5fe08a'; c.font = F(84, 700); c.fillText('CLEAN', 28, 132); c.fillStyle = '#86a68c'; c.font = F(32); c.fillText('Ammonia 0 ppm', 28, 212); c.fillText('Pressure normal', 28, 254);
 }

@@ -79,6 +79,7 @@ export function raanRate(altitudeKm, inclinationDeg) {
 /**
  * Station orbital state at simulation time t (s since epoch).
  * elements = { altitudeKm, inclinationDeg, raan0 (rad), u0 (rad), epochMs }
+ * heightKm, if given, is how high it is drawn; its pace and its track stay those of altitudeKm.
  */
 export function stationState(t, el) {
   const a = EARTH_RADIUS_KM + el.altitudeKm;
@@ -87,11 +88,11 @@ export function stationState(t, el) {
   const raan = el.raan0 + raanRate(el.altitudeKm, el.inclinationDeg) * t;
   const u = el.u0 + n * t;
   const cO = Math.cos(raan), sO = Math.sin(raan), cu = Math.cos(u), su = Math.sin(u), ci = Math.cos(i), si = Math.sin(i);
-  const r = [a * (cO * cu - sO * su * ci), a * (sO * cu + cO * su * ci), a * su * si];
+  const R = EARTH_RADIUS_KM + (el.heightKm ?? el.altitudeKm), r = [R * (cO * cu - sO * su * ci), R * (sO * cu + cO * su * ci), R * su * si];
   const vs = a * n;
   const v = [vs * (-cO * su - sO * cu * ci), vs * (-sO * su + cO * cu * ci), vs * cu * si];
   const jd = julianDate(el.epochMs + t * 1000);
-  return { t, jd, r, v, raan, u, speed: vs, altitudeKm: el.altitudeKm, period: 2 * Math.PI / n };
+  return { t, jd, r, v, raan, u, speed: vs, altitudeKm: el.heightKm ?? el.altitudeKm, period: 2 * Math.PI / n };
 }
 
 /** Rotation matrix (row-major 3x3, columns = body axes in ECI). */

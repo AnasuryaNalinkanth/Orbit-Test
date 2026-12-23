@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { lighting } from '../render/materials.js';
 import { handFrame } from '../game/body.js';
 import { StaticWorld } from '../sim/physics.js';
-import { AIR, Chapter8, LATE } from './chapter8.js';
-import { GRAB, VALVE } from './airProps.js';
+import { AIR, Chapter8, EQUAL, LATE, THIN } from './chapter8.js';
+import { GRAB, INLET, VALVE } from './airProps.js';
 import { obstacles } from './labHost.js';
 
 const V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0), clamp = THREE.MathUtils.clamp, damp = (k, dt) => 1 - Math.exp(-k * dt), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -21,7 +21,8 @@ export class AirHost {
     const item = (o) => ({ kind: 'story', ...o }), at = (f) => () => this.on && f(this.ch);
     this.items = [
       item({ id: 'mask-on', v: V(4.55, 0, 0), label: 'Ines’s mask', verb: 'put it on', act: () => this.use('mask'), on: at((c) => c.mission === '8.1' && c.mask === null && host.player.pos.x > 4.6) }),
-      item({ id: 'lab-hatch', v: V(4.55, 0, 0), label: 'Hatch to the Lab', verb: 'open it. There is no air behind it', act: () => this.use('open'), on: at((c) => c.mission === '8.1' && c.mask > 1.7 && !c.open && host.player.pos.x > 4.6) }),
+      item({ id: 'lab-hatch', v: V(4.55, 0, 0), label: 'Hatch to the Lab', verb: 'open it', act: () => this.use('open'), on: at((c) => c.mission === '8.1' && c.level && !c.open && host.player.pos.x > 4.6) }),
+      item({ id: 'lab-valve', v: INLET.clone().add(V(0.12, 0, 0)), label: 'Valve', verb: 'let Harmony’s air into the Lab', act: () => this.use('let'), on: at((c) => c.mission === '8.1' && c.mask > 1.7 && c.even === null && host.player.pos.x > 4.6) }),
       item({ id: 'air-valve', v: VALVE, label: 'Valve', verb: 'wind it open (hold)', act: () => {}, on: at((c) => c.mission === '8.2' && !c.free) }),
       item({ id: 'unity-hatch', v: V(-4.4, 0, 0.12), label: 'Hatch to Unity', verb: 'push it open', act: () => this.use('pull'), on: at((c) => c.free && !c.way) }),
       item({ id: 'unity-seal', v: this.handle, label: 'Hatch', verb: 'shut it', act: () => this.use('seal'), on: at((c) => c.way && !c.shut && host.player.pos.x < -4.95) }),
@@ -29,7 +30,7 @@ export class AirHost {
     ];
   }
   begin(at = '8.1') {
-    const h = this.host; this.ch = new Chapter8(at); this.on = true; this.props.root.visible = true; this.angle = this.want = 0; this.rush = null; this.kick = 0; this.hold = false; this.sat ??= h.grade.quad.material.uniforms.uSat.value; this.gust = 0; this.grey = this.ch.pressure < 0.5 ? 1 : 0;
+    const h = this.host; this.ch = new Chapter8(at); this.on = true; this.props.root.visible = true; this.angle = this.want = 0; this.rush = null; this.kick = 0; this.hold = false; this.sat ??= h.grade.quad.material.uniforms.uSat.value; this.gust = 0; this.grey = this.thin();
     this.shown = new Map(h.burst.root.children.map((o) => [o, o.visible])); for (const o of h.burst.root.children) o.visible = o.name === 'meridian-ring'; // everything else has gone through the walls
     this.kept ??= { rails: h.lab.o.rails.map((r) => r.a.y), boxes: h.lab.o.boxes }; for (const r of h.lab.o.rails) { r.a.y -= 200; r.b.y -= 200; } this.ring = obstacles(h.burst, 1).boxes.slice(0, 16); this.made = 0; this.pierce(); this.place(); this.props.drift(0, 0);
     if (this.ch.open) { this.openLab(true); } this.drain(); this.mask(this.ch.breathing);
@@ -37,9 +38,11 @@ export class AirHost {
   end() {
     const h = this.host; if (!this.on) return; this.on = false; this.ch = null; this.props.root.visible = this.maskModel.visible = false; for (const [o, v] of this.shown) o.visible = v; h.lab.o.rails.forEach((r, i) => { const d = this.kept.rails[i] - r.a.y; r.a.y += d; r.b.y += d; }); h.lab.o.boxes = this.kept.boxes; this.kept = null; this.pressure = null; h.grade.quad.material.uniforms.uSat.value = this.sat; this.mask(false); this.view.style.opacity = 0; if (h.body) h.body.act = null; h.player.locked = null; for (const l of Object.values(this.loops ?? {})) l?.stop(); this.loops = null;
   }
+  /** 0 to 1: how far the colour has gone out of things as the air thins. */
+  thin() { const p = this.ch.pressure; return p > EQUAL + 0.02 ? 0 : clamp(0.35 + 0.65 * (EQUAL - p) / (EQUAL - THIN), 0, 1); }
   pierce() { const h = this.host, s = h.body?.solid; if (this.made || (h.body && !s)) return; this.made = this.props.pierce(s ? (o, d) => s.raycast(o, d, 6) : (o, d) => h.closed.raycast(o, d, 6)); }
   drain() { for (const e of this.ch.events.splice(0)) this.event(e); }
-  use(id) { const h = this.host; if (!this.ch.act(id, { west: h.player.pos.x < -4.95 })) return; if (id === 'pull') h.body?.use(V(-4.4, 0, 0.15)); if (id === 'seal') h.body?.use(this.handle.clone()); if (id === 'open') h.body?.use(V(4.5, 0, -0.42)); this.drain(); }
+  use(id) { const h = this.host; if (!this.ch.act(id, { west: h.player.pos.x < -4.95 })) return; if (id === 'pull') h.body?.use(V(-4.4, 0, 0.15)); if (id === 'seal') h.body?.use(this.handle.clone()); if (id === 'open') h.body?.use(V(4.5, 0, -0.42)); if (id === 'let') h.body?.use(INLET.clone().add(V(0.13, 0, 0))); this.drain(); }
   clip() { const h = this.host; h.ines.spare.traverse((o) => { const c = o.material?.isMeshBasicMaterial && o.material.map?.image; if (!c?.getContext) return; const g = c.getContext('2d'), s = Math.ceil(this.ch.air); g.fillStyle = '#050708'; g.fillRect(0, 0, 256, 118); g.fillStyle = '#69e58f'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 104px "Segoe UI", system-ui, sans-serif'; g.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, 128, 74); o.material.map.needsUpdate = true; }); h.ines.spare.visible = true; h.body?.use(h.ines.maskAt); h.audio.play('latch', h.ines.maskAt.toArray(), 0.4); }
   /** The Lab as it is now: the ring's hoop, and Unity's hatch while it is shut. */
   place() { const h = this.host, c = this.ch, boxes = [...this.ring, ...(c.way && !c.shut ? [] : [DOOR])]; h.lab.o.boxes = boxes; const all = [...h.pod.shell, ...boxes, ...h.bodies]; h.open = new StaticWorld(all); if (this.through) { h.world = h.open; h.floating.setBoxes(all); } }
@@ -51,7 +54,9 @@ export class AirHost {
     if (e.type === 'hint') h.interaction.notify(e.text, 6500);
     if (e.type === 'mask') { this.wear = { t: 0, on: true }; a.once('strap-1', null, 0.18); h.sound('Rubber, then his own breath'); }
     if (e.type === 'sealed') this.mask(true);
-    if (e.type === 'open') { this.openLab(); a.play('hatch', [4.4, 0, 0], 1.2); this.rush = 0; }
+    if (e.type === 'open') { this.openLab(); a.play('hatch', [4.4, 0, 0], 1.2); }
+    if (e.type === 'let') { this.rush = 0; a.play('latch', INLET.toArray(), 0.6); a.once('rush-out', INLET.toArray(), 0.7); h.sound('Air roars into the Lab', INLET); }
+    if (e.type === 'level') { this.mask(true); a.play('latch', [4.5, 0, -0.4], 0.8); h.sound('The roar dies away. The hatch is free', V(4.5, 0, 0)); }
     if (e.type === 'tick') a.once('tick-wall', null, this.ch.air < LATE ? 0.20 : 0.08, 'radio');
     if (e.type === 'fail') { a.once('in3', null, 0.4, 'radio'); }
     if (e.type === 'again') this.restart();
@@ -70,17 +75,17 @@ export class AirHost {
     const push = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyC', 'Space'].some((k) => pl.keys.has(k)); this.effort += ((push || this.hold ? 1 : 0.25 + 0.5 * c.edge) - this.effort) * damp(0.8, dt); this.breath += dt * Math.PI / (1.5 - 0.6 * this.effort) * 0.62;
     if (!this.through && c.open && h.angle > 0.8) { this.through = true; this.place(); }
     c.update(dt, { work: push, speed: pl.vel.length(), near: pl.pos.x < -2.75, holding: this.hold && pl.pos.distanceTo(STAND) < 0.9, west: pl.pos.x < -4.95 }); this.drain(); if (!this.on) return;
-    this.pressure = c.mission === 'end' ? null : c.open ? c.pressure : null; this.grey += ((c.open && c.pressure < 0.4 ? 1 : 0) - this.grey) * damp(c.wind !== null ? 1.6 : 1.1, dt); h.grade.quad.material.uniforms.uSat.value = this.sat * (1 - 0.72 * this.grey);
+    this.pressure = c.mission === 'end' || c.even === null ? null : c.pressure; this.grey += (this.thin() - this.grey) * damp(c.wind !== null ? 1.6 : 1.1, dt); h.grade.quad.material.uniforms.uSat.value = this.sat * (1 - 0.72 * this.grey);
 
-    // Harmony empties into the Lab, and takes him and whatever is loose with it
-    if (this.rush !== null && c.down === null) { if (this.through) this.rush += dt; const k = this.rush > 0 ? (1 - ease((this.rush - 1.6) / 1.6)) : 0; if (k > 0.01) { pl.vel.lerp(V(-2.1, -0.12 * pl.pos.y, -0.3 * pl.pos.z), damp(2.6 * k, dt)); if (!this.flung) { this.flung = true; a.once('rush-out', [4.4, 0, 0], 0.7); h.sound('The air pours out past him', V(4.4, 0, 0)); h.floating.items.forEach((it, i) => { if (it.story && LOOSE.test(it.name)) h.floating.put(i, [pl.pos.x + 0.6 + 0.35 * (i % 3), 0.28 - 0.2 * (i % 4), 0.3 - 0.28 * (i % 3)], null, [-3.6 - 0.4 * (i % 3), -0.05, -0.05], [2, 3, 1]); }); } } else if (this.rush > 3.4) { this.rush = null; this.flung = false; } }
+    // Harmony's air goes through the valve, and draws him and whatever is loose towards it
+    if (this.rush !== null && c.down === null) { this.rush += dt; const k = c.level ? 0 : 1 - this.rush / 6; if (k > 0) { if (!pl.rail) pl.vel.addScaledVector(INLET.clone().add(V(0.7, 0.05, 0.35)).sub(pl.pos).clampLength(0, 1), 0.55 * k * dt); this.kick = Math.max(this.kick, 0.10 * k); if (!this.flung) { this.flung = true; h.floating.items.forEach((it, i) => { if (it.story && LOOSE.test(it.name)) h.floating.put(i, [pl.pos.x + 0.5 + 0.25 * (i % 3), 0.28 - 0.2 * (i % 4), 0.3 - 0.28 * (i % 3)], null, [-0.8 - 0.1 * (i % 3), -0.05, -0.18], [2, 3, 1]); }); } } else { this.rush = null; this.flung = false; } }
 
     // the Lab: still, holed, and dark but for the stars
     const inLab = eye.x < 6 && eye.x > -6; h.burst.root.visible = c.open && eye.x < 6.5 && eye.x > -5.6 || (c.mission === '8.1' && h.angle > 0.03) || h.warm; P.root.visible = eye.x < 6.6; this.gust += ((c.wind !== null && !c.free ? 1 - 0.75 * ease((c.wind - 5) / 2) : 0) - this.gust) * damp(c.wind !== null ? 5 : 1.4, dt); if (inLab) { P.drift(dt, this.gust); P.gale(dt, this.gust); }
-    if (eye.x < 7) h.fire.intensity = 0; // nothing burns without air
+    if (eye.x < 7) h.fire.intensity = 0; // it burned out long ago
     const w = lighting.uPower.value; w[h.zone('destiny')].set(0.0130, 0.0165, 0.0225); if (c.open && !c.free) w[h.zone('harmony')].multiplyScalar(1 - 0.5 * this.grey);
     this.angle += (this.want - this.angle) * damp(3.2, dt); P.hatch.rotation.y = Math.PI - 1.5 * this.angle; P.hatch.updateMatrixWorld(); this.handle.set(0, 0, -0.97).applyMatrix4(P.hatch.matrixWorld);
-    P.wheel.rotation.z = -c.turn * 9;
+    P.wheel.rotation.z = -c.turn * 9; P.inletWheel.rotation.z = c.even === null ? 0 : -7 * ease(c.even / 1.1);
     this.view.style.setProperty('--e', c.edge.toFixed(3)); if (this.masked) { const k = c.air / AIR; this.needle.setAttribute('transform', `rotate(${((-2.2 + 4.4 * k) * 57.2958).toFixed(1)})`); const s = Math.ceil(c.air), txt = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (this.digits.textContent !== txt) this.digits.textContent = txt; this.view.classList.toggle('late', c.air < LATE); }
 
     this.valve(dt); this.wearing(dt); this.sounds(dt); this.kick *= Math.exp(-dt * 2.4); this.dark = c.down === null ? Math.max(0, (this.dark ?? 0) - dt * 1.2) : ease(c.down / 1.4);
@@ -102,7 +107,8 @@ export class AirHost {
     if (s.t > (s.on ? 1.75 : 2.1)) { this.wear = null; m.visible = false; if (b) b.act = null; }
   }
   sounds(dt) {
-    const h = this.host, a = h.audio; if (!a.live || !h.loops) return; void dt; this.loops ??= { wind: a.loopAt('pass-air', [-4.2, 0, -0.3], 1.1, 'effects', 2.2), hiss: a.loopAt('sizzle', VALVE.toArray(), 0.5, 'radio', 0.6) };
+    const h = this.host, a = h.audio; if (!a.live || !h.loops) return; void dt; this.loops ??= { wind: a.loopAt('pass-air', [-4.2, 0, -0.3], 1.1, 'effects', 2.2), hiss: a.loopAt('sizzle', VALVE.toArray(), 0.5, 'radio', 0.6), leak: a.loopAt('sizzle', [0.5, 0, 0], 0.5, 'effects', 2.5), inlet: a.loopAt('pass-air', INLET.toArray(), 0.9, 'effects', 1.4) };
+    const q = this.ch; this.loops.leak?.level(q.open && !q.shut ? 0.35 : 0); this.loops.inlet?.level(q.even !== null && !q.level ? 1 - q.even / 6 : 0);
     this.loops.wind?.level(this.gust); this.loops.hiss?.level(this.hold && this.ch.wind === null ? 0.25 + 0.5 * this.ch.turn : 0);
   }
 }

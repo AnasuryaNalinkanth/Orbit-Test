@@ -6,7 +6,7 @@ import { CONSOLE } from './nodeProps.js';
 
 const V = (...a) => new THREE.Vector3(...a), clamp = THREE.MathUtils.clamp, ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 export const START = { 5.1: [[-7.72, -0.42, -4.38], [-6.9, -1.7, -4.5]] };
-const NOSE = V(1, 0, 0), BELOW = V(-7.2, -2.4, -4.5), WALL_HURTS = 1.25, TILT = THREE.MathUtils.degToRad(10);
+const NOSE = V(1, 0, 0), BELOW = V(-7.2, -2.4, -4.5), WALL_HURTS = 0.38, HARD = 0.30, TILT = THREE.MathUtils.degToRad(10);
 
 export class PassHost {
   constructor(host, props) { this.host = host; this.props = props; this.on = false; this.items = []; this.dark = this.hurt = this.dull = 0; }
@@ -44,13 +44,14 @@ export class PassHost {
 
     // everything loose falls, and so does he unless he is holding on
     pl.thrown = c.down === null && c.t > PASS.weight && c.t < PASS.quiet; h.floating.pull = this.pull; if (g && !pl.rail && !pl.locked && c.down === null) pl.vel.x += g * dt;
-    for (const e of pl.events) if (e.type === 'bump' && e.impact > WALL_HURTS && c.t < PASS.quiet) this.hit('wall');
+    this.fell = g > 0.05 ? 1.5 : Math.max(0, (this.fell ?? 0) - dt); // he may land just after a shake is over
+    for (const e of pl.events) if (e.type === 'bump' && e.impact > WALL_HURTS && this.fell > 0 && e.normal.x < -0.5 && c.t < PASS.quiet) this.hit('wall');
 
     // the view leans with the weight, shakes with the air, and is kicked once
-    this.tilt += (clamp(g / 1.6, -0.3, 1) * TILT - this.tilt) * (1 - Math.exp(-dt * (c.t > PASS.bang ? 1.1 : 1.9))); this.kick *= Math.exp(-dt * 3.4);
-    const rough = c.down === null && c.t < PASS.quiet ? 0.10 * heat + 0.35 * warn * warn + clamp(Math.abs(g) / 2.2, 0, 1) * 0.55 : 0, amp = (0.0032 * rough + 0.020 * this.kick) * (h.settings.shake ?? 1), n = (k) => Math.sin(t * (61 + 7 * k) + k * 2.1) * 0.6 + Math.sin(t * (37 + 11 * k) + k) * 0.4;
+    this.tilt += (clamp(g / HARD, -0.3, 1) * TILT - this.tilt) * (1 - Math.exp(-dt * (c.t > PASS.bang ? 1.1 : 1.9))); this.kick *= Math.exp(-dt * 3.4);
+    const rough = c.down === null && c.t < PASS.quiet ? 0.10 * heat + 0.35 * warn * warn + clamp(Math.abs(g) / HARD, 0, 1) * 0.55 : 0, amp = (0.0032 * rough + 0.020 * this.kick) * (h.settings.shake ?? 1), n = (k) => Math.sin(t * (61 + 7 * k) + k * 2.1) * 0.6 + Math.sin(t * (37 + 11 * k) + k) * 0.4;
     cam.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), this.tilt * (h.settings.shake ?? 1))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(n(1) * amp, n(2) * amp, n(3) * amp * 0.6)));
-    cam.position.addScaledVector(NOSE, pl.rail ? 0.05 * clamp(g, -0.5, 1.6) : 0).add(V(n(4), n(5), n(6)).multiplyScalar(amp * 0.35)); cam.updateMatrixWorld();
+    cam.position.addScaledVector(NOSE, pl.rail ? 0.05 * clamp(g / HARD, -0.3, 1) : 0).add(V(n(4), n(5), n(6)).multiplyScalar(amp * 0.35)); cam.updateMatrixWorld();
     if (h.settings.guided && this.gone !== null && this.gone > 0.25 && this.gone < 4.8 && eye.y > -1.6) { const look = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, BELOW, V(0, 1, 0))); pl.quat.slerp(look, 1 - Math.exp(-dt * 2.6 * ease((this.gone - 0.25) / 0.4) * ease((4.8 - this.gone) / 0.8))); }
 
     // lights: they dip before each shake; orange climbs out of the Cupola
@@ -61,7 +62,7 @@ export class PassHost {
 
     // ears: dull after the bang, then the fan comes back before anything else
     this.dull = c.t > PASS.bang && c.t < PASS.bang + 7 ? 1 - ease((c.t - PASS.bang - 3.6) / 3) : 0; this.hurt = Math.max(0, this.hurt - dt * 1.3); this.dark = c.down === null ? Math.max(0, this.dark - dt * 1.4) : ease(c.down / 0.5);
-    if (a.live) { const at = [-6.4, -0.5, -4.5]; this.loops ??= { hum: a.loopAt('pass-hum', at, 0.55, 'effects', 2), air: a.loopAt('pass-air', [-7.2, -3, -4.5], 0.75, 'effects', 2), buzz: a.loopAt('buzz', [-6.2, 0.4, -4.8], 0.16, 'effects', 1) }; const l = this.loops, on = c.t < PASS.bang + 0.2 && c.down === null ? 1 : 0; l.hum?.rate(0.8 + 0.18 * heat + 0.55 * warn); l.hum?.level(on * (0.35 * ease((c.t - 1.5) / 6) + 0.3 * heat + 0.35 * warn)); l.air?.level(c.t < PASS.quiet ? heat * heat * (0.65 + 0.35 * clamp(Math.abs(g) / 2, 0, 1)) : 0); l.buzz?.level(on * (ease((c.t - 3) / 5) * 0.35 + clamp(Math.abs(g) / 2, 0, 1) * 0.65)); }
+    if (a.live) { const at = [-6.4, -0.5, -4.5]; this.loops ??= { hum: a.loopAt('pass-hum', at, 0.55, 'effects', 2), air: a.loopAt('pass-air', [-7.2, -3, -4.5], 0.75, 'effects', 2), buzz: a.loopAt('buzz', [-6.2, 0.4, -4.8], 0.16, 'effects', 1) }; const l = this.loops, on = c.t < PASS.bang + 0.2 && c.down === null ? 1 : 0; l.hum?.rate(0.8 + 0.18 * heat + 0.55 * warn); l.hum?.level(on * (0.35 * ease((c.t - 1.5) / 6) + 0.3 * heat + 0.35 * warn)); l.air?.level(c.t < PASS.quiet ? heat * heat * (0.65 + 0.35 * clamp(Math.abs(g) / HARD, 0, 1)) : 0); l.buzz?.level(on * (ease((c.t - 3) / 5) * 0.35 + clamp(Math.abs(g) / HARD, 0, 1) * 0.65)); }
 
     const N = h.node.props; if (c.counting) { N.drawOrbit('next', c.left, false); N.drawCount(c.left, 'NEXT PASS'); } else { N.drawOrbit('contact', 0, false); N.drawCount(0); }
   }

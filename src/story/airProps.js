@@ -6,7 +6,7 @@ import { RNG } from '../core/rng.js';
 import { RING, scrap } from './burst.js';
 
 const V = (...a) => new THREE.Vector3(...a), C = (r, g, b) => new THREE.Color(r, g, b), TAU = Math.PI * 2;
-export const VALVE = V(-3.86, -0.04, -0.70), GRAB = V(-3.885, 0.02, 0.66), HOLES = 120, BITS = 110, HINGE = V(-4.5, 0, -0.55);
+export const VALVE = V(-3.86, -0.04, -0.70), GRAB = V(-3.885, 0.02, 0.66), HOLES = 36, BITS = 110, HINGE = V(-4.5, 0, -0.55), INLET = V(4.601, -0.23, -0.81);
 
 export function buildAir(mats, door) {
   const P = mats.props, root = new THREE.Group(), materials = [], rng = new RNG(808), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Z = V(0, 0, 1); root.name = 'air-story';
@@ -26,7 +26,7 @@ export function buildAir(mats, door) {
   const pierce = (cast) => {
     let made = 0; for (let tries = 0; made < HOLES && tries < 900; tries++) {
       const u = rng.range(-1, 1), a = rng.next() * TAU, o = V(RING.x + u * 2.9, 0, 0).add(V(0, Math.cos(a) * 0.25, Math.sin(a) * 0.25)), d = V(u * 0.55, Math.cos(a), Math.sin(a)).normalize(), h = cast(o.toArray(), d.toArray()); if (!h || h.t > 1.6 || h.t < 0.35) continue;
-      const p = o.addScaledVector(d, h.t), n = V(...h.n); if (Math.abs(p.x) > 3.9 || n.dot(d) > -0.55 || p.distanceTo(V(-2.95, -0.25, -0.56)) < 0.7) continue; const r = 0.006 + 0.021 * rng.next() ** 2.4, q = Q.clone().setFromUnitVectors(Z, n), turn = new THREE.Quaternion().setFromAxisAngle(Z, a * 3);
+      const p = o.addScaledVector(d, h.t), n = V(...h.n); if (Math.abs(p.x) > 3.9 || n.dot(d) > -0.55 || p.distanceTo(V(-2.95, -0.25, -0.56)) < 0.7) continue; const r = 0.004 + 0.007 * rng.next() ** 2, q = Q.clone().setFromUnitVectors(Z, n), turn = new THREE.Quaternion().setFromAxisAngle(Z, a * 3);
       rims.setMatrixAt(made, M.compose(p.clone().addScaledVector(n, 0.0016), q.clone().multiply(turn), V(r, r, 0.02))); skies.setMatrixAt(made, M.compose(p.clone().addScaledVector(n, 0.0011), q.clone().multiply(turn), V(r, r, 1)));
       const aim = n.clone().add(V(rng.range(-0.5, 0.5), rng.range(-0.45, 0.45), rng.range(-0.45, 0.45))).normalize(), far = cast(p.clone().addScaledVector(n, 0.02).toArray(), aim.toArray()); rays.setMatrixAt(made, M.compose(p, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), aim), made % 5 < 2 ? V(r * 0.30, Math.min(far?.t ?? 1.6, 1.7), r * 0.30) : V(0, 0, 0))); made++;
     }
@@ -50,6 +50,8 @@ export function buildAir(mats, door) {
     const w = VALVE; k.frame([-3.985, w.y, w.z], [1, 0, 0]); k.box([0, 0, 0.006], [0.19, 0.25, 0.012], P.metal); for (const u of [-1, 1]) for (const v of [-1, 1]) k.cyl([u * 0.078, v * 0.108, 0.012], [u * 0.078, v * 0.108, 0.019], 0.0075, P.darkMetal, 6); k.cyl([0, 0, 0.01], [0, 0, 0.065], 0.046, P.metal, 48, null, 0.036); k.cyl([0, 0, 0.065], [0, 0, 0.075], 0.040, P.darkMetal, 40); k.cyl([0, 0, 0.07], [0, 0, 0.125], 0.0095, P.metal, 28); k.tube([[0, -0.04, 0.035], [0, -0.13, 0.035], [0, -0.20, 0.030], [0, -0.24, -0.02]], 0.017, P.metal, null, 18); for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.36; k.box([Math.sin(a) * 0.064, Math.cos(a) * 0.064, 0.013], [0.003, 0.014, 0.002], P.plastic, [0, 0, -a], C(0.55, 0.38, 0.03)); } k.pop();
     k.frame([-3.985, GRAB.y, GRAB.z], [1, 0, 0]); for (const v of [-1, 1]) { k.box([0, v * 0.17, 0.005], [0.05, 0.06, 0.010], P.metal); k.cyl([0, v * 0.185, 0.01], [0, v * 0.185, 0.015], 0.006, P.darkMetal, 6); } k.tube([[0, -0.17, 0.008], [0, -0.168, 0.06], [0, -0.13, 0.10], [0, 0, 0.10], [0, 0.13, 0.10], [0, 0.168, 0.06], [0, 0.17, 0.008]], 0.0145, P.blueRail, null, 20); k.pop(); root.add(k.build('unity-door-fixings')); }
   const wheel = new THREE.Group(); { const k = new Kit(); k.torus([0, 0, 0], 0.058, 0.0085, P.plastic, [0, 0, 1], C(0.55, 0.05, 0.03), 56); k.cyl([0, 0, -0.012], [0, 0, 0.012], 0.017, P.metal, 36); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; k.cyl([Math.cos(a) * 0.012, Math.sin(a) * 0.012, 0], [Math.cos(a) * 0.056, Math.sin(a) * 0.056, 0], 0.0052, P.plastic, 20, C(0.55, 0.05, 0.03)); } wheel.add(k.build('air-valve')); wheel.position.copy(VALVE); wheel.rotation.y = Math.PI / 2; root.add(wheel); }
+  // the same valve on Harmony's side of the other hatch
+  const inlet = new THREE.Group(), inletWheel = wheel.clone(true); { const k = new Kit(); k.box([0, 0, 0.006], [0.19, 0.25, 0.012], P.metal); for (const u of [-1, 1]) for (const v of [-1, 1]) k.cyl([u * 0.078, v * 0.108, 0.012], [u * 0.078, v * 0.108, 0.019], 0.0075, P.darkMetal, 6); k.cyl([0, 0, 0.01], [0, 0, 0.065], 0.046, P.metal, 48, null, 0.036); k.cyl([0, 0, 0.065], [0, 0, 0.075], 0.040, P.darkMetal, 40); k.cyl([0, 0, 0.07], [0, 0, 0.125], 0.0095, P.metal, 28); inlet.add(k.build('inlet-valve')); inletWheel.position.set(0, 0, 0.125); inletWheel.rotation.y = 0; inlet.add(inletWheel); inlet.position.copy(INLET); inlet.rotation.y = Math.PI / 2; root.add(inlet); }
   root.traverse((o) => { if (o.isMesh && !o.material.isShaderMaterial && !o.material.isMeshBasicMaterial) o.castShadow = o.receiveShadow = true; }); rims.castShadow = false;
-  return { root, materials, pierce, gale, drift, hatch, wheel, rays };
+  return { root, materials, pierce, gale, drift, hatch, wheel, inlet, inletWheel, rays };
 }

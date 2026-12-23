@@ -28,3 +28,4 @@ describe('chapter 11', () => {
     const e = types(run(c, T.air + T.rest + 0.2)); expect(e).toEqual(expect.arrayContaining(['strap', 'fan', 'full', 'mission'])); expect(c.mission).toBe('end'); expect(TURNS).toBeGreaterThan(3);
   });
 });
+describe('the pod pulling ahead', () => { it('goes slowly at first, then faster, about 3.5 m in the nine seconds he has', async () => { const { ahead } = await import('../src/story/chapter11.js'); const go = ahead(8 + NINE, 8) - ahead(8, 8); expect(go).toBeGreaterThan(3.2); expect(go).toBeLessThan(3.8); let was = 0; for (let s = 0; s < 30; s += 0.5) { const g = ahead(s, 8); expect(g).toBeGreaterThanOrEqual(was); was = g; } expect(ahead(17, 8) - ahead(16, 8)).toBeGreaterThan(2 * (ahead(9, 8) - ahead(8, 8))); }); });

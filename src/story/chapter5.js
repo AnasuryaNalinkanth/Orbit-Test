@@ -4,17 +4,18 @@ export const MISSIONS = ['5.1', 'end'];
 const GOALS = { 5.1: 'Hold on.' };
 export const NEXT_PASS = 88 * 60, HITS = 2;
 /** Seconds into the pass. Each shake: when it starts, how long it lasts, how hard (m/s²). */
-export const PASS = { pencil: 4, weight: 9, warn: 3.2, shakes: [{ at: 21, long: 2.4, hard: 1.7 }, { at: 35, long: 2.6, hard: 2.1 }, { at: 49, long: 2.8, hard: 2.5 }], bang: 63, ease: 0.7, quiet: 67, read: 69.5, back: 14 };
+export const PASS = { pencil: 4, weight: 9, warn: 3.2, shakes: [{ at: 21, long: 2.4, hard: 0.20 }, { at: 35, long: 2.6, hard: 0.25 }, { at: 49, long: 2.8, hard: 0.30 }], bang: 63, ease: 0.7, quiet: 67, read: 69.5, back: 14 };
 const SWING = { from: 6.2, to: 3.8 }; // before the later shakes, so that everything loose is at the far side when they come
 const T = { look: 2.4, hint: 9, grace: 1.6, black: 1.1 }, smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
+const G = 0.10; // a hundredth of normal weight: what the air takes off the station at 103 km
 /** How hard things fall towards the nose at time t, in m/s². Below zero the station swings back and things float out again. */
 export function weight(t) {
   if (t < PASS.weight || t > PASS.bang + PASS.ease) return 0;
-  const end = 1 - smooth((t - PASS.bang) / PASS.ease), last = 0.9 * smooth((t - PASS.bang + 3.5) / 3.5);
-  for (const [i, s] of PASS.shakes.entries()) { const u = t - s.at; if (u >= 0 && u < s.long) return (i ? 0 : 0.28 * (1 - smooth(u / 0.35))) + s.hard * smooth(u / 0.35) * (1 - smooth((u - s.long + 0.5) / 0.5)); if (i && u > -SWING.from && u < -SWING.to) return -0.40 * Math.sin((u + SWING.from) / (SWING.from - SWING.to) * Math.PI); }
+  const end = 1 - smooth((t - PASS.bang) / PASS.ease), last = 0.16 * smooth((t - PASS.bang + 3.5) / 3.5);
+  for (const [i, s] of PASS.shakes.entries()) { const u = t - s.at; if (u >= 0 && u < s.long) return (i ? 0 : G * (1 - smooth(u / 0.35))) + s.hard * smooth(u / 0.35) * (1 - smooth((u - s.long + 0.5) / 0.5)); if (i && u > -SWING.from && u < -SWING.to) return -0.20 * Math.sin((u + SWING.from) / (SWING.from - SWING.to) * Math.PI); }
   const next = PASS.shakes.find((s) => s.at > t), before = PASS.shakes.some((s) => s.at < t);
-  return before ? (next ? 0 : last * end) : 0.28 * smooth((t - PASS.weight) / 6);
+  return before ? (next ? 0 : last * end) : G * smooth((t - PASS.weight) / 6);
 }
 /** 0 to 1: the hum climbing and the lights dipping before each hard shake, and before the bang. */
 export function warning(t) { for (const at of [...PASS.shakes.map((s) => s.at), PASS.bang]) if (t > at - PASS.warn && t < at + 0.4) return t < at ? smooth((t - at + PASS.warn) / PASS.warn) : 1 - (t - at) / 0.4; return 0; }

@@ -2,7 +2,10 @@
 // Script: MISSIONS.md, missions 11.1 and 11.2; CUTSCENES.md, "The gap".
 export const MISSIONS = ['11.1', '11.2', 'end'];
 const GOALS = { '11.1': 'Undo hook 7.', '11.2': null };
-export const TURNS = 7, SLIP = 1, WARN = 0.72, COST = 5, NINE = 9, LEAVE = 0.24; // turns of the bolt; the speed at which the socket slips and at which it says so; seconds a slip costs; the flight; how fast the pod slides away, in metres a second
+export const TURNS = 7, SLIP = 1, WARN = 0.72, COST = 5, NINE = 9; // turns of the bolt; the speed at which the socket slips and at which it says so; seconds a slip costs; the flight
+const CREEP = 0.15, AHEAD = 0.053; // the pod, once it is free: metres a second at first, and how much faster each second from the moment he lets go. About 3.5 m in his nine seconds
+/** How far the pod has pulled ahead, this long after the hook let go; from: when he pushed off, or null. */
+export const ahead = (s, from = null) => { s = Math.max(0, s); const u = from === null ? 0 : Math.max(0, s - from); return CREEP * (s - 0.6 * (1 - Math.exp(-s / 0.6))) + AHEAD / 2 * u * u; };
 export const T = { strut: 1.5, fit: 1.3, snap: 2.0, led: 5.0, hint: 4, far: 45, catch: 0.6, late: 1.7, in: 4.0, shut: 1.1, air: 6.5, rest: 4 };
 
 export class Chapter11 {
@@ -11,7 +14,7 @@ export class Chapter11 {
     this.clear(); if (at === '11.2' || at === 'end') { this.strut = this.socket = 9; this.angle = TURNS; } if (at === 'end') { this.flight = this.caught = this.inside = this.shut = this.valve = 99; } this.go(MISSIONS.includes(at) ? at : '11.1');
   }
   /** The state just as the hook lets go. */
-  clear() { this.loose = 0; this.waited = 0; this.free = false; this.flight = null; this.aim = true; this.counted = 0; this.caught = this.inside = this.shut = this.valve = null; }
+  clear() { this.loose = 0; this.waited = 0; this.free = false; this.flight = null; this.left = null; this.aim = true; this.counted = 0; this.caught = this.inside = this.shut = this.valve = null; }
   emit(type, more) { this.events.push({ type, ...more }); }
   go(mission) { this.mission = mission; this.t = 0; this.emit('mission', { mission, goal: GOALS[mission] ?? null }); }
   hint(id, text) { if (!this.hinted.has(id)) { this.hinted.add(id); this.emit('hint', { text }); } }
@@ -65,7 +68,7 @@ export class Chapter11 {
       return false;
     }
     if (what === 'line' && p === 'line') { this.free = true; this.waited = 0; return did('unhooked'); }
-    if (what === 'push' && p === 'push') { this.flight = 0; this.aim = (f.aim ?? 0) < 32; return did('pushed'); }
+    if (what === 'push' && p === 'push') { this.flight = 0; this.left = this.loose; this.aim = (f.aim ?? 0) < 32; return did('pushed'); }
     if (what === 'in' && p === 'rail') { this.inside = 0; return did('climb'); }
     if (what === 'shut' && p === 'hatch') { this.shut = 0; return did('shut'); }
     if (what === 'valve' && p === 'valve') { this.valve = 0; return did('valve'); }

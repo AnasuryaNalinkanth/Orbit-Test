@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { tetherLimit } from '../sim/tether.js';
 import { Chapter10, LAST, LINE, STARTS, FLOOR } from './chapter10.js';
-import { GONE, HOLDS, PLACES, on as onHull } from './walkProps.js';
+import { GONE, HOLDS, N, PLACES, on as onHull } from './walkProps.js';
 
 const V = (...a) => new THREE.Vector3(...a), clamp = THREE.MathUtils.clamp, damp = (k, dt) => 1 - Math.exp(-k * dt), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 export const START = { '10.1': [[-7.25, 0.05, 6.55], [-7.0, 0.35, 9.5]] };
@@ -42,6 +42,7 @@ export class WalkHost {
     if (e.type === 'tremble') this.quake = 0.001;
     if (e.type === 'jolt') { this.quake = 0; this.kick = 1; a.play('bump'); a.play('wing', null, 0.25); this.shed(e.n); if (pl.rail) pl.vel.add(V(-0.25, 0.1, 0)); }
     if (e.type === 'thrown') { pl.vel.add(V(-0.9, 0.95, 0.75)); pl.spin.add(V(0.5, 0.3, -0.7)); this.reel = 6; say('Hold the right mouse button to pull yourself in along the line.', 6000); }
+    if (e.type === 'scorched') { a.play('bump'); this.kick = Math.max(this.kick, 0.35); pl.rail = null; const near = PLACES[this.ch.line.last][0]; pl.vel.copy(near.clone().sub(pl.pos).setLength(1.1)); pl.spin.multiplyScalar(0.3); }
     if (e.type === 'lost') this.back(e.stretch);
   }
   /** Fade, and he is at the start of this stretch again with his line hooked on. */
@@ -49,6 +50,8 @@ export class WalkHost {
     const h = this.host, pl = h.player, f = h.spacewalk.fade; f.classList.add('on'); h.later(() => { if (!this.on) return; const [p, look] = BACK[n], q = h.camera.clone(); q.position.set(...p); q.up.set(0, 1, 0); q.lookAt(...look); pl.pos.set(...p); pl.quat.copy(q.quaternion); pl.vel.set(0, 0, 0); pl.spin.set(0, 0, 0); pl.rail = null; h.setEva(n > 0); for (const l of h.glove.lines) l.rope.fresh = true; }, 0.55);
     h.later(() => { f.classList.remove('on'); h.interaction.notify('Keep the line hooked on, or one hand on something.', 5000); }, 1.5); h.pass.ch.left = Math.max(FLOOR, h.pass.ch.left - 20);
   }
+  /** Out of the station's shadow in the stream of hot air: past the Lab and round the far side, or too far from the hull. */
+  exposed() { const p = this.host.player.pos, r = Math.hypot(p.y, p.z); return p.x > 5 && (r > 3.6 || r > 1.5 && (p.y * N.y + p.z * N.z) / r < 0.25); }
   /** Something at the front comes off and slides back past him, in silence. */
   shed(n) { const h = this.host, p = this.props.parts[n % this.props.parts.length], s = n % 2 ? 1 : -1, x = h.player.pos.x; p.t = 0; p.from = onHull(Math.max(13.4, x + 4.5), s * (0.75 + 0.2 * (n % 3)), 2.35); p.v = V(-1.6, 0.05, 0.03); p.w = V(0.7 * s, 1.1, 0.5 + 0.3 * (n % 3)); p.g.visible = true; p.g.position.copy(p.from); }
 
@@ -56,9 +59,11 @@ export class WalkHost {
     const h = this.host; if (!this.on) return; const c = this.ch, pl = h.player, eye = h.camera.position, out = pl.eva, G = h.glove;
     // the Sun goes down along the way, mostly while he crosses the tear
     const want = c.mission === 'end' || c.dusk !== null ? SET : c.line.last > 4 ? SET : HIGH - (HIGH - LOWEST) * ease(Math.max(c.along * 2.25, (eye.x + 5) / 3.5)), rate = want === SET ? 1.7 : 0.9; this.sun += clamp(want - this.sun, -rate * dt, rate * dt); h.clock.sunHeight = this.sun;
-    c.update(dt, { grip: !!pl.rail, away: out ? Math.hypot(pl.pos.y, pl.pos.z) - 2.3 : 0, out, dark: this.sun < -8 && h.clock.out.sunVisible < 0.03 }); this.drain(); if (!this.on) return;
+    if (out && c.stretch === 2 && c.done === null && !pl.rail) pl.vel.x += 0.10 * c.glow * dt; // the station is being slowed, he is not
+    c.update(dt, { hot: out && this.exposed(), grip: !!pl.rail, away: out ? Math.hypot(pl.pos.y, pl.pos.z) - 2.3 : 0, out, dark: this.sun < -8 && h.clock.out.sunVisible < 0.03 }); this.drain(); if (!this.on) return;
     if (c.mission !== 'end') h.pass.ch.left = Math.max(FLOOR, h.pass.ch.left); if (out && !this.was) pl.vel.clampLength(0, 0.4); this.was = out; // he slows himself on the hatch's rim as he comes out
     if (out) { for (const o of [h.labProps.root, h.burst.root, h.unityProps.root, h.mei?.group, h.ines.group, h.nodeProps.root]) if (o) o.visible = false; if (h.pass.props.root.visible && !h.pass.ch?.live) h.pass.props.root.visible = false; }
+    if (c.hot > 0) { if ((this.beep = (this.beep ?? 0) - dt) <= 0) { this.beep = 0.42; h.audio.play('suitbeep'); } this.lamp ??= h.spacewalk.lampOn; h.spacewalk.lampOn = Math.sin(h.time * 15) > 0; } else if (this.lamp != null) { h.spacewalk.lampOn = this.lamp; this.lamp = null; }
     this.line(dt); this.shaking(dt); this.falling(dt); this.props.root.visible = true; this.props.update(h.time, out ? c.glow : 0, eye); if (c.time < 0.5) { this.props.glow.visible = true; for (const p of this.props.parts.slice(0, 4)) p.g.visible = true; } else if (!this.ready) { this.ready = true; for (const p of this.props.parts) if (p.t === null) p.g.visible = false; } // drawn once unseen, so nothing stalls later
   }
   /** The line from his waist to where it is hooked: it holds him, and he can pull himself in along it. */

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { handFrame } from '../game/body.js';
 import { StaticWorld } from '../sim/physics.js';
-import { Chapter11, LEAVE, NINE, T } from './chapter11.js';
+import { ahead, Chapter11, NINE, T } from './chapter11.js';
 import { A7, BOLT, OUT, RAIL, ROUND, VALVE } from './gapProps.js';
 import { SIDE } from './podProps.js';
 import { LAST } from './chapter10.js';
@@ -87,7 +87,7 @@ export class GapHost {
     const push = c.phase === 'push' && (keys.has('Space') || keys.has('KeyW')); if (push && !this.pushed) { const to = this.pod(HANG).sub(pl.pos), d = V(0, 0, -1).applyQuaternion(pl.quat); this.use('push', { aim: THREE.MathUtils.radToDeg(to.angleTo(d)) }); } this.pushed = push || (c.phase === 'line' && (keys.has('Space') || keys.has('KeyW')));
     c.update(dt, { holding: this.holding, grip }); this.drain(); if (!this.on) return;
 
-    if (c.mission !== '11.1') { const s = Math.max(0, c.loose); if (this.home && !this.fled) this.gap = LEAVE * (s - 0.6 * (1 - Math.exp(-s / 0.6))); else this.gap += LEAVE * dt; this.shift(); }
+    if (c.mission !== '11.1') { if (this.fled) this.gap += 0.6 * dt; else { const g = ahead(c.loose, c.left); this.gap = this.home ? g : Math.max(g, this.gap); } this.shift(); }
     const want = c.mission === '11.1' || c.loose < 0.3 ? 0 : c.shut !== null ? 0 : 1; if (c.shut !== null) this.swing = 1 - ease(c.shut / T.shut); else this.swing += (want - this.swing) * damp(1.7, dt); P.hatch(this.swing); this.hatchAt.set(14.80, 1.40, 0);
     const off = c.mission === '11.1' ? 0 : ease((c.loose + 0.15) / 0.4); P.seven(c.turned, c.angle, off); P.valve(c.valve === null ? 0 : ease((c.valve - 0.45) / 0.8)); P.flutter(t, c.valve === null ? 0 : ease((c.valve - 0.9) / 0.8) * (1 - 0.92 * ease((c.air - 0.7) / 0.3)));
     if (!this.home && !h.outside()) h.fire.position.set(15.62, 0.42, -0.42); else if (this.home && h.fire && eye.x > 7) h.fire.position.x += this.gap; if (!this.home && h.outside()) h.walk.props.glow.position.x += this.gap;
@@ -130,7 +130,7 @@ export class GapHost {
   }
   /** Nothing attached. A straight line at one speed, a slow roll, and the pod coming up. */
   fly(dt) {
-    const h = this.host, c = this.ch, pl = h.player, f = this.from, b = h.body; if (!f) return; f.t += dt; if (!f.goal) { const s = c.loose + NINE; f.goal = HANG.clone().add(V(LEAVE * (s - 0.6), 0, 0)); f.speed = f.goal.distanceTo(f.p) / NINE; if (c.aim) f.v = f.goal.clone().sub(f.p).normalize(); }
+    const h = this.host, c = this.ch, pl = h.player, f = this.from, b = h.body; if (!f) return; f.t += dt; if (!f.goal) { f.goal = HANG.clone().add(V(ahead(c.left + NINE, c.left), 0, 0)); f.speed = f.goal.distanceTo(f.p) / NINE; if (c.aim) f.v = f.goal.clone().sub(f.p).normalize(); }
     this.put(f.p.clone().addScaledVector(f.v, f.speed * f.t)); pl.quat.multiply(Q().setFromAxisAngle(V(0, 0, 1), -0.020 * dt * Math.min(1, f.t))); const near = c.aim ? ease((f.t - NINE + 2.6) / 1.7) : 0;
     if (b && near > 0 && c.caught === null) { const n = polar(0, 0.40, 1), q = handFrame(n, V(0, Math.sin(0.40), -Math.cos(0.40))), at = this.pod(RAIL).add(V(-0.12, 0, 0)).addScaledVector(n, 0.05).sub(PALM.clone().applyQuaternion(q)), rest = V(-0.26, -0.34, -0.34).applyQuaternion(h.camera.quaternion).add(h.camera.position); this.L = { p: rest.lerp(at, near * 0.85), q }; b.act = { L: () => this.L, gripL: OPEN }; }
   }

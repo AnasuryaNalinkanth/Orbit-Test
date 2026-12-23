@@ -27,3 +27,4 @@ describe('chapter 10', () => {
     const c = toGlow(); for (let i = c.line.at; i < LAST; i++) step(c, i); expect(types(run(c, 4, { grip: true, dark: true }))).toContain('mission'); expect(c.mission).toBe('end');
   });
 });
+describe('the burning side', () => { it('warns before it hurts, and lets him go back', async () => { const { Chapter10 } = await import('../src/story/chapter10.js'); const c = new Chapter10(); c.dusk = 60; const go = (s, hot) => { const out = []; for (let i = 0; i < s * 30; i++) { c.update(1 / 30, { hot, grip: true, out: true }); out.push(...c.events.splice(0).map((e) => e.type)); } return out; }; const a = go(1.5, true); expect(a).toContain('hot'); expect(a).not.toContain('scorched'); go(2, false); expect(c.hot).toBe(0); expect(go(3, true)).toContain('scorched'); }); });

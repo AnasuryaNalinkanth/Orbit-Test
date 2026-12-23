@@ -7,7 +7,7 @@ export const LINE = 3.4, LAST = 9, TEAR = 4, LOST = 2.6, FLOOR = 480; // metres 
 const GOALS = { '10.1': 'Reach the pod.' };
 /** Where each stretch starts: the place his line is hooked to when he is put back. */
 export const STARTS = [0, 4, 6];
-const T = { black: 4.5, glow: 9, first: 5, warn: 1.7, every: 8.5, last: 3 };
+const T = { black: 4.5, glow: 9, first: 5, warn: 1.7, every: 8.5, last: 3, scorch: 2.6 };
 
 /** As in the airlock, but across the tear he has to let go of everything. */
 export class Line extends Hooks {
@@ -22,7 +22,7 @@ export class Line extends Hooks {
 }
 
 export class Chapter10 {
-  constructor(at = '10.1') { this.events = []; this.time = 0; this.hinted = new Set(); this.line = new Line(0); this.stretch = 0; this.shake = null; this.jolts = 0; this.dusk = null; this.done = null; this.lost = 0; this.go(MISSIONS.includes(at) ? at : '10.1'); if (this.mission === 'end') { this.line = new Line(LAST); this.stretch = 2; this.dusk = 99; } }
+  constructor(at = '10.1') { this.events = []; this.time = 0; this.hinted = new Set(); this.line = new Line(0); this.stretch = 0; this.shake = null; this.jolts = 0; this.dusk = null; this.done = null; this.hot = 0; this.lost = 0; this.go(MISSIONS.includes(at) ? at : '10.1'); if (this.mission === 'end') { this.line = new Line(LAST); this.stretch = 2; this.dusk = 99; } }
   emit(type, more) { this.events.push({ type, ...more }); }
   go(mission) { this.mission = mission; this.t = 0; this.emit('mission', { mission, goal: GOALS[mission] ?? null }); }
   hint(id, text) { if (!this.hinted.has(id)) { this.hinted.add(id); this.emit('hint', { text }); } }
@@ -31,7 +31,7 @@ export class Chapter10 {
   /** 0: no glow yet, 1: the front edges burn. It takes over a few seconds after the Sun has gone. */
   get glow() { const s = this.dusk === null ? 0 : Math.max(0, Math.min(1, (this.dusk - T.black) / T.glow)); return s * (0.55 + 0.45 * Math.max(0, Math.min(1, (this.line.last - TEAR) / (LAST - TEAR)))); }
 
-  /** f: { grip: a hand is on something fixed, away: metres from the nearest thing to hold, out: outside the hatch, dark: the Sun is down } */
+  /** f: { hot: is he out of the station's shelter, grip: a hand is on something fixed, away: metres from the nearest thing to hold, out: outside the hatch, dark: the Sun is down } */
   update(dt, f = {}) {
     this.t += dt; this.time += dt; if (this.mission === 'end') return this; const L = this.line;
     if (this.done !== null) { this.done += dt; if (this.done >= T.last) this.go('end'); return this; }
@@ -41,6 +41,8 @@ export class Chapter10 {
     else if (L.on.length === 0) this.hint('loose', 'Nothing holds you now. Keep one hand on the pipe.');
     // nothing holds him and he is out of reach of everything: back to the start of this stretch
     if (L.on.length === 0 && (f.away ?? 0) > LOST) { this.lost++; this.line = new Line(STARTS[this.stretch]); this.shake = null; this.emit('lost', { stretch: this.stretch, at: this.line.last }); return this; }
+    // the front side burns: a warning first, then he pulls back by himself
+    const was = this.hot; this.hot = Math.max(0, Math.min(T.scorch, this.hot + (f.hot && this.glow > 0.3 ? dt : -1.5 * dt))); if (was === 0 && this.hot > 0) { this.emit('hot'); this.hint('hot', 'Too hot. Get back to the sheltered side, close to the hull.'); } if (this.hot >= T.scorch) { this.hot = T.scorch * 0.4; this.emit('scorched'); }
     // the glowing end: the rail trembles, then the station jolts, and whoever is not holding on is thrown off
     if (this.stretch === 2 && this.glow > 0.3) {
       this.shake ??= -T.first; const was = this.shake; this.shake += dt;
@@ -52,7 +54,7 @@ export class Chapter10 {
   act(what, f = {}) {
     if (what !== 'line' || this.mission === 'end' || this.done !== null) return false; const did = this.line.use(f.i); if (!did) return false;
     this.emit({ hook: 'hooked', free: 'freed', loose: 'loose' }[did], { i: f.i });
-    if (did === 'hook') { const s = f.i >= STARTS[2] ? 2 : f.i > TEAR ? 1 : f.i >= STARTS[1] ? 1 : 0; if (s > this.stretch) { this.stretch = s; this.emit('stretch', { n: s }); } }
+    if (did === 'hook') { const s = f.i >= STARTS[2] ? 2 : f.i > TEAR ? 1 : f.i >= STARTS[1] ? 1 : 0; if (s > this.stretch) { this.stretch = s; this.emit('stretch', { n: s }); if (s === 2) this.hint('shelter', 'The front of the station is burning. Stay on this side, close to the hull.'); } }
     if (this.line.at === LAST && this.line.on.length === 1) { this.done = 0; this.emit('there'); }
     return true;
   }

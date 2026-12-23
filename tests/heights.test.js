@@ -1,0 +1,5 @@
+import { describe, expect, it } from 'vitest'; import { heightAt } from '../src/story/heights.js'; import { chooseOpeningElements, stationState } from '../src/sim/orbit.js';
+describe('height during the fall', () => {
+  it('follows the countdowns without a jump', () => { expect(heightAt({})).toBe(144); expect(heightAt({ contact: 0 })).toBe(102); expect(heightAt({ passing: true })).toBe(102); expect(heightAt({ left: 5280 })).toBe(102); expect(heightAt({ left: 3000 })).toBe(210); expect(heightAt({ left: 480 })).toBe(103); for (let s = 5280, w = 102; s >= 0; s--) { const h = heightAt({ left: s }); expect(Math.abs(h - w)).toBeLessThan(0.12); w = h; } });
+  it('does not move the station along its track', () => { const el = chooseOpeningElements(Date.UTC(2026, 5, 21, 12)), a = stationState(5000, el), b = stationState(5000, { ...el, heightKm: 102 }), l = (v) => Math.hypot(...v); expect(b.altitudeKm).toBe(102); expect(l(a.r) - l(b.r)).toBeCloseTo(el.altitudeKm - 102, 3); for (let k = 0; k < 3; k++) expect(b.r[k] / l(b.r)).toBeCloseTo(a.r[k] / l(a.r), 9); });
+});

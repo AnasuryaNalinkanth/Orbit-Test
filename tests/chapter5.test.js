@@ -4,9 +4,9 @@ import { Units } from '../src/story/units.js';
 const run = (c, seconds, f = {}) => { const out = []; for (let i = 0; i < seconds * 30; i++) { c.update(1 / 30, f); out.push(...c.events.splice(0)); } return out; }, types = (e) => e.map((x) => x.type);
 describe('chapter 5', () => {
   it('warns before every hard shake, and lasts 60 to 90 seconds', () => {
-    for (const s of PASS.shakes) { expect(warning(s.at - 1)).toBeGreaterThan(0.4); expect(weight(s.at - 1)).toBeLessThan(0.3); expect(weight(s.at + 1)).toBeGreaterThan(1.5); } for (const s of PASS.shakes.slice(1)) expect(weight(s.at - 5)).toBeLessThan(0);
+    for (const s of PASS.shakes) { expect(warning(s.at - 1)).toBeGreaterThan(0.4); expect(weight(s.at - 1)).toBeLessThan(0.3); expect(weight(s.at + 1)).toBeGreaterThan(0.18); expect(weight(s.at + 1)).toBeLessThan(0.35); } for (const s of PASS.shakes.slice(1)) expect(weight(s.at - 5)).toBeLessThan(0);
     expect(PASS.quiet).toBeGreaterThan(60); expect(PASS.quiet).toBeLessThan(90); expect(weight(PASS.quiet)).toBe(0); expect(weight(5)).toBe(0); expect(heat(62)).toBeGreaterThan(0.95); expect(heat(80)).toBe(0);
-    for (let t = 0, w = 0; t < 80; t += 1 / 120) { const n = weight(t); expect(Math.abs(n - w)).toBeLessThan(0.12); w = n; } // never jumps
+    for (let t = 0, w = 0; t < 80; t += 1 / 120) { const n = weight(t); expect(Math.abs(n - w)).toBeLessThan(0.02); w = n; } // never jumps
   });
   it('plays once in order, then counts down from 88:00 until the screen is read', () => {
     const c = new Chapter5(), e = types(run(c, 72, { rail: true })); expect(e.filter((x) => ['pencil', 'bang', 'quiet', 'count'].includes(x))).toEqual(['pencil', 'bang', 'quiet', 'count']); expect(e.filter((x) => x === 'shake').length).toBe(3); expect(e).not.toContain('hint');
@@ -19,5 +19,5 @@ describe('chapter 5', () => {
 });
 describe('loose units in the pass', () => {
   const fall = (tied) => { const u = new Units({ min: [-0.8, -0.8, -2], max: [0.8, 0.8, 2] }, [[-0.8, 0, -1], [-0.8, 0, 1], [0.8, 0, -1], [0.8, 0, 1]]); u.shake(); if (tied) u.list.forEach((b, i) => { u.held = b; u.tie(i); }); let worst = 0; for (let t = 0; t < 70; t += 1 / 90) { u.step(1 / 90, null, null, [weight(t), 0, 0]); worst = Math.max(worst, ...u.list.map((b) => b.v[0])); } return { u, worst }; };
-  it('fall hard to the forward wall, but only if they were not tied down', () => { const a = fall(false); expect(a.worst).toBeGreaterThan(1.2); expect(a.worst).toBeLessThan(4); expect(fall(true).worst).toBe(0); });
+  it('fall hard to the forward wall, but only if they were not tied down', () => { const a = fall(false); expect(a.worst).toBeGreaterThan(0.45); expect(a.worst).toBeLessThan(1.5); expect(fall(true).worst).toBe(0); });
 });
