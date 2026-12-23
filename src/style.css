@@ -77,3 +77,17 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .vitals { position: absolute; right: 34px; bottom: 30px; display: flex; align-items: center; gap: 10px; opacity: 0; transition: opacity 0.6s; color: #c9f3d8; font: 600 34px/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); pointer-events: none; contain: layout paint; will-change: opacity; }
 .vitals.on { opacity: 0.92; } .vitals.high { color: #ff8a70; }
 .vitals canvas { width: 120px; height: 36px; } .vitals b { min-width: 60px; text-align: right; font-weight: 600; } .vitals i { font: 600 13px/1 "Segoe UI", system-ui, sans-serif; opacity: 0.75; margin-top: 12px; }
+
+/* what to do now, and the clue that points at it */
+.objectives { position: absolute; right: 30px; top: 26px; width: 270px; padding: 12px 16px 11px; background: rgba(8, 12, 17, 0.52); border-right: 2px solid #8fd0ff; color: #eef4f8; font: 400 16px/1.35 "Segoe UI", system-ui, sans-serif; opacity: 0; transition: opacity 0.6s; pointer-events: none; contain: layout paint; will-change: opacity; }
+.objectives.on { opacity: 0.94; } .objectives h4 { margin: 0 0 6px; font: 600 12px/1 "Segoe UI", system-ui, sans-serif; color: #8fd0ff; letter-spacing: 0.04em; }
+.objectives p { margin: 5px 0; padding-left: 22px; position: relative; } .objectives p::before { content: ''; position: absolute; left: 2px; top: 6px; width: 9px; height: 9px; border: 1.5px solid #8fd0ff; border-radius: 50%; }
+.objectives .done { color: #93a1ad; font-size: 14px; } .objectives .done::before { content: '\2713'; border: 0; top: 0; left: 1px; color: #7fd6a0; }
+.objectives small { display: block; margin-top: 9px; font-size: 12px; color: #a9b8c4; }
+.clue { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity 0.25s; pointer-events: none; will-change: transform, opacity; } .clue.on { opacity: 1; }
+.clue i { position: absolute; left: -27px; top: -27px; width: 50px; height: 50px; border: 2.5px solid #ffd56b; border-radius: 50%; box-shadow: 0 0 14px rgba(255, 205, 90, 0.75), inset 0 0 10px rgba(255, 205, 90, 0.45); animation: clue 1.1s ease-in-out infinite; }
+.clue b { display: none; position: absolute; left: -11px; top: -13px; width: 22px; height: 26px; background: #ffd56b; clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); }
+.clue.out i { display: none; } .clue.out b { display: block; }
+.clue span { position: absolute; top: 34px; transform: translateX(-50%); color: #ffe6a8; font: 600 14px/1 "Segoe UI", system-ui, sans-serif; text-shadow: 0 1px 4px #000; white-space: nowrap; }
+@keyframes clue { 50% { transform: scale(1.22); opacity: 0.65; } }
+@media (prefers-reduced-motion: reduce) { .clue i { animation: none; } }

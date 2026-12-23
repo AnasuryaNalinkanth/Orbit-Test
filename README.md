@@ -33,6 +33,7 @@ lighting bake are committed, so no extra step is needed.
 | Z X | roll |
 | E | use or inspect |
 | Left click | grab or release a floating object |
+| Q | story: show a clue for the current objective |
 | G | show the way to the Cupola, or name the place on Earth you are looking at |
 | [ ] | time warp |
 | H / F3 | help / profiler |

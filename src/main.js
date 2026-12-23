@@ -23,6 +23,7 @@ import { FloatingObjects } from './game/floating.js';
 import { Interaction } from './game/interaction.js';
 import { Guide } from './game/guide.js';
 import { Body, createBodyMaterials } from './game/body.js';
+import { Objectives } from './game/objectives.js';
 import { VitalsHost } from './game/vitals.js';
 import { loadBodyData } from './render/bodyMesh.js';
 import { AudioEngine } from './audio/audio.js';
@@ -276,9 +277,9 @@ async function main() {
   // ---- HUD (minimal for now)
   const hud = document.getElementById('hud');
   const vitals = new VitalsHost({ hud, audio, player }); story.vitals = vitals.v; for (const c of story.chapters) { const event = c.event; c.event = (e) => { vitals.v.feel(e.type); event.call(c, e); }; } // every chapter's events reach his heart
-  api.vitals = vitals.v;
+  api.vitals = vitals.v; const objectives = (api.objectives = new Objectives({ hud, camera: R.camera, story, player, interaction }));
   if (params.has('nohud')) hud.style.display = 'none';
-  hud.insertAdjacentHTML('afterbegin', '<div id="crosshair"></div><div id="zone"></div><div id="prof"></div><div id="help"><b>W A S D R C</b> move hand-over-hand near surfaces · <b>hold Space</b> brace, release to push off · <b>right mouse</b> grip a handrail · <b>Z X</b> roll<br><b>E</b> use / inspect · <b>click</b> take or let go of floating objects · <b>G</b> show the way to Earth, or name the place you see · <b>[ ]</b> time warp · <b>H</b> hide help · <b>F3</b> profiler</div>');
+  hud.insertAdjacentHTML('afterbegin', '<div id="crosshair"></div><div id="zone"></div><div id="prof"></div><div id="help"><b>W A S D R C</b> move hand-over-hand near surfaces · <b>hold Space</b> brace, release to push off · <b>right mouse</b> grip a handrail · <b>Z X</b> roll<br><b>E</b> use / inspect · <b>click</b> take or let go of floating objects · <b>G</b> show the way to Earth, or name the place you see · <b>[ ]</b> time warp · <b>Q</b> show a clue (story) · <b>H</b> hide help · <b>F3</b> profiler</div>');
   api.solid?.ready?.then(() => { api.givenBack = lighten(R.gl, R.scene, Object.values(tex), [landProps.root, ...floating.items.map((f) => f.object)]); }); // after everything that reads shapes
   const zoneEl = document.getElementById('zone'), profEl = document.getElementById('prof');
   zoneEl.textContent = '';
@@ -287,6 +288,7 @@ async function main() {
     if (locked() && ['Tab', 'Space'].includes(e.code)) e.preventDefault(); // the browser must not act on them as well
     if (e.repeat) return;
     if (e.code === 'F3') { showProf = !showProf; e.preventDefault(); }
+    if (e.code === 'KeyQ' && !e.repeat && player.enabled) objectives.clue();
     if (e.code === 'KeyH') document.getElementById('help').classList.toggle('off');
     if (story.active) return;
     if (e.code === 'BracketRight') clock.timeScale = Math.min(600, clock.timeScale * (clock.timeScale < 10 ? 10 : 6));
@@ -346,7 +348,7 @@ async function main() {
     interaction.update(dt, { earthCenter: o.earthCenter, earthQuat: o.earthQuat });
     if (guide.update(zoneAt(R.camera.position)?.id, eva)) interaction.notify('The Cupola. Look out at the Earth and press G to name what you see.', 7000);
     api.armPose = interaction.armPose;
-    vitals.update(dt, { base: story.active ? story.tension : 0, breathers: [body?.breath, spacewalk, story.cross?.masked ? story.cross : null] });
+    objectives.update(dt); vitals.update(dt, { base: story.active ? story.tension : 0, breathers: [body?.breath, spacewalk, story.cross?.masked ? story.cross : null] });
     if (body) { body.outside = !nearZone(R.camera.position); body.update(dt); }
     if (!!player.rail !== gripping) { gripping = !!player.rail; if (!api.manual) audio.play(gripping ? 'grab' : 'release'); }
     audio.update(dt, R.camera, { eva, suited: spacewalk.walk.suited && !spacewalk.bare || !!story.cross?.masked, breath: breathing(), sunVisible: clock.out.sunVisible });
