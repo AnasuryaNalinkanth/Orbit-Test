@@ -23,7 +23,9 @@ import { buildExterior } from './render/exterior.js';
 import { FloatingObjects } from './game/floating.js';
 import { Interaction } from './game/interaction.js';
 import { Guide } from './game/guide.js';
-import { Body, createBodyMaterials } from './game/body.js';
+import { Body, createBodyMaterials, limbsOf } from './game/body.js';
+import { packColour } from './render/raytrace.js';
+import { LooseTree } from './render/looseTree.js';
 import { Objectives } from './game/objectives.js';
 import { VitalsHost } from './game/vitals.js';
 import { loadBodyData } from './render/bodyMesh.js';
@@ -35,7 +37,7 @@ import { RNG } from './core/rng.js';
 import { TRUSS } from './render/exterior.js';
 import { SpacewalkHost } from './game/spacewalkHost.js';
 import { ROUTE_BOXES } from './scene/evaRoute.js';
-import { StoryHost, saved } from './story/host.js';
+import { StoryHost, saved, CHAPTERS, furthest } from './story/host.js';
 import { buildHarmonyStory, medicalItems } from './story/harmonyProps.js';
 import { buildBurst } from './story/burst.js';
 import { buildLabStory } from './story/labProps.js';
@@ -219,7 +221,12 @@ async function main() {
     menu.replaceChildren(); const at = saved(), going = story?.active;
     if (!going && at && at !== '1.1') choose('Continue the story', `Chapter ${parseInt(at, 10)}, part ${at.split('.')[1]} of ${{ 1: 5, 2: 3, 3: 2, 4: 3, 5: 1, 6: 2, 7: 2, 8: 2, 9: 2, 10: 1, 11: 2, 12: 1 }[parseInt(at, 10)]}`, () => play(at));
     choose(going || (at && at !== '1.1') ? 'Start chapter 1 again' : 'Story: chapter 1', going ? 'From the beginning' : 'Wake up on the station', () => play('1.1'));
+    picker();
     if (!chosen || going) choose('Explore freely', 'The whole station and a spacewalk', () => { const was = story.active; story.stop(); if (was) player.spawn(station.spawn.p, station.spawn.lookAt); guide.set(true); interaction.notify('The marker leads to the Cupola, the best view of the Earth. G hides it.', 7000); });
+  };
+  const picker = () => { // every chapter reached so far, to play again
+    const far = furthest(); if (far < 2) return; const d = document.createElement('details'), g = document.createElement('div'); d.className = 'chapters'; d.innerHTML = '<summary>Choose a chapter</summary>'; d.append(g); d.addEventListener('click', (e) => e.stopPropagation());
+    for (let n = 1; n <= far; n++) { const b = document.createElement('button'); b.type = 'button'; b.append(`${n}`, Object.assign(document.createElement('span'), { textContent: CHAPTERS[n - 1] })); b.addEventListener('click', () => { b.blur(); chosen = true; play(`${n}.1`); lockCursor(); }); g.append(b); } menu.append(d);
   };
   const play = (at) => { if (eva) setEva(false); spacewalk.reset(); interaction.toast.classList.remove('on'); if (floating.held >= 0) floating.release(new THREE.Vector3(), null); interaction.mode = null; interaction.hide(); guide.set(false); story.start(at); };
   const showGate = (title, text) => { fillMenu(); gate.querySelector('h1').textContent = title; gate.querySelector('p').textContent = text; gate.classList.remove('off'); };
@@ -263,6 +270,9 @@ async function main() {
     solid.addMeshes(S.root, { on: there, skip: under }); solid.addMeshes(S.door, { moving: true, on: there }); api.solid = solid; solid.ready = fixed.then((t) => { solid.add(t.T, t.N); body.solid = floating.solid = solid; });
   }
   const dust = createDust(); R.scene.add(dust.mesh);
+  const shown = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; }, within = (o, r) => { while (o && o !== r) o = o.parent; return !!o; };
+  const loosely = R.rays && new LooseTree({ rays: R.rays, gl: R.gl, scene: R.scene, camera: R.camera, skip: (o) => o.material === glass || o.material === dropMat || body && within(o, body.root) }); api.loosely = loosely;
+  const packed = (h) => packColour(...new THREE.Color(h).toArray()), crewLook = new Map([[mei, {}], [ines, { shirt: packed(0x6a5226), trousers: packed(0x34373a), skin: packed(0x835640), socks: packed(0x23262b) }], [tomas, {}]]);
   const probes = new ReflectionProbes(R.gl, { scene: R.scene, spaceScene: R.spaceScene, zones: station.zones, size: quality.probeSize, hideInCapture: [...glassMeshes, dust.mesh, sky.sun, ...(body ? [body.root] : [])] });
   glass.uniforms.uEnv.value = probes.cupolaCube.texture;
   { const z = station.zones.find((q) => q.id === 'cupola'); glass.uniforms.uBoxMin.value.set(...z.min); glass.uniforms.uBoxMax.value.set(...z.max); glass.uniforms.uBoxPos.value.set(...z.center); }
@@ -287,7 +297,7 @@ async function main() {
   api.vitals = vitals.v; const objectives = (api.objectives = new Objectives({ hud, camera: R.camera, story, player, interaction }));
   if (params.has('nohud')) hud.style.display = 'none';
   hud.insertAdjacentHTML('afterbegin', '<div id="crosshair"></div><div id="zone"></div><div id="prof"></div><div id="help"><b>W A S D R C</b> move hand-over-hand near surfaces · <b>hold Space</b> brace, release to push off · <b>right mouse</b> grip a handrail · <b>Z X</b> roll<br><b>E</b> use / inspect · <b>click</b> take or let go of floating objects · <b>G</b> show the way to Earth, or name the place you see · <b>[ ]</b> time warp · <b>Q</b> show a clue (story) · <b>H</b> hide help · <b>F3</b> profiler</div>');
-  api.solid?.ready?.then(() => { api.givenBack = lighten(R.gl, R.scene, Object.values(tex), [landProps.root, ...floating.items.map((f) => f.object)]); }); // after everything that reads shapes
+  api.solid?.ready?.then(async () => { await loosely?.learn(); api.givenBack = lighten(R.gl, R.scene, Object.values(tex), [landProps.root, ...floating.items.map((f) => f.object)]); }); // after everything that reads shapes
   const zoneEl = document.getElementById('zone'), profEl = document.getElementById('prof');
   zoneEl.textContent = '';
   let showProf = params.has('prof');
@@ -367,7 +377,7 @@ async function main() {
     // outside in sunlight the exposure is capped, as a photographer would, so white metal keeps its shape
     R.exposure.params.maxExposure = outside ? Math.min(story.walk?.on ? 4.5 : 14, 0.5 / Math.max(o.sunVisible * o.sunColor.g, 0.02)) : story.active ? story.maxExposure : 14;
     if (frame % 4 === 0 || lastSunDir.angleTo(o.sunDir) > 0.001) { R.gl.shadowMap.needsUpdate = true; lastSunDir.copy(o.sunDir); }
-    if (R.rays) { R.rays.u.uSunDir.value.copy(o.sunDir); R.rays.u.uSunCol.value.copy(o.sunColor).multiplyScalar(SUN_E * o.sunVisible); if (body) R.rays.body(body.root.visible ? body.limbs() : []); }
+    if (R.rays) { R.rays.u.uSunDir.value.copy(o.sunDir); R.rays.u.uSunCol.value.copy(o.sunColor).multiplyScalar(SUN_E * o.sunVisible); const crew = [mei, ines, tomas].find((c) => c?.fig && shown(c.group) && c.fig.bone.chest.getWorldPosition(new THREE.Vector3()).distanceTo(R.camera.position) < 6); R.rays.body([...(body?.root.visible ? body.limbs() : []), ...(crew ? limbsOf(crew.fig, crew === tomas, crewLook.get(crew)) : [])]); loosely.update(dt); }
     if (envDirty) { envDirty = false; captureEnv(); }
     else probes.update(light, eva ? undefined : station.zones.indexOf(zoneAt(R.camera.position)), eva);
     dust.update(R.camera, time, R.composer.renderTarget1.height, !outside);

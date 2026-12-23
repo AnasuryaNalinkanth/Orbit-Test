@@ -5,8 +5,9 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { lighting, POWER_GLSL, ZONES_GLSL } from './materials.js';
+import { SPARE } from './bvhPack.js';
 
-const W = 2048, CAPS = 16;
+const W = 2048, CAPS = 30;
 const pack = (r, g, b) => { const q = (v) => Math.round(Math.sqrt(Math.min(1, Math.max(0, v))) * 255); return q(r) * 65536 + q(g) * 256 + q(b); };
 
 /** A small readable copy of a texture, so each triangle can take its colour from its own spot on it. */
@@ -19,18 +20,18 @@ function pixels(t) {
 }
 
 /** Everything fixed in the scene as triangles, each with a colour and a glow. */
-export function gather(scene, skip) {
+export function gather(scene, skip, own = false) { // own: one mesh by itself, in its own space, whatever it hangs on
   const parts = []; let n = 0;
-  scene.updateMatrixWorld(true);
-  scene.traverseVisible((o) => {
+  const take = (o) => {
     if (!o.isMesh || o.isSkinnedMesh || skip(o)) return; const m = o.material; if (!m || m.isShaderMaterial || m.transparent || Array.isArray(m)) return;
-    const g = o.geometry, c = g.index ? g.index.count : g.attributes.position.count, k = o.isInstancedMesh ? o.count : 1; parts.push({ o, g, m, c, k }); n += (c / 3) * k;
-  });
+    const g = o.geometry, c = g.index ? g.index.count : g.attributes.position.count, k = o.isInstancedMesh ? o.count : 1; parts.push({ o, g, m, c, k: own ? 1 : k }); n += (c / 3) * (own ? 1 : k);
+  };
+  if (own) take(scene); else { scene.updateMatrixWorld(true); scene.traverseVisible(take); }
   const tri = new Float32Array(n * 9), look = new Float32Array(n * 3), v = new THREE.Vector3(), M = new THREE.Matrix4(), I = new THREE.Matrix4(), ic = new THREE.Color(); let t = 0;
   for (const { o, g, m, c, k } of parts) {
     const P = g.attributes.position, U = g.attributes.uv, C = m.vertexColors && g.attributes.color, map = pixels(m.map), em = pixels(m.emissiveMap), basic = m.isMeshBasicMaterial;
     for (let q = 0; q < k; q++) {
-      M.copy(o.matrixWorld); ic.set(1, 1, 1); if (o.isInstancedMesh) { o.getMatrixAt(q, I); M.multiply(I); if (o.instanceColor) o.getColorAt(q, ic); }
+      if (own) M.identity(); else M.copy(o.matrixWorld); ic.set(1, 1, 1); if (o.isInstancedMesh) { if (!own) { o.getMatrixAt(q, I); M.multiply(I); } if (o.instanceColor) o.getColorAt(q, ic); }
       for (let i = 0; i < c; i += 3, t++) {
         let u = 0, w = 0, r = 0, gr = 0, b = 0;
         for (let j = 0; j < 3; j++) { const a = g.index ? g.index.getX(i + j) : i + j; v.fromBufferAttribute(P, a).applyMatrix4(M); v.toArray(tri, t * 9 + j * 3); if (U) { u += U.getX(a) / 3; w += U.getY(a) / 3; } if (C) { r += C.getX(a) / 3; gr += C.getY(a) / 3; b += C.getZ(a) / 3; } }
@@ -40,21 +41,21 @@ export function gather(scene, skip) {
       }
     }
   }
-  return { tri, look, count: n };
+  return { tri, look, count: n, from: new Set(parts.map((p) => p.o)) };
 }
 
 const GLSL = /* glsl */ `
   precision highp float; precision highp sampler2D; precision highp sampler3D;
   uniform sampler2D tTri, tNode, tDepth, tNormal; uniform sampler3D uProbe0, uProbe1, uProbe2, uProbe3;
   uniform mat4 uInvP, uCam; uniform vec3 uEye, uProbeMin, uProbeSize, uEarthshine, uSunDir, uSunCol; uniform float uLightScale;
-  uniform vec4 uCapA[${CAPS}], uCapB[${CAPS}]; uniform int uCaps;
+  uniform vec4 uCapA[${CAPS}], uCapB[${CAPS}]; uniform int uCaps, uLoose;
   varying vec2 vUv; ${ZONES_GLSL} ${POWER_GLSL}
   vec4 tx(sampler2D t, int i) { return texelFetch(t, ivec2(i % ${W}, i / ${W}), 0); }
   vec3 unpack(float f) { vec3 c = vec3(floor(f / 65536.0), floor(mod(f, 65536.0) / 256.0), mod(f, 256.0)) / 255.0; return c * c; }
   float slab(int i, vec3 o, vec3 inv, float far) { vec3 a = (tx(tNode, i * 2).xyz - o) * inv, b = (tx(tNode, i * 2 + 1).xyz - o) * inv, lo = min(a, b), hi = max(a, b); float n = max(max(lo.x, lo.y), max(lo.z, 0.0)), f = min(min(hi.x, hi.y), min(hi.z, far)); return n <= f ? n : 1e9; }
   // nearest hit (or any hit): returns distance, and the triangle in id
   float trace(vec3 o, vec3 d, float far, bool any, out int id, out vec3 nrm) {
-    vec3 inv = 1.0 / (d + vec3(equal(d, vec3(0.0))) * 1e-7); int stack[40]; int sp = 0, node = 0; id = -1; nrm = vec3(0.0);
+    vec3 inv = 1.0 / (d + vec3(equal(d, vec3(0.0))) * 1e-7); int stack[40]; int sp = 0, node = 0; id = -1; if (uLoose > 0) stack[sp++] = uLoose; /* a second tree: what moves */ nrm = vec3(0.0);
     for (int step = 0; step < 220; step++) {
       float a = tx(tNode, node * 2).w, c = tx(tNode, node * 2 + 1).w;
       if (c > 0.0) {
@@ -97,16 +98,16 @@ export class RayTracer {
     this.target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
     const L = lighting, V = (n) => Array.from({ length: n }, () => new THREE.Vector4());
     this.u = { tTri: { value: null }, tNode: { value: null }, tDepth: { value: gtao.depthTexture }, tNormal: { value: gtao.normalRenderTarget.texture }, uProbe0: L.uProbe0, uProbe1: L.uProbe1, uProbe2: L.uProbe2, uProbe3: L.uProbe3, uProbeMin: L.uProbeMin, uProbeSize: L.uProbeSize, uEarthshine: L.uEarthshine, uLightScale: L.uLightScale, uZoneN: L.uZoneN, uZoneMin: L.uZoneMin, uZoneMax: L.uZoneMax, uPowerOn: L.uPowerOn, uPower: L.uPower,
-      uInvP: { value: camera.projectionMatrixInverse }, uCam: { value: camera.matrixWorld }, uEye: { value: new THREE.Vector3() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0, 0, 0) }, uCapA: { value: V(CAPS) }, uCapB: { value: V(CAPS) }, uCaps: { value: 0 } };
+      uInvP: { value: camera.projectionMatrixInverse }, uCam: { value: camera.matrixWorld }, uEye: { value: new THREE.Vector3() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0, 0, 0) }, uCapA: { value: V(CAPS) }, uCapB: { value: V(CAPS) }, uCaps: { value: 0 }, uLoose: { value: 0 } };
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: GLSL, depthTest: false, depthWrite: false }));
     lighting.uRt.value = this.target.texture;
   }
   /** Build the tree in the background; reflections switch over when it is done. */
   build(scene, skip) {
     const t0 = performance.now(), g = gather(scene, skip), t1 = performance.now(), w = new Worker(new URL('./bvhWorker.js', import.meta.url), { type: 'module' });
-    this.done = new Promise((ok) => { w.onmessage = ({ data }) => {
+    this.known = g.from; this.done = new Promise((ok) => { w.onmessage = ({ data }) => {
       const make = (a) => { const t = new THREE.DataTexture(a, W, a.length / 4 / W, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
-      this.u.tTri.value = make(data.T); this.u.tNode.value = make(data.N); this.tree = data; this.ready = true; w.terminate();
+      this.u.tTri.value = make(data.T); this.u.tNode.value = make(data.N); this.tree = data; this.rowT = Math.floor((data.T.length / 4 / W - SPARE.T) / 3) * 3; this.rowN = data.N.length / 4 / W - SPARE.N; this.ready = true; w.terminate();
       this.stats = { triangles: data.count, depth: data.depth, gatherMs: Math.round(t1 - t0), buildMs: Math.round(performance.now() - t1), megabytes: Math.round((data.T.byteLength + data.N.byteLength) / 1e6) }; ok(this.stats);
     }; });
     w.postMessage({ tri: g.tri, look: g.look }, [g.tri.buffer, g.look.buffer]); return this.done;

@@ -38,7 +38,10 @@ export const saved = () => { try { return localStorage.getItem('story'); } catch
 /** What he did about his sister's call in chapter 1, for the pod in chapter 7: 'joined', 'snoozed' or null. */
 export const savedCall = () => { try { return localStorage.getItem('story-call'); } catch { return null; } };
 const saveCall = (c) => { try { localStorage.setItem('story-call', c); } catch { /* not remembered */ } };
-const save = (m) => { try { localStorage.setItem('story', m); } catch { /* private window: not remembered */ } };
+/** The furthest chapter he has reached, so that any chapter up to it can be played again. */
+export const furthest = () => { const n = (k) => { try { return parseInt(localStorage.getItem(k), 10) || 1; } catch { return 1; } }; return Math.min(12, Math.max(n('story'), n('story-far'))); };
+export const CHAPTERS = ['The vent', 'The ring', 'The valve', 'The fall', 'The first pass', 'Two keys', 'Hook 7', 'Three minutes', 'The glove', 'The walk', 'The gap', 'The fall home'];
+const save = (m) => { try { localStorage.setItem('story-far', Math.max(furthest(), parseInt(m, 10))); localStorage.setItem('story', m); } catch { /* private window: not remembered */ } };
 
 export class StoryHost {
   constructor(deps) {

@@ -108,3 +108,7 @@ body:has(#gate:not(.off)) #hud { visibility: hidden; }
 .settings .again { justify-self: start; font: inherit; color: #eef2f6; background: rgba(48, 72, 98, 0.9); border: 1px solid #9fc6ee; border-radius: 6px; padding: 7px 14px; cursor: pointer; }
 .settings .again[hidden] { display: none; }
 #gate:has(.panels[open]) small { display: none; }
+.chapters summary { cursor: pointer; width: max-content; margin: 0 auto; padding: 6px 14px; border-radius: 6px; font: 500 1rem/1.4 "Segoe UI", system-ui, sans-serif; opacity: 0.85; }
+.chapters summary:hover, .chapters summary:focus-visible { background: rgba(48, 72, 98, 0.6); opacity: 1; outline: none; }
+.chapters > div { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; }
+.menu .chapters button { display: flex; gap: 10px; align-items: baseline; padding: 7px 12px; }

@@ -92,6 +92,14 @@ const SUIT_PARTS = ['suit', 'gloves', 'helmet'];
 const NECK = [0.4, 0.8, 0.05, 1.15, -0.25, 1.45], ROLL = [0, 0.4, -0.4], LEGS = [[0.7, 1.2], [0.3, 0.6], [1.35, 1.9], [0.1, 0.2], [1.8, 2.3], [1.0, 2.1]];
 const euler = new THREE.Euler();
 
+/** A figure as rounded limbs, for the live reflections. own: colours that differ from the player's. */
+export function limbsOf(fig, suit = false, own = {}) {
+  const B = fig.bone, C = { ...LIMB, ...own }, at = (n) => new THREE.Vector3().setFromMatrixPosition(B[n].matrixWorld).toArray(), k = suit ? 1.5 : 1, c = suit ? C.suit : null;
+  const out = [[at('pelvis'), at('chest'), 0.15 * k, c ?? C.shirt], [at('head'), at('head'), 0.1 * k, c ?? C.skin]];
+  for (const s of ['R', 'L']) out.push([at('upper' + s), at('fore' + s), 0.045 * k, c ?? C.shirt], [at('fore' + s), at('hand' + s), 0.034 * k, c ?? C.skin], [at('hand' + s), at('middle1' + s), 0.032 * k, c ?? C.skin], [at('thigh' + s), at('shin' + s), 0.075 * k, c ?? C.trousers], [at('shin' + s), at('foot' + s), 0.05 * k, c ?? C.trousers], [at('foot' + s), at('toe' + s), 0.04 * k, c ?? C.socks]);
+  return out;
+}
+
 const EYES = V(...EYE);
 export class Body {
   constructor(parts, materials, { player, camera, floating }) {
@@ -114,12 +122,7 @@ export class Body {
   setSuit(on) { this.suit = on; for (const [n, m] of Object.entries(this.fig.meshes)) m.visible = SUIT_PARTS.includes(n) === on; if (this.unit) this.unit.group.visible = on; }
 
   /** Rounded limbs for the ray tracer: [start, end, radius, colour]. */
-  limbs() {
-    const B = this.fig.bone, at = (n) => V().setFromMatrixPosition(B[n].matrixWorld).toArray(), suit = this.suit, k = suit ? 1.5 : 1, c = suit ? LIMB.suit : null;
-    const out = [[at('pelvis'), at('chest'), 0.15 * k, c ?? LIMB.shirt], [at('head'), at('head'), 0.1 * k, c ?? LIMB.skin]];
-    for (const s of ['R', 'L']) out.push([at('upper' + s), at('fore' + s), 0.045 * k, c ?? LIMB.shirt], [at('fore' + s), at('hand' + s), 0.034 * k, c ?? LIMB.skin], [at('hand' + s), at('middle1' + s), 0.032 * k, c ?? LIMB.skin], [at('thigh' + s), at('shin' + s), 0.075 * k, c ?? LIMB.trousers], [at('shin' + s), at('foot' + s), 0.05 * k, c ?? LIMB.trousers], [at('foot' + s), at('toe' + s), 0.04 * k, c ?? LIMB.socks]);
-    return out;
-  }
+  limbs() { return limbsOf(this.fig, this.suit); }
 
   /** Use the right hand to press something at world position p. */
   use(p) { this.press = { p: p.clone(), t: 0 }; }
