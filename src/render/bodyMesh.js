@@ -1,9 +1,10 @@
 // Loads the sculpted crew member (public/models/body.bin) as skinned meshes sharing one skeleton.
 import * as THREE from 'three';
+import { getBin } from '../engine/getBin.js';
 import { BONES, BONE_INDEX, joint } from '../scene/skeleton.js';
 
 export async function loadBodyData(url = 'models/body.bin') {
-  const buf = await (await fetch(url)).arrayBuffer(), n = new DataView(buf).getUint32(0, true);
+  const buf = await getBin(url), n = new DataView(buf).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), base = 4 + n;
   return Object.fromEntries(head.parts.map((p) => {
     const g = new THREE.BufferGeometry(), v = p.vertices;

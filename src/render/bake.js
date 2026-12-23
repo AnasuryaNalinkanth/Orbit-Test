@@ -3,20 +3,21 @@
 // before the first bake.
 
 import * as THREE from 'three';
+import { getBin } from '../engine/getBin.js';
 import { lighting } from './materials.js';
 
 export async function loadBake(atlas, hash) {
   try {
     const man = await (await fetch('./bake/manifest.json')).json();
     if (man.atlas.width !== atlas.width || man.atlas.height !== atlas.height || man.sceneHash !== hash) throw new Error('atlas mismatch, re-run npm run bake');
-    const lmBuf = await (await fetch('./bake/' + man.lightmap.file)).arrayBuffer();
+    const lmBuf = await getBin('./bake/' + man.lightmap.file);
     const lightmap = new THREE.DataTexture(new Uint16Array(lmBuf), man.atlas.width, man.atlas.height, THREE.RGBAFormat, THREE.HalfFloatType);
     lightmap.minFilter = lightmap.magFilter = THREE.LinearFilter;
     lightmap.flipY = false; lightmap.channel = 1; lightmap.needsUpdate = true;
     const p = man.probes;
     const vols = [];
     for (let i = 0; i < 4; i++) {
-      const buf = await (await fetch(`./bake/${p.files[i]}`)).arrayBuffer();
+      const buf = await getBin(`./bake/${p.files[i]}`);
       const t = new THREE.Data3DTexture(new Uint16Array(buf), p.dims[0], p.dims[1], p.dims[2]);
       t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType;
       t.minFilter = t.magFilter = THREE.LinearFilter;

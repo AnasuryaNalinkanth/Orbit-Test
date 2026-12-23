@@ -66,6 +66,8 @@ const loadingBar = document.getElementById('loading-bar');
 const api = (window.__iss = { ready: false, quality, armPose: [-0.9, 0.6, 2.1, 0.9, 0.0] });
 
 async function main() {
+  const cannot = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches ? 'This game needs a computer with a keyboard and mouse.' : !document.createElement('canvas').getContext('webgl2') ? 'This game needs WebGL 2. Turn on graphics acceleration in your browser settings, or try an up-to-date Chrome or Edge.' : '';
+  if (cannot) { loadingText.textContent = cannot; loadingBar.parentElement.style.display = 'none'; api.error = cannot; return; }
   const R = new Renderer(canvas, quality);
   addEventListener('resize', () => R.resize());
   const noise = createNoiseVolume();
