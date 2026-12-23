@@ -65,7 +65,7 @@ export class Player {
     element.addEventListener('mousedown', (e) => { if (e.button === 2) this.mouse.right = true; if (e.button === 0) this.mouse.left = true; });
     addEventListener('mouseup', (e) => { if (e.button === 2) this.mouse.right = false; if (e.button === 0) this.mouse.left = false; });
     element.addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('mousemove', (e) => { if (document.pointerLockElement === element) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; } });
+    addEventListener('mousemove', (e) => { if (document.pointerLockElement === element) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) this.turned = performance.now(); } });
   }
 
   /** Nearest rail in reach, preferring the one being looked at; with `toward`, only rails lying in the direction of push. */

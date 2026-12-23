@@ -46,7 +46,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .mixer input { accent-color: #9fc6ee; }
 
 .goal { position: absolute; left: 50%; top: 13%; transform: translateX(-50%); font: 300 26px/1.4 "Segoe UI", system-ui, sans-serif; color: #f4f7fa; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); opacity: 0; transition: opacity 0.9s; white-space: nowrap; }
-.caption { position: absolute; left: 50%; bottom: 164px; transform: translateX(-50%); padding: 5px 16px; font: italic 18px/1.5 "Segoe UI", system-ui, sans-serif; color: #eef3f7; background: rgba(6, 9, 14, 0.74); border-radius: 4px; opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
+.caption { position: absolute; left: 50%; bottom: 194px; transform: translateX(-50%); padding: 5px 16px; font: italic 18px/1.5 "Segoe UI", system-ui, sans-serif; color: #eef3f7; background: rgba(6, 9, 14, 0.74); border-radius: 4px; opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
 .ended { position: absolute; left: 50%; top: 13%; transform: translateX(-50%); text-align: center; font: 300 26px/1.5 "Segoe UI", system-ui, sans-serif; color: #f4f7fa; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); opacity: 0; transition: opacity 2s; }
 .ended b { display: block; font-weight: 400; } .ended span { font-size: 16px; opacity: 0.8; }
 .goal.on, .caption.on, .ended.on { opacity: 1; }
@@ -71,7 +71,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 .mask line { stroke: #f2f4f2; stroke-width: 3.4; stroke-linecap: round; }
 .mask text { fill: #e8eeea; font: 700 21px "Segoe UI", system-ui, sans-serif; text-anchor: middle; } .mask.late text { fill: #ff6a4d; }
 
-.suitclock { position: absolute; left: calc(50% - 130px); top: 14px; width: 260px; height: 62px; text-align: center; contain: strict; will-change: transform, opacity; /* its own small layer: a new number each second must not repaint the whole screen */ font: 600 30px/1.1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0.06em; color: #ffb45e; text-shadow: 0 0 9px rgba(255, 150, 60, 0.55); opacity: 0; transition: opacity 0.6s; }
+.suitclock { position: absolute; left: calc(50% - 130px); top: 14px; width: 260px; height: 62px; text-align: center; contain: strict; will-change: transform, opacity; /* its own small layer: a new number each second must not repaint the whole screen */ padding: 5px 0 6px; box-sizing: border-box; background: rgba(6, 9, 14, 0.6); border-radius: 6px; font: 600 28px/1.1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0.06em; color: #ffb45e; text-shadow: 0 0 9px rgba(255, 150, 60, 0.55); opacity: 0; transition: opacity 0.6s; }
 .suitclock.on { opacity: 0.85; }
 
 /* his heart rate, when something happens */

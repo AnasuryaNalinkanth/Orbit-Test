@@ -25,6 +25,11 @@ export class RingHost {
     ];
   }
   begin(at = '6.1') { this.ch = new Chapter6(at); this.on = true; this.dark = this.hurt = this.kick = this.k = 0; if (at === 'end') { this.ch.events.length = 0; this.close(true); this.host.pass.ch.left = AFTER; } this.drain(); }
+  /** The next step, for the list and the marker (objectives.js). */
+  get guide() {
+    const c = this.ch; if (!c || c.mission === 'end') return null; if (c.mission === '6.1') return c.key === null ? { goal: 'Put Ines’s key in the ring’s panel, beside Mei.', v: LOCKS.right } : c.inserted && c.hum === null ? { goal: 'Hold Mei’s key and stretch for the other.', v: LOCKS.left } : null;
+    return c.shut ? null : this.host.player.pos.x > OUT ? { goal: 'Slam the hatch!', v: this.items[3].v } : { goal: 'Get back to Harmony!', v: this.items[3].v };
+  }
   end() { if (!this.on) return; const h = this.host; this.on = false; this.ch = null; this.key.visible = false; h.burst.power(1); h.burst.settle(); if (h.body) h.body.reach = h.body.act = null; h.player.locked = null; h.setFov(72); for (const l of Object.values(this.loops ?? {})) l?.stop(); this.loops = null; this.dark = this.hurt = this.kick = 0; }
   drain() { for (const e of this.ch.events.splice(0)) this.event(e); }
   use(id) { const h = this.host; if (this.ch.act(id, { out: h.player.pos.x > OUT })) this.drain(); }
@@ -68,7 +73,7 @@ export class RingHost {
 
     if (c.shut && c.mission === '6.2') { // both hands on the door until the bang throws him back; then three seconds of plain grey
       this.shutAt += dt; if (!c.done.has('bang')) { pl.vel.copy(V(5.32, 0.02, 0.02).sub(P).multiplyScalar(2.5)).clampLength(0, 0.9); pl.spin.multiplyScalar(Math.exp(-dt * 6)); }
-      if (h.settings.guided && this.shutAt < 3.5) pl.quat.slerp(lookAt(cam.position, V(4.45, 0, 0)), damp(2.4 * ease((3.5 - this.shutAt) / 0.8), dt)); }
+      if (h.leads && this.shutAt < 3.5) pl.quat.slerp(lookAt(cam.position, V(4.45, 0, 0)), damp(2.4 * ease((3.5 - this.shutAt) / 0.8), dt)); }
 
     const x = c.mission === '6.2' ? clamp(c.x, 0, 1.1) : 0, grow = x * x;
     this.sounds(dt, x);
@@ -86,7 +91,7 @@ export class RingHost {
     } else if (this.placing) { this.placing = false; if (b) b.act = null; }
     const posed = c.mission === '6.1' && c.inserted && (c.turn > 0 && c.hum === null || c.hum !== null && c.hum < HUM.lead[0]), lead = c.hum !== null && c.hum >= HUM.lead[0] && c.hum < HUM.free; this.k += ((posed ? 1 : 0) - this.k) * damp(posed ? 5 : 4, dt);
     pl.locked = posed ? EYES.toArray() : lead ? EYES.clone().lerp(SEES, ease((c.hum - HUM.lead[0]) / 2.6)).toArray() : this.wasPosed ? null : pl.locked; this.wasPosed = posed || lead;
-    if (h.settings.guided && (posed && !this.away || lead)) { const look = lead ? lookAt(cam.position, RING) : lookAt(EYES, V(-2.86, 0.10, -0.93), V(-0.30, 1, 0).normalize()); if (!lead || c.hum < HUM.lead[1]) pl.quat.slerp(look, damp(lead ? 1.9 * ease((c.hum - HUM.lead[0]) / 0.8)  : 4.5, dt)); }
+    if (h.leads && (posed && !this.away || lead)) { const look = lead ? lookAt(cam.position, RING) : lookAt(EYES, V(-2.86, 0.10, -0.93), V(-0.30, 1, 0).normalize()); if (!lead || c.hum < HUM.lead[1]) pl.quat.slerp(look, damp(lead ? 1.9 * ease((c.hum - HUM.lead[0]) / 0.8)  : 4.5, dt)); }
     this.close1 = (this.close1 ?? 0) + ((lead ? 1 : 0) - (this.close1 ?? 0)) * damp(1.1, dt); h.setFov(72 + 12 * ease(this.k) - 10 * this.close1);
     if (!b) return;
     if (posed) { const q = handFrame(V(-0.25, 0.93, 0.25).normalize(), V(-0.16, -0.10, -0.98).normalize()), at = LOCKS.left.clone().setZ(PANEL_AT.z + 0.1075); this.L = { p: at.sub(AT.L.clone().applyQuaternion(q)), q }; const qr = handFrame(V(-0.1, 0.45, 0.9).normalize(), V(0.35, -0.75, -0.55).normalize()); this.B = { p: BRACE.clone().sub(V(0, -0.02, -0.12).applyQuaternion(qr)), q: qr }; b.act = { L: () => this.L, R: () => this.B, grip: PINCH, gripR: FLAT, close: true };

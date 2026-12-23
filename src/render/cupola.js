@@ -67,9 +67,9 @@ export function dressCupola(kit, station, P, rng, { laptop, lights }) {
   }
   for (const a of [0.47, 5.73]) { kit.frame([cx + Math.cos(a) * 1.156, y, cz + Math.sin(a) * 1.156], [-Math.sin(a), 0, Math.cos(a)]); kit.soft([0, 0, 0], [0.13, 0.075, 0.11], P.anodised, 0.012, FRAME); kit.pop(); } // junction boxes at both ends
   for (let i = 0; i < 9; i++) { const a = 0.6 + i * 0.62; kit.frame([cx + Math.cos(a) * 1.156, y, cz + Math.sin(a) * 1.156], [-Math.sin(a), 0, Math.cos(a)]); kit.box([0, 0, 0], [0.09, 0.045, 0.016], P.plastic, null, BLACK); kit.pop(); }
-  // ribbed air hose that keeps breath off the glass
-  kit.sleeve([[cx + 0.38, cu.topY + 0.1, cz + 0.36], [cx + 0.62, cu.topY - 0.12, cz + 0.6], [cx + 0.8, cu.topY - 0.32, cz + 0.42], [cx + 0.78, cu.topY - 0.42, cz + 0.12]], (t) => 0.036 + 0.004 * Math.sin(t * 330), P.plastic, CREAM, 18, 230);
-  kit.torus([cx + 0.78, cu.topY - 0.42, cz + 0.12], 0.038, 0.007, P.plastic, [0, -0.3, -0.95], BLACK);
+  // ribbed air hose, plugged into the ceiling at both ends
+  { const A = [cx + 0.64, cz + 0.56], B = [cx + 0.86, cz - 0.12], y0 = cu.topY; kit.sleeve([[A[0], y0 - 0.02, A[1]], [A[0] + 0.01, y0 - 0.10, A[1] - 0.02], [cx + 0.80, y0 - 0.17, cz + 0.24], [B[0], y0 - 0.10, B[1] + 0.03], [B[0], y0 - 0.02, B[1]]], (t) => 0.034 + 0.0035 * Math.sin(t * 270), P.plastic, CREAM, 18, 230);
+    for (const [x, z] of [A, B]) { kit.cyl([x, y0 + 0.004, z], [x, y0 - 0.012, z], 0.062, P.anodised, 40, FRAME); kit.cyl([x, y0 - 0.012, z], [x, y0 - 0.044, z], 0.043, P.plastic, 36, BLACK); kit.torus([x, y0 - 0.040, z], 0.043, 0.004, P.metal, [0, 1, 0], null, 40); for (let i = 0; i < 6; i++) { const a = i * 1.0472; kit.cyl([x + Math.cos(a) * 0.052, y0 - 0.010, z + Math.sin(a) * 0.052], [x + Math.cos(a) * 0.052, y0 - 0.016, z + Math.sin(a) * 0.052], 0.0045, P.metal, 6); } } }
   // laptop on an arm beside the arm controls
   kit.frame([cx - 0.62, cu.topY - 0.24, cz + 0.62], [0.65, 0.15, -0.65]); laptop('lab1', 1.95); kit.pop();
   // camera with a 400 mm lens on a bracket, aimed down and out

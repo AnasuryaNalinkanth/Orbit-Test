@@ -51,7 +51,7 @@ export class GapHost {
   drain() { for (const e of this.ch.events.splice(0)) this.event(e); }
   use(id, f) { if (!this.ch.act(id, f)) return; this.host.interaction.toast.classList.remove('on'); this.drain(); }
   put(p) { const h = this.host, pl = h.player; pl.pos.copy(p); pl.vel.set(0, 0, 0); pl.locked = null; h.camera.position.copy(p).add(pl.eyeOffset); h.camera.updateMatrixWorld(); }
-  look(to, k, dt, up) { const h = this.host; if (!h.settings.guided && !this.forced) return; h.player.quat.slerp(lookQ(h.player.pos, to, up), damp(k, dt)); }
+  look(to, k, dt, up) { const h = this.host; if (!h.leads && !this.forced) return; h.player.quat.slerp(lookQ(h.player.pos, to, up), damp(k, dt)); }
   /** Nothing holds him and nothing is near: no rails, no walls. */
   loosen() { const h = this.host, pl = h.player; pl.world = this.empty; pl.setRails([]); pl.locked = null; pl.vel.set(0, 0, 0); this.from = null; this.tool.visible = false; this.props.strut.visible = false; if (h.body) h.body.act = null; }
   /** Into the cabin: indoors again, with the pod where it always was. */

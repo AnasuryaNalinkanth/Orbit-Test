@@ -52,7 +52,7 @@ export class PassHost {
     const rough = c.down === null && c.t < PASS.quiet ? 0.10 * heat + 0.35 * warn * warn + clamp(Math.abs(g) / HARD, 0, 1) * 0.55 : 0, amp = (0.0032 * rough + 0.020 * this.kick) * (h.settings.shake ?? 1), n = (k) => Math.sin(t * (61 + 7 * k) + k * 2.1) * 0.6 + Math.sin(t * (37 + 11 * k) + k) * 0.4;
     cam.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), this.tilt * (h.settings.shake ?? 1))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(n(1) * amp, n(2) * amp, n(3) * amp * 0.6)));
     cam.position.addScaledVector(NOSE, pl.rail ? 0.05 * clamp(g / HARD, -0.3, 1) : 0).add(V(n(4), n(5), n(6)).multiplyScalar(amp * 0.35)); cam.updateMatrixWorld();
-    if (h.settings.guided && this.gone !== null && this.gone > 0.25 && this.gone < 4.8 && eye.y > -1.6) { const look = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, BELOW, V(0, 1, 0))); pl.quat.slerp(look, 1 - Math.exp(-dt * 2.6 * ease((this.gone - 0.25) / 0.4) * ease((4.8 - this.gone) / 0.8))); }
+    if (h.leads && this.gone !== null && this.gone > 0.25 && this.gone < 4.8 && eye.y > -1.6) { const look = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, BELOW, V(0, 1, 0))); pl.quat.slerp(look, 1 - Math.exp(-dt * 2.6 * ease((this.gone - 0.25) / 0.4) * ease((4.8 - this.gone) / 0.8))); }
 
     // lights: they dip before each shake; orange climbs out of the Cupola
     const flick = 0.86 + 0.14 * Math.sin(t * 19) * Math.sin(t * 7.3), dip = 1 - 0.82 * warn * (0.75 + 0.25 * Math.sign(Math.sin(t * 23))) - 0.35 * Math.min(1, this.kick), w = lighting.uPower.value, glow = heat * heat * flick;

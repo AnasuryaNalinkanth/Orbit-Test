@@ -14,6 +14,7 @@ const Q = () => new THREE.Quaternion(), J = (n) => V(...joint(n)), SIZE = 0.98, 
 export function createInes(parts, crew, mats, mk) {
   const M = createBodyMaterials(patchMaterial), dry = { value: 0 }; M.skin.userData.wet = dry; M.skin.color.set(0x835640); M.ines = createBodyMaterials(patchMaterial).skin; M.ines.userData.kind = 'face'; M.ines.userData.wet = dry; M.ines.color.set(0x835640);
   M.shirt.userData.unburnt = true; M.shirt.color.set(0x6a5226); M.shirt.sheenColor.set(0x7d6a40); M.trousers.color.set(0x34373a); M.trousers.sheenColor.set(0x45494d); M.socks.color?.set(0x23262b);
+  for (const m of [M.skin, M.ines, M.shirt, M.trousers]) m.userData.frost = true;
   const fig = createFigure({ skin: parts.skin, shirt: parts.shirt, trousers: parts.trousers, socks: parts.socks, ines: crew.ines }, { skin: M.skin, shirt: M.shirt, trousers: M.trousers, socks: M.socks, ines: M.ines }), root = fig.root, B = fig.bone; root.name = 'ines'; root.scale.setScalar(SIZE);
   const E = (a, b, c) => Q().setFromEuler(new THREE.Euler(a, b, c)); root.quaternion.copy(E(0.13, 0, 0)); root.position.set(WHEEL.x, 0.62, -0.36); root.updateMatrixWorld(true); // leaning back against the pull
   B.spine.quaternion.copy(E(-0.12, 0, 0)); B.neck.quaternion.copy(E(-0.30, -0.10, 0)); B.head.quaternion.copy(E(-0.26, -0.16, 0.06)); // her head has sunk forwards

@@ -27,7 +27,9 @@ export class LabHost {
     ];
   }
   /** Chapter 2 begins, or is picked up at one of its checkpoints. */
-  begin(at = '2.1') { this.ch = new Chapter2(at); this.on = true; if (at === 'end') { this.ch.events.length = 0; this.ch.pulse = 99; } if (at >= '2.3') DRIED.value = 1; this.chill(0); this.clock = 0; this.host.burst.settle(); this.host.mei?.reset(); this.drain(); }
+  /** The next step, for the list and the marker (objectives.js). */
+  get guide() { const c = this.ch, m = this.host.mei; return !m || c?.mission !== '2.3' || c.still ? null : c.pulse === null ? { goal: 'Check on Mei.', v: m.wrist } : !c.strapped ? { goal: 'Strap Mei in place.', v: m.belt } : null; }
+  begin(at = '2.1') { this.ch = new Chapter2(at); this.on = true; if (at === 'end') { this.ch.events.length = 0; this.ch.pulse = 99; } if (at >= '2.3') DRIED.value = 1; this.chill(0); this.clock = 0; this.host.burst.settle(); this.host.mei?.reset(at === 'end'); this.drain(); }
   end() { this.on = false; this.ch = null; DRIED.value = 0; this.pulse = null; this.dark = 0; this.host.fire.intensity = this.host.beam.intensity = 0; this.chill(0); this.host.burst.settle(); const pl = this.host.player; pl.rails = pl.rails.filter((r) => !r.story); pl.lockedView = false; }
   use(id) { if (this.ch.act(id)) this.drain(); }
   chill(n) { CHILL.value = Math.min(n, 3); }
@@ -41,7 +43,7 @@ export class LabHost {
     if (e.type === 'back') this.back = 0;
     if (e.type === 'pulse' || e.type === 'own') this.pulse = { t: 0, own: e.type === 'own', from: this.pulse };
     if (e.type === 'done') { this.pulse = null; if (h.body) h.body.act = null; h.later(() => a.once('in2', null, 0.32), 0.5); h.later(() => a.once('out2', null, 0.3), 2.1); h.sound('He breathes again'); }
-    if (e.type === 'strap') { a.once('strap-1', h.mei?.belt ?? null, 0.25); h.mei?.strap(); h.sound('A strap pulled snug'); }
+    if (e.type === 'strap') { a.once('strap-1', h.mei?.belt ?? null, 0.25); h.mei?.strap(); h.body?.use(h.mei.belt); h.sound('A strap pulled snug'); }
   }
 
   /** Thrown back by the jet, the way it blows and away from the ring's middle. */
@@ -58,7 +60,7 @@ export class LabHost {
     if (this.pulse && this.ch) this.takePulse(dt);
     if (this.back !== undefined) { this.back += dt; if (this.back > 0.7 && !this.moved) { this.moved = true; pl.spawn(...START['2.2']); h.body?.settle(1); h.resetExposure(); } if (this.back > 1.7) { this.back = undefined; this.moved = false; } }
     this.hurt = Math.max(0, (this.hurt ?? 0) - dt * 1.6); this.dark = this.back === undefined ? 0 : this.back < 0.7 ? ease(this.back / 0.5) : 1 - ease((this.back - 0.9) / 0.8);
-    if (h.mei) h.mei.group.visible = P.x < 1.5 || h.warm; // out of sight behind the wreck until then
+    h.mei?.update(dt); if (h.mei) h.mei.group.visible = P.x < 1.5 || h.warm; // out of sight behind the wreck until then
     if (this.pulse && h.mei) { const to = h.mei.wrist.clone().add(V(0.24, 0.16, 0.50)).sub(P); pl.vel.copy(to.multiplyScalar(2.2)).clampLength(0, 0.4); } else if (c.still) { pl.vel.multiplyScalar(Math.exp(-dt * 5)); pl.spin.multiplyScalar(Math.exp(-dt * 5)); }
   }
 

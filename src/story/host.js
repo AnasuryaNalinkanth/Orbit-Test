@@ -65,6 +65,8 @@ export class StoryHost {
   get warm() { return this.time < 0.4; }
   /** Beyond the Lab the story keeps its own walls. */
   get whole() { return this.active && (this.pod.open || this.ring.on && this.ring.ch.shut); }
+  /** May the story turn his head now? Not if that is switched off, and not while the player is turning it. */
+  get leads() { return this.settings.guided && performance.now() - (this.player.turned ?? -1e4) > 1000; }
   later(run, seconds) { (this.timers ??= []).push(setTimeout(run, seconds * 1000)); }
   zone(id) { return this.station.zones.findIndex((z) => z.id === id); }
   /** Story items wait out of sight, far below, until they are needed. */
@@ -173,7 +175,7 @@ export class StoryHost {
     const q = handFrame(local(V(-0.5, 0.2, 0.85)), local(V(0.6, 0.75, 0.2))).slerp(show, ease(k * 2.1)).slerp(lit, ease((t - 2.9) / 1.2)); this.body.act ??= { L: () => ({ p: m.hand, q: m.turn }) }; m.turn = q;
     if (t > 1.0) WET.value = Math.min(1, WET.value + dt * 4);
     if (t > 1.9 && !m.beads) { m.beads = true; const w = local(V(0, 0, -1)); this.props.bead.forEach((b, i) => { if (i < 12) return; b.waiting = false; b.p.copy(p).add(local(V((i % 5) * 0.05 - 0.02, ((i * 7) % 5) * 0.035 - 0.06, (i % 3) * 0.05 - 0.02))); b.v.copy(w).multiplyScalar(-0.02).add(V(0.01 * (i % 3), 0.006 * ((i % 4) - 1.5), 0)); }); }
-    if (this.settings.guided && t > 0.2 && t < D - 0.7) { // the view eases round until the panel's light comes from the left, across the palm; the mouse still turns it a little
+    if (this.leads && t > 0.2 && t < D - 0.7) { // the view eases round until the panel's light comes from the left, across the palm; the mouse still turns it a little
       const to = PANEL.clone().sub(cam.position).applyAxisAngle(UP, -0.95).setY(0.05), look = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), to, UP)); pl.quat.slerp(look, damp(1.8 * ease((t - 0.2) / 0.8) * ease((D - 0.7 - t) / 0.5), dt));
     }
   }

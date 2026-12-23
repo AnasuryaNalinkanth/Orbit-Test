@@ -142,9 +142,13 @@ export function tinted(material) {
     if (['skin', 'face'].includes(material.userData.kind)) { // someone else's skin has none of Dev's blood; on a face the fourth tint channel marks hair, not nails
       s.uniforms.uWet = material.userData.wet ?? WET; s.uniforms.uDried = DRIED; s.uniforms.uSore = material.userData.wet ? { value: 0 } : SORE; skinShader(s); if (material.userData.pale) s.fragmentShader = s.fragmentShader.replace('// a paler band where', 'gBlood *= 0.25; { float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l * vec3(1.06, 0.99, 0.90), 0.55) * 1.12; } // no blood moving under it any more\n    // a paler band where').replace('vec3( 0.42, 0.16, 0.08 )', 'vec3( 0.30, 0.18, 0.12 )'); if (material.userData.kind === 'face') s.fragmentShader = s.fragmentShader.replace('gNail = smoothstep(0.35, 0.65, vTint.a);', 'gNail = 0.0;').replace('#include <lights_physical_fragment>', 'roughnessFactor = mix(roughnessFactor, 0.5, vTint.a);\n#include <lights_physical_fragment>'); }
     if (['twill', 'knit'].includes(material.userData.kind)) { clothShader(s, material.userData.kind); if (material.userData.unburnt) s.uniforms.uChill = { value: 0 }; }
+    if (material.userData.frost) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', `{ // rime: thickest on the hands, then the brow, hair and shoulders
+      float big = sNoise(vRest * 34.0), fine = sNoise(vRest * 210.0), tiny = sNoise(vRest * 900.0), hands = 1.0 - smoothstep(0.10, 0.34, distance(vec3(abs(vRest.x), vRest.yz), vec3(0.60, -0.70, 0.07))), top = smoothstep(-0.52, -0.06, vRest.y) * (1.0 - smoothstep(0.20, 0.34, abs(vRest.x)));
+      float f = smoothstep(0.42, 0.78, 0.30 * big + 0.26 * fine + 0.14 * tiny + 0.62 * hands + 0.34 * top); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.70, 0.78, 0.86) * (0.82 + 0.30 * tiny), 0.88 * f); roughnessFactor = mix(roughnessFactor, 0.62, f); }
+    #include <lights_physical_fragment>`);
     if (material.userData.kind === 'metalMask') s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n#ifdef EXTERIOR\nuniform float uSuitFill;\n#endif')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef EXTERIOR\ntotalEmissiveRadiance += diffuseColor.rgb * uSuitFill;\n#endif').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nfloat gRub = 1.0 - smoothstep(0.1, 0.3, abs(vTint.a - 0.5)); metalnessFactor = smoothstep(0.78, 0.95, vTint.a); roughnessFactor = mix(mix(roughnessFactor, 0.44, gRub), 0.32, metalnessFactor);'); // 0.5 marks rubber, 1 bare metal
   };
-  material.customProgramCacheKey = () => key + ':tinted:' + (material.userData.kind ?? '');
+  material.customProgramCacheKey = () => key + ':tinted:' + (material.userData.kind ?? '') + (material.userData.pale ? ':pale' : '') + (material.userData.frost ? ':frost' : '');
   return material;
 }

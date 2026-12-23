@@ -31,6 +31,15 @@ export class NodeHost {
   }
   /** Back at a later checkpoint: what was tied down in chapter 4 still is. */
   recall() { const tied = savedTied(); this.units.list.forEach((u, i) => { if (tied[i] !== undefined && tied[i] !== null) u.tied = tied[i]; }); this.units.shake(); this.units.list.forEach((u, i) => { if (u.loose) { u.p = [-7.4 + 0.2 * i, 0.2, -6.5 + 0.5 * i]; u.v = [0.02, 0, 0]; } else { u.p = this.units.homes[u.tied].slice(); this.q[i].copy(this.home[u.tied]); } }); }
+  /** The next step, for the list and the marker (objectives.js). */
+  get guide() {
+    const c = this.ch, u = this.units; if (!c || c.mission === 'end') return null;
+    if (c.mission === '4.1') return c.open < 1 ? { goal: 'Wind the shutters open, down in the Cupola.', v: this.crankAt } : { goal: 'Look outside.', v: null };
+    if (c.mission === '4.2') { if (!c.awake) return { goal: 'Check the orbit screen.', v: this.props.screenAt }; const r = c.canCall && this.items.find((i) => i.id === `radio${[1, 2, 3].find((n) => !c.tried.includes(n))}`); return r ? { goal: 'Call Houston. Try each channel.', v: r.v } : null; }
+    const p = this.host.player.pos, near = (l) => l.sort((a, b) => a.distanceTo(p) - b.distanceTo(p))[0], left = u.list.filter((b) => b.tied === null).length;
+    if (!left) return { goal: 'Everything is tied down.', v: null }; const v = near(u.held ? FRAMES.filter((_, i) => !u.list.some((b) => b.tied === i)).map((f) => V(...f.p)) : u.list.filter((b) => b.tied === null).map((b) => V(...b.p)));
+    return { goal: u.held ? 'Bring it to the marked frame, slow down and press E.' : `Tie down the heavy units. ${left} left.`, v };
+  }
   end() { this.on = false; this.ch = null; this.host.clock.sunHeight = null; this.units = null; this.props.setShutters(0); this.props.drawCount(null); this.wind = null; }
   use(id) { if (this.ch.act(id)) this.drain(); }
   drain() { for (const e of this.ch.events.splice(0)) this.event(e); }
