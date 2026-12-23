@@ -58,7 +58,7 @@ function nearest(T, N, x, y, z, r) {
   while (sp) {
     const k = stack[--sp] * 8, ax = Math.max(N[k] - x, 0, x - N[k + 4]), ay = Math.max(N[k + 1] - y, 0, y - N[k + 5]), az = Math.max(N[k + 2] - z, 0, z - N[k + 6]); if (ax * ax + ay * ay + az * az >= d2) continue;
     const c = N[k + 7], s = N[k + 3]; if (!c) { if (sp < 126) { stack[sp++] = s; stack[sp++] = s + 1; } continue; }
-    for (let i = s; i < s + c; i++) { const q = i * 12; tri.a.set(T[q], T[q + 1], T[q + 2]); tri.b.set(T[q + 4], T[q + 5], T[q + 6]).add(tri.a); tri.c.set(T[q + 8], T[q + 9], T[q + 10]).add(tri.a); tri.closestPointToPoint(P, Q); const d = Q.distanceToSquared(P); if (d < d2) { d2 = d; found = [Q.x, Q.y, Q.z]; } }
+    for (let i = s; i < s + c; i++) { const q = i * 12, e1x = T[q + 4], e1y = T[q + 5], e1z = T[q + 6], e2x = T[q + 8], e2y = T[q + 9], e2z = T[q + 10], nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x, off = nx * (x - T[q]) + ny * (y - T[q + 1]) + nz * (z - T[q + 2]); if (off * off > d2 * (nx * nx + ny * ny + nz * nz) * 1.000001) continue; /* its plane is already too far */ tri.a.set(T[q], T[q + 1], T[q + 2]); tri.b.set(T[q + 4], T[q + 5], T[q + 6]).add(tri.a); tri.c.set(T[q + 8], T[q + 9], T[q + 10]).add(tri.a); tri.closestPointToPoint(P, Q); const d = Q.distanceToSquared(P); if (d < d2) { d2 = d; found = [Q.x, Q.y, Q.z]; } }
   }
   return found && { dist: Math.sqrt(d2), p: found };
 }

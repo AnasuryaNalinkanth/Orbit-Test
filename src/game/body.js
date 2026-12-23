@@ -218,26 +218,28 @@ export class Body {
     for (const line of Body.chain(p.hip, p.knee)) { let a = c; for (const [q, r] of line) { const b = q.clone().applyQuaternion(p.q).add(c), d = b.clone().sub(a), l = d.length(); d.divideScalar(l); const h = W.raycast(a.toArray(), d.toArray(), l); if (h?.n) { const n = V(...h.n); push.addScaledVector(n, (l - h.t) * Math.max(0.2, -n.dot(d)) + r * k * 0.5); break; } const n = W.nearestSurface(b.toArray(), r * k); if (n.dist < r * k) push.addScaledVector(V(...n.n), r * k - n.dist); a = b; } }
     push.clampLength(0, 0.12); const was = pl.pos.clone(), l = push.length(); if (l < 1e-3) return; push.multiplyScalar(damp(4, dt)); if (W.raycast(was.toArray(), push.clone().normalize().toArray(), push.length() + 0.24)) return; pl.pos.add(push); const n = push.normalize(), vn = pl.vel.dot(n); if (vn < 0) pl.vel.addScaledVector(n, -vn * damp(6, dt));
   }
-  /** What a pose costs: limbs in walls first, then a strained neck, then comfort and the trouble of moving. */
-  #cost(p) {
+  /** What a pose costs: limbs in walls first, then a strained neck, then comfort and the trouble of moving. A pose that already costs more than `most` is not looked at further. */
+  #cost(p, most = Infinity) {
+    const strain = this.#strain(p.q), [t, y, z] = this.bend, rest = 9 * strain * strain + 1.6 * strain + 0.1 * (t - 0.4) ** 2 + 0.12 * (y * y + z * z) + 0.05 * ((p.hip - 0.7) ** 2 + 0.5 * (p.knee - 1.2) ** 2 + 2 * Math.max(0, 0.9 * p.hip - p.knee) ** 2) + 0.12 * p.q.angleTo(this.torso) ** 2; if (rest > most) { p.hit = 0; return rest; }
     const W = this.touch, k = this.suit ? 1.4 : 1, chain = Body.chain(p.hip, p.knee), v = this.player.vel; let hit = 0;
     for (const ahead of v.lengthSq() > 0.02 ? [0, 0.4] : [0]) { // here, and where he will be shortly
-      const c = this.camera.position.clone().addScaledVector(v, ahead), at = (q) => q.clone().applyQuaternion(p.q).add(c); if (ahead && W.raycast(this.camera.position.toArray(), v.clone().normalize().toArray(), v.length() * ahead + 0.1)) break;
+      const c = this.camera.position.clone().addScaledVector(v, ahead), at = (q) => q.clone().applyQuaternion(p.q).add(c); if (ahead && W.raycast(this.camera.position.toArray(), v.clone().normalize().toArray(), v.length() * ahead + 0.1)) break; const trunk = []; // neck, chest and waist belong to several lines: ask about them once
       for (const line of chain) {
-        let a = c, stuck = false; for (const [q, r] of line) {
+        let a = c, stuck = false; for (let i = 0; i < line.length; i++) { const [q, r] = line[i];
           const b = at(q), d = b.clone().sub(a), l = d.length(); if (stuck) { hit += l; a = b; continue; } // all that comes after a wall is in the wall
+          const same = i < 2 || (i === 2 && line.length > 3) ? trunk[i] : null; if (same) { hit += same.hit; stuck = same.stuck; a = b; continue; } const was = hit;
           const h = W.raycast(a.toArray(), d.divideScalar(l).toArray(), l); if (h && h.t < l) { hit += l - h.t + r * k; stuck = true; } else { const n = W.nearestSurface(b.toArray(), r * k + 0.015).dist; if (n < r * k + 0.015) hit += (r * k + 0.015 - n) * 0.8; } a = b;
+          if (i < 2 || (i === 2 && line.length > 3)) trunk[i] = { hit: hit - was, stuck }; if (rest + 9 * hit > most) { p.hit = hit; return rest + 9 * hit; }
         }
       }
     }
-    const strain = this.#strain(p.q), [t, y, z] = this.bend; p.hit = hit;
-    return 9 * hit + 9 * strain * strain + 1.6 * strain + 0.1 * (t - 0.4) ** 2 + 0.12 * (y * y + z * z) + 0.05 * ((p.hip - 0.7) ** 2 + 0.5 * (p.knee - 1.2) ** 2 + 2 * Math.max(0, 0.9 * p.hip - p.knee) ** 2) + 0.12 * p.q.angleTo(this.torso) ** 2;
+    p.hit = hit; return rest + 9 * hit;
   }
   /** A little search every frame: the pose he is in, small changes to it, and in turn each of the ways to lie. */
   #choosePose() {
     const cam = this.camera.quaternion, preset = (i) => { const n = NECK.length, r = ROLL.length, [hip, knee] = LEGS[Math.floor(i / 1) % LEGS.length]; return { q: cam.clone().multiply(Q().setFromAxisAngle(V(0, 0, 1), ROLL[Math.floor(i / (LEGS.length * n)) % r])).multiply(Q().setFromAxisAngle(X, -NECK[Math.floor(i / LEGS.length) % n])), hip, knee }; };
     const rnd = () => ((this.seed = (this.seed * 16807) % 2147483647) / 2147483647) * 2 - 1, all = NECK.length * ROLL.length * LEGS.length;
-    let best = this.goal ?? preset(0), low = this.#cost(best); const consider = (p, margin) => { let c = this.#cost(p); if (margin > 0.05 && this.started && c < low - margin) { const m = { q: this.torso.clone().slerp(p.q, 0.5), hip: (this.legs[0] + p.hip) / 2, knee: (this.legs[1] + p.knee) / 2 }; this.#cost(m); c += 3 * m.hit; } // and the way there must be free too
+    let best = this.goal ?? preset(0), low = this.#cost(best); const consider = (p, margin) => { let c = this.#cost(p, low - margin); if (margin > 0.05 && this.started && c < low - margin) { const m = { q: this.torso.clone().slerp(p.q, 0.5), hip: (this.legs[0] + p.hip) / 2, knee: (this.legs[1] + p.knee) / 2 }; this.#cost(m); c += 3 * m.hit; } // and the way there must be free too
       if (c < low - margin) { low = c; best = p; } };
     for (let i = 0, n = this.started ? (low > 0.5 ? 5 : 2) : all; i < n; i++) consider(preset(this.tries++ * 5 % all + 0), 0.06); if (this.tries % all === 0) this.tries++;
     for (let i = 0; i < (best.hit > 0.01 ? 6 : 2); i++) { const w = i % 2 ? 0.12 : 0.4, a = V(rnd(), rnd() * 0.6, rnd()); consider({ q: Q().setFromAxisAngle(a.clone().normalize(), a.length() * w).multiply(best.q), hip: clamp(best.hip + rnd() * w * 1.5, 0, 2), knee: clamp(best.knee + rnd() * w * 1.5, 0.1, 2.4) }, 0.004); }

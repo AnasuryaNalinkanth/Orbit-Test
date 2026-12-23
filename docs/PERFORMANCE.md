@@ -136,3 +136,11 @@ Do not run two play scripts at once: the story starts late and the keys go nowhe
 ## Chapter 12, the way down (2026-12-23, 1080p, real keys, `dev/home-play.mjs big`)
 
 Milliseconds per frame, median / 95%: under the hatch 8.0 / 9.3, seated 8.2 / 11.5, engine 7.8 / 9.0, fire 7.7 / 10.5, cloud 7.0 / 8.9, ground 7.9 / 9.4. The land (about 36,000 trees, 21,000 tufts of grass) is built and drawn once out of sight at the start of the chapter, so it never stops the game later. After a cold start straight into this chapter there is one stop of about 0.4 s, some five seconds in, when the live ray pass is built.
+
+## The Lab crossing in chapter 8, fixed (2026-12-23)
+
+`node dev/air-play.mjs captures/x 8.1 big`, 1080p, real keys, median / 95%: 12.5 / 25.0 ms before, 8.4 / 12.6 ms after. Unity afterwards 12.5 / 16.7.
+- Cause: chapter 8's debris, bullet holes and Unity door were visible while the fixed station's triangle tree was built, so they were in it for good, unseen, in every chapter. Every ray from his shoulder dug through the pile. Anything that belongs to one chapter must be hidden at that moment.
+- The search for a pose now stops scoring a pose once it has lost, and asks about neck, chest and waist once instead of four times.
+- `dev/cpu.mjs <mission> <x,y,z>` profiles the processor at one spot; `dev/lab-cost.mjs` hides one thing at a time.
+- Still there: single stops of 0.3 to 0.4 s, about five seconds after loading and on entering Unity.
