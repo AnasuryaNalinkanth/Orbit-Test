@@ -11,7 +11,8 @@ import { GLOVE } from './tomas.js';
 
 const V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0), clamp = THREE.MathUtils.clamp, damp = (k, dt) => 1 - Math.exp(-k * dt), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, lookQ = (from, to) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(from, to, UP));
 export const START = { 9.1: [[-7.2, 0.1, 0.9], [-6.95, 0.2, 4.0]], 9.2: [[-7.55, 0.24, 3.95], GLOVE.toArray()] };
-const SUN = 21, MARK = V(-7.52, 0.26, 4.02), LOCK = 5.15, PEEK = PANE.clone().addScaledVector(AXIS, -0.36), OUTER = V(-7.2, 0, 7.12), TOMAS = [{ c: [-6.66, 0, 3.22], h: [0.24, 0.9, 0.36], q: [0, 0, 0, 1] }], SHUT = { c: [-7.2, 0, 5.03], h: [0.56, 0.56, 0.05], q: [0, 0, 0, 1] };
+export const SHUT = { c: [-7.2, 0, 5.03], h: [0.56, 0.56, 0.05], q: [0, 0, 0, 1] }; // the airlock's inner hatch, shut
+const SUN = 21, MARK = V(-7.52, 0.26, 4.02), LOCK = 5.15, PEEK = PANE.clone().addScaledVector(AXIS, -0.36), OUTER = V(-7.2, 0, 7.12), TOMAS = [{ c: [-6.66, 0, 3.22], h: [0.24, 0.9, 0.36], q: [0, 0, 0, 1] }];
 const PINCH = { curl: { index: [0.75, 0.75, 0.35], middle: [0.85, 0.85, 0.4], ring: [1.0, 1.0, 0.5], pinky: [1.05, 1.05, 0.5], thumb: [0.55, 0.40, 0.35] } }, FIST = { curl: { index: [1.0, 1.15, 0.65], middle: [1.05, 1.2, 0.65], ring: [1.1, 1.2, 0.65], pinky: [1.15, 1.2, 0.65], thumb: [0.6, 0.55, 0.45] } }, OPEN = { curl: { index: [0.10, 0.16, 0.10], middle: [0.12, 0.18, 0.12], ring: [0.16, 0.22, 0.14], pinky: [0.2, 0.26, 0.16], thumb: [0.0, 0.1, 0.1] } }, WRAP = { curl: { index: [0.62, 0.85, 0.5], middle: [0.66, 0.9, 0.5], ring: [0.7, 0.9, 0.5], pinky: [0.74, 0.9, 0.48], thumb: [0.4, 0.4, 0.35] } };
 const TAKE = { socket: { at: V(0, -0.036, -0.092), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), grip: FIST, name: 'Socket driver', text: 'It fits the docking hooks.' }, hook: { at: V(-0.012, -0.050, -0.118), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, 1.2, 1.4)), grip: PINCH, name: 'Safety line', text: 'Two hooks, so one is always on.' } };
 
@@ -70,7 +71,7 @@ export class GloveHost {
     if (c.mission === '9.1' || c.cut === null) h.pass.ch.left = Math.max(WAIT, h.pass.ch.left); h.sys.airlock = h.sys.airlockTarget = 101.3 * c.air;
     w[h.zone('quest')].set(0.0150, 0.0165, 0.0185); w[h.zone('crewlock')].set(0.030, 0.0145, 0.0062).multiplyScalar(c.inner ? 0.75 + 0.25 * Math.sin(h.time * 3) * off : 1); // amber while the pumps run
     // the inner hatch swings from the wall of the crew lock across the way they came
-    this.swing += ((c.inner ? 1 : 0) - this.swing) * damp(3.4, dt); const D = this.props.inner; D.rotation.y = 0.03 + (Math.PI / 2 - 0.03) * this.swing; D.updateMatrixWorld(); this.handle.set(0, 0, 0.97).applyMatrix4(D.matrixWorld);
+    this.swing += ((c.inner ? 1 : 0) - this.swing) * damp(3.4, dt); const D = this.props.inner; D.rotation.y = 0.03 - Math.PI + (Math.PI / 2 - 0.03) * this.swing; /* the leaf lies along its own -z */ D.updateMatrixWorld(); this.handle.set(0, 0, -0.97).applyMatrix4(D.matrixWorld);
     this.look(dt); if (this.hand) this.take(dt); if (this.lead) this.dressing(dt); this.tie(dt);
     const left = h.pass.ch.left, show = c.suited && !!h.spacewalk.helmet; this.clockView.classList.toggle('on', show); if (show) { const s = Math.ceil(left), t = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; if (t !== this.told) this.clockView.textContent = this.told = t; }
   }

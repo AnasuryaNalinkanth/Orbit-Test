@@ -7,7 +7,7 @@ import { ExteriorWorld } from '../src/sim/exteriorWorld.js';
 import { TRUSS } from '../src/render/exterior.js';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), xyz = (a) => ({ x: a[0], y: a[1], z: a[2] });
-const places = { suit: [-7.9, 0, 3.4], panel: [-7.7, 0.2, 6.4], hatch: [HATCH.x, 0, HATCH.z] };
+const places = { suit: [-7.9, 0, 3.4], panel: [-7.7, 0.2, 6.4], hatch: [HATCH.x, 0, HATCH.z], inner: [-7.7, 0, 5.6] };
 
 describe('spacewalk', () => {
   it('can be played from suiting up to the closed hatch', () => {
@@ -19,9 +19,11 @@ describe('spacewalk', () => {
       if (w.locked || w.step === 'travel') pos = xyz(FOOT.eye); else if (w.step === 'clip') pos = xyz([HATCH.x, 0, HATCH.z + 0.6]); else if (w.step === 'return') pos = xyz([HATCH.x, 0, HATCH.z - 0.5]); else pos = xyz([-7.2, 0, w.step === 'suitup' ? 3.4 : 6.3]);
       const g = w.targets()[0]?.p ?? [0, 0, 0], l = dist([pos.x, pos.y, pos.z], g);
       stepSystems(sys, 0.1, { sunVisible: 1, time: t }); w.update(0.1, { pos, vel, dir: xyz(g.map((v, k) => (v - [pos.x, pos.y, pos.z][k]) / l)), holding: true });
+      if (sys.airlock < 100) expect(w.inner).toBe(1); // the station's air is behind a shut hatch whenever the lock is not full
+      if (w.outer < 1) expect(sys.airlock).toBeLessThan(1); // and the outer one only moves in vacuum
       if (w.step.startsWith('venting')) ventS += 0.1; t += 0.1;
     }
-    expect(seen).toEqual(['suitup', 'vent1', 'venting1', 'check', 'venting2', 'hatch', 'clip', 'travel', 'unplug', 'loosen', 'pull', 'stow', 'insert', 'tighten', 'replug', 'unlock', 'return', 'close', 'repress']);
+    expect(seen).toEqual(['suitup', 'seal', 'sealing', 'vent1', 'venting1', 'check', 'venting2', 'hatch', 'opening', 'clip', 'travel', 'unplug', 'loosen', 'pull', 'stow', 'insert', 'tighten', 'replug', 'unlock', 'return', 'close', 'closing', 'repress', 'unseal', 'unsealing']);
     expect(w.repaired).toBe(true); expect(w.unit).toBe('new'); expect(w.bracket).toBe('old');
     expect(ventS).toBeGreaterThan(40); expect(ventS).toBeLessThan(80);
   });
@@ -37,7 +39,12 @@ describe('spacewalk', () => {
   it('does not close the hatch again while E is still held, and lets you give up and go back in', () => {
     const w = new Spacewalk({ sys: createSystems(), places }), lock = [HATCH.x, 0, 6.3]; w.suited = true; w.go('hatch');
     for (let i = 0; i < 100; i++) at(w, lock, { outside: false }); expect(w.hatchOpen).toBe(true);
-    at(w, lock, { outside: false, holding: false }); for (let i = 0; i < 40; i++) at(w, lock, { outside: false }); expect(w.hatchOpen).toBe(false); expect(w.sys.airlockTarget).toBeCloseTo(101.3);
+    at(w, lock, { outside: false, holding: false }); for (let i = 0; i < 80; i++) at(w, lock, { outside: false }); expect(w.hatchOpen).toBe(false); expect(w.sys.airlockTarget).toBeCloseTo(101.3);
+  });
+  it('will not shut a hatch on you, and will not vent from the wrong side of it', () => {
+    const w = new Spacewalk({ sys: createSystems(), places }); w.suited = true; w.go('seal'); at(w, [-7.2, 0, 4.2]); expect(w.targets()).toEqual([]);
+    for (let i = 0; i < 20; i++) at(w, [-7.2, 0, 6.3]); expect(w.step).toBe('sealing'); const was = w.inner; for (let i = 0; i < 50; i++) at(w, [-7.2, 0, 5.4], { clear: { inner: false, outer: true } }); expect(w.inner).toBe(was); expect(w.step).toBe('sealing');
+    for (let i = 0; i < 30; i++) at(w, [-7.2, 0, 6.3], { holding: false }); expect(w.step).toBe('vent1');
   });
   it('waits at the suit check until it is confirmed', () => {
     const sys = createSystems(), w = new Spacewalk({ sys, places }); w.go('vent1'); w.complete('panel');

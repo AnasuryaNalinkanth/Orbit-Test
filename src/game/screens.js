@@ -122,7 +122,7 @@ const DRAW = {
     row(c, 154, 'CABIN FAN', 'NOMINAL');
     spark(c, 14, 190, 484, 100, d._h?.ppo2 || [], '#9fe6a0');
   },
-  airlock(c, d) { frame(c, 'CREWLOCK', '#ffb347'); row(c, 70, 'PRESS', `${d.sys.airlock.toFixed(1)} kPa`); row(c, 100, 'HATCH', d.sys.airlock < 1 ? 'UNLOCKED' : 'LOCKED'); },
+  airlock(c, d) { frame(c, 'CREWLOCK', '#ffb347'); row(c, 70, 'PRESS', `${d.sys.airlock.toFixed(1)} kPa`); const k = d.sys.lock, tone = (t) => t === 'LOCKED' ? '#9fe6a0' : '#ffb347'; if (k) { row(c, 100, 'INNER HATCH', k.inner, tone(k.inner)); row(c, 130, 'OUTER HATCH', k.outer, tone(k.outer)); } else row(c, 100, 'HATCH', d.sys.airlock < 1 ? 'UNLOCKED' : 'LOCKED'); },
   cq(c, d, s) {
     c.fillStyle = '#0d1420'; c.fillRect(0, 0, SLOT_W, SLOT_H);
     // a family photo-like gradient and a calendar: personal laptop wallpaper

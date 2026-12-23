@@ -6,7 +6,7 @@
 export class StaticWorld {
   /** boxes: [{c:[x,y,z], h:[hx,hy,hz], q?:[x,y,z,w]}] */
   constructor(boxes, cellSize = 1.0) {
-    this.cell = cellSize;
+    this.cell = cellSize; this.boxes = boxes;
     this.n = boxes.length;
     this.c = new Float64Array(this.n * 3);
     this.h = new Float64Array(this.n * 3);

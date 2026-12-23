@@ -53,6 +53,7 @@ import { ReflectionProbes, LightState } from './render/reflections.js';
 import { createDust } from './render/dust.js';
 import { treeOf } from './render/raytrace.js';
 import { Solid } from './game/solid.js';
+import { SHUT } from './story/gloveHost.js';
 import { Screens } from './game/screens.js';
 import { createSystems, stepSystems, commsCoverage } from './sim/systems.js';
 
@@ -79,7 +80,7 @@ async function main() {
   // the outer EVA hatch is a collider while closed
   const hatchBox = { c: [station.evaHatch.p[0], station.evaHatch.p[1], station.evaHatch.p[2] + 0.12], h: [0.6, 0.6, 0.08], q: [0, 0, 0, 1] };
   const worldClosed = new StaticWorld([...station.colliders, hatchBox]);
-  const worldOpen = new StaticWorld(station.colliders);
+  const worldOpen = new StaticWorld(station.colliders), worldLock = new StaticWorld([...station.colliders, hatchBox, SHUT]), worldOut = new StaticWorld([...station.colliders, SHUT]); // the last two with the airlock's inner hatch shut
   const world = worldClosed;
   const exteriorWorld = new ExteriorWorld([{ min: [-TRUSS.half, TRUSS.y - TRUSS.half, TRUSS.z0], max: [TRUSS.half, TRUSS.y + TRUSS.half, TRUSS.z1] }, ...ROUTE_BOXES]);
   const surfaces = buildSurfaceMeshes(station);
@@ -98,13 +99,11 @@ async function main() {
   const exterior = buildExterior(mats, station);
   R.scene.add(exterior.root, exterior.pod);
   // EVA hatch door
-  const hatchDoor = (() => { const k = new Kit(); k.frame(station.evaHatch.p, [0, 0, -1]); k.cyl([0, 0, -0.02], [0, 0, 0.06], 0.5, mats.props.white, 40); k.cyl([0, 0, 0.06], [0, 0, 0.09], 0.3, mats.props.metal, 32); k.cyl([-0.18, 0, 0.11], [0.18, 0, 0.11], 0.02, mats.props.metal); k.pop(); return k.build('eva-hatch'); })();
-  R.scene.add(hatchDoor);
   const dropMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0.0, transparent: true, opacity: 0.45, envMapIntensity: 2.5 });
   props.floating.push(...medicalItems(mats.props)); const storyProps = buildHarmonyStory(mats), burst = buildBurst(mats); storyProps.root.add(burst.root); storyProps.materials.push(...burst.materials); const labProps = buildLabStory(mats); labProps.root.visible = labProps.watch.visible = false; storyProps.root.add(labProps.root); storyProps.materials.push(...labProps.materials); const unityProps = buildUnityStory(mats); unityProps.root.visible = false; storyProps.root.add(unityProps.root); const nodeProps = buildNodeStory(mats, station); nodeProps.root.visible = false; storyProps.root.add(nodeProps.root); storyProps.materials.push(...nodeProps.materials); const podProps = buildPod(mats); podProps.root.visible = false; R.scene.add(podProps.root); storyProps.materials.push(...podProps.materials); const airProps = buildAir(mats, storyProps.door); R.scene.add(airProps.root); storyProps.materials.push(...airProps.materials); R.scene.add(storyProps.root);
   const walkProps = buildWalk(mats, built, burst); storyProps.materials.push(...walkProps.materials); R.scene.add(walkProps.root);
   const gapProps = buildGap(mats, podProps, exterior); storyProps.materials.push(...gapProps.materials); R.scene.add(gapProps.root); const homeProps = buildHome(mats, podProps), landProps = buildLand(burst.clouds[0].m.material.uniforms.uNoise.value); storyProps.materials.push(...homeProps.materials); R.scene.add(landProps.root);
-  const gloveProps = buildGlove(mats, storyProps.door, glass); built.root.add(gloveProps.fixed); gloveProps.root.visible = false; R.scene.add(gloveProps.root, gloveProps.out); storyProps.materials.push(...[built.root, fronts.root, props.root].flatMap(pierce)); // the airlock's window
+  const gloveProps = buildGlove(mats, storyProps.door, glass); built.root.add(gloveProps.fixed); const lockDoor = gloveProps.inner.clone(true); lockDoor.name = 'lock-hatch'; R.scene.add(lockDoor); /* the same inner hatch, for free roam */ const hatchDoor = gloveProps.inner.clone(true); hatchDoor.name = 'eva-hatch'; hatchDoor.position.set(station.evaHatch.p[0] + 0.5, station.evaHatch.p[1], station.evaHatch.p[2] - 0.03); hatchDoor.rotation.y = Math.PI / 2; R.scene.add(hatchDoor); /* and the outer one, hung on the other side */ gloveProps.root.visible = false; R.scene.add(gloveProps.root, gloveProps.out); storyProps.materials.push(...[built.root, fronts.root, props.root].flatMap(pierce)); // the airlock's window
   const floating = new FloatingObjects(R.scene, [...station.colliders, hatchBox], props.floating, { dropletMaterial: dropMat, seedRng: new RNG(77), useWorker: !params.has('noworker') });
   for (const f of props.floating) { f.object.position.set(...f.p); f.object.quaternion.fromArray(f.q); R.scene.add(f.object); }
   const sys = createSystems();
@@ -162,9 +161,10 @@ async function main() {
   const body = params.has('nobody') ? null : new Body({ ...bodyData, ...suitData }, bodyMats, { player, camera: R.camera, floating });
   if (body) { interaction.body = body; R.scene.add(body.root); interaction.onUse = (p) => body.use(p); }
   let eva = false;
+  const indoors = () => { const w = spacewalk.walk, open = spacewalk.story ? w.hatchOpen : w.passable; return !spacewalk.story && w.innerShut ? (open ? worldOut : worldLock) : open ? worldOpen : worldClosed; }; let boxed = worldClosed;
   const setEva = (on, quiet = false) => {
     eva = on; player.eva = on;
-    player.world = on ? exteriorWorld : (spacewalk.walk.hatchOpen ? worldOpen : worldClosed);
+    player.world = on ? exteriorWorld : indoors();
     player.setRails(on ? station.evaRails : station.rails);
     R.camera.near = on ? 0.05 : 0.03; R.camera.updateProjectionMatrix();
     const sc = sun.shadow.camera; const e = on ? 40 : 17; sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.far = on ? 120 : 60; sc.updateProjectionMatrix();
@@ -174,8 +174,8 @@ async function main() {
   api.setEva = setEva; api.audio = audio; let gripping = false;
   const suitProp = station.props.find((p) => p.id === 'suit-a'), cordMat = new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.6 });
   patchMaterial(cordMat, { probes: true, exterior: true }); const cordIn = cordMat.clone(); patchMaterial(cordIn, { probes: true }); gloveProps.cord = cordIn; gloveProps.cordOut = cordMat; // inside, a line takes the room's light, not the sky's
-  const spacewalk = new SpacewalkHost({ scene: R.scene, camera: R.camera, grade: R.grade, player, sys, clock, audio, hud: document.getElementById('hud'), site: exterior.site, body, interaction, hangSuit: (on) => hanging.hang(0, on), cordMaterial: cordMat,
-    places: { suit: suitProp.p, panel: station.interactables.find((i) => i.id === 'depress').p, hatch: station.evaHatch.p }, setTime: (t) => { clock.setTime(t); envDirty = true; } });
+  const spacewalk = new SpacewalkHost({ scene: R.scene, camera: R.camera, grade: R.grade, player, sys, clock, audio, hud: document.getElementById('hud'), site: exterior.site, body, interaction, doors: { inner: lockDoor, outer: hatchDoor }, hangSuit: (on) => hanging.hang(0, on), cordMaterial: cordMat,
+    places: { suit: suitProp.p, panel: station.interactables.find((i) => i.id === 'depress').p, hatch: station.evaHatch.p, inner: [-7.75, 0, 6] }, setTime: (t) => { clock.setTime(t); envDirty = true; } });
   let story = null; interaction.isBusy = () => spacewalk.busy || !!(story?.active && story.waking);
   interaction.onAirlock = () => { const w = spacewalk.walk; if (w.step === 'done') w.again(); interaction.notify(w.text, 4500); };
   // ---- G: name what is below, or show the way to the best view of it
@@ -247,9 +247,9 @@ async function main() {
   storyProps.root.visible = false; // the live rays only know what is always there
   const vehicleHatch = built.root.getObjectByName('harmony|vehiclehatch'); // the story opens it
   const loose = (o) => o.material === glass || o === vehicleHatch || o.material === dropMat || /^hose-/.test(o.parent?.name ?? '') || hanging.suits.includes(o.parent) || hanging.suits.includes(o.parent?.parent?.parent) || floating.items.some((f) => { let p = o; while (p && p !== f.object) p = p.parent; return !!p; });
-  const doorShown = hatchDoor.visible, airShown = airProps.root.visible; hatchDoor.visible = airProps.root.visible = false; /* chapter 8's debris and door are not always there either */ const fixed = R.rays ? R.rays.build(R.scene, loose).then(() => R.rays.tree) : treeOf(R.scene, loose); hatchDoor.visible = doorShown; airProps.root.visible = airShown;
+  const doorShown = hatchDoor.visible, airShown = airProps.root.visible, innerShown = lockDoor.visible; hatchDoor.visible = airProps.root.visible = lockDoor.visible = false; /* chapter 8's debris and door are not always there either */ const fixed = R.rays ? R.rays.build(R.scene, loose).then(() => R.rays.tree) : treeOf(R.scene, loose); hatchDoor.visible = doorShown; lockDoor.visible = innerShown; airProps.root.visible = airShown;
   if (body) { // what the hands feel: everything drawn, the panes, the airlock's door, and the story's furniture while it is there
-    const solid = new Solid(); for (const g of glassMeshes) solid.addMeshes(g); solid.addMeshes(hatchDoor, { on: () => hatchDoor.visible }); for (const g of hanging.suits) solid.addMeshes(g, { on: () => g.visible }); solid.addMeshes(gloveProps.inner, { moving: true, on: () => gloveProps.root.visible }); solid.addMeshes(vehicleHatch, { on: () => vehicleHatch.visible }); solid.addMeshes(podProps.root, { on: () => podProps.root.visible, skip: (o) => /pod-door|pod-lever|pod-belts/.test(o.name + (o.parent?.name ?? '')) || o.material.transparent }); solid.addMeshes(airProps.hatch, { moving: true, on: () => airProps.root.visible }); solid.addMeshes(podProps.door, { moving: true, on: () => podProps.root.visible }); const S = storyProps, there = () => S.root.visible, moving = [S.door, S.beads, S.fan, ...S.turns, S.knot, burst.root, labProps.root, unityProps.root, nodeProps.root], under = (o) => { while (o) { if (moving.includes(o)) return true; o = o.parent; } return false; };
+    const solid = new Solid(); for (const g of glassMeshes) solid.addMeshes(g); solid.addMeshes(hatchDoor, { moving: true, on: () => hatchDoor.visible }); solid.addMeshes(lockDoor, { moving: true, on: () => lockDoor.visible }); for (const g of hanging.suits) solid.addMeshes(g, { on: () => g.visible }); solid.addMeshes(gloveProps.inner, { moving: true, on: () => gloveProps.root.visible }); solid.addMeshes(vehicleHatch, { on: () => vehicleHatch.visible }); solid.addMeshes(podProps.root, { on: () => podProps.root.visible, skip: (o) => /pod-door|pod-lever|pod-belts/.test(o.name + (o.parent?.name ?? '')) || o.material.transparent }); solid.addMeshes(airProps.hatch, { moving: true, on: () => airProps.root.visible }); solid.addMeshes(podProps.door, { moving: true, on: () => podProps.root.visible }); const S = storyProps, there = () => S.root.visible, moving = [S.door, S.beads, S.fan, ...S.turns, S.knot, burst.root, labProps.root, unityProps.root, nodeProps.root], under = (o) => { while (o) { if (moving.includes(o)) return true; o = o.parent; } return false; };
     solid.addMeshes(S.root, { on: there, skip: under }); solid.addMeshes(S.door, { moving: true, on: there }); api.solid = solid; solid.ready = fixed.then((t) => { solid.add(t.T, t.N); body.solid = solid; });
   }
   const dust = createDust(); R.scene.add(dust.mesh);
@@ -322,9 +322,10 @@ async function main() {
     else if (!api.manual) { player.mouse.dx = player.mouse.dy = 0; }
     // EVA hatch state and crossing the threshold
     spacewalk.update(dt);
-    const open = spacewalk.walk.hatchOpen;
-    hatchDoor.visible = !open;
-    if (!eva) player.world = open ? worldOpen : worldClosed;
+    const open = spacewalk.story ? spacewalk.walk.hatchOpen : spacewalk.walk.passable, room = indoors();
+    if (!eva) player.world = room;
+    if (!story.active && room !== boxed) { boxed = room; floating.setBoxes(room.boxes); } // loose things meet the same hatches
+    if (story.active) boxed = null;
     story.update(dt); if (story.active && story.world && !eva && (!story.ch.freed || story.whole || (player.pos.x < 5 && player.pos.z < 1.6))) player.world = story.world; // once the way is free, the airlock works as usual
     const hp = station.evaHatch.p, P = player.pos;
     const nearAxis = Math.hypot(P.x - hp[0], P.y - hp[1]) < 0.55;

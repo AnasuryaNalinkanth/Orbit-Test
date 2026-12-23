@@ -4,14 +4,17 @@
 import { ANCHORS, BOLTS, FOOT, HATCH, HOOK_LENGTH, PLUG, REEL_LENGTH, SITE, SPARE } from '../scene/evaRoute.js';
 import { tetherLimit } from '../sim/tether.js';
 
+export const LOCK = 5.15; // past this z he is in the crew lock, with the inner hatch behind him
+const SWING = { inner: 1 / 1.9, outer: 1 / 2.3 }; // per second
 export const LEAK_CHECK = 34.5; // kPa (5 psi): venting pauses here until the suit has been checked
 const unit = [SITE.p[0] - SITE.size[0] - 0.02, SITE.p[1], SITE.p[2]];
 
 export class Spacewalk {
-  /** sys: station systems (airlock pressure). places: { suit, panel, hatch } world positions inside the airlock. */
+  /** sys: station systems (airlock pressure). places: { suit, panel, hatch, inner } world positions inside the airlock. */
   constructor({ sys, places }) {
     Object.assign(this, { sys, places });
     this.step = 'suitup'; this.repaired = false; this.hook = -1; this.reel = false; this.locked = false; this.hatchOpen = false;
+    this.innerShut = false; this.inner = 0; this.outer = 1; // the two hatches, 0 open to 1 shut: never both open while the pressure differs
     this.bolts = [1, 1, 1, 1]; // 1 tight, 0 out
     this.unit = 'old';         // what sits in the slot: old | none | new
     this.carry = null; this.bracket = 'new'; // in the hands; on the stowage bracket
@@ -24,16 +27,18 @@ export class Spacewalk {
     const n = this.bolts.filter((b) => b > 0).length;
     return {
       suitup: 'Put on the spacesuit in the equipment lock.',
-      vent1: 'Go into the crew lock and start venting at the panel.',
+      seal: this.inLock ? 'Close the inner hatch behind you.' : 'Go into the crew lock and close the inner hatch behind you.', sealing: 'The inner hatch is closing.',
+      vent1: 'The inner hatch is locked. Start venting at the panel.',
       venting1: 'Venting. The pressure stops at 34 kPa for a suit check.',
       check: 'Suit pressure is steady. Confirm it at the panel to vent the rest.',
       venting2: 'Venting to vacuum. The hatch unlocks below 1 kPa.',
-      hatch: 'Open the outer hatch.',
+      hatch: 'Open the outer hatch.', opening: 'The outer hatch is opening.',
       clip: 'Go outside. Hook your tether to the ring beside the hatch.',
       travel: `Follow the yellow rails to the failed power unit on the truss. Move your hook along with T.`,
       unplug: 'Pull the power plug.', loosen: `Loosen the bolts (${n} left).`, pull: 'Pull the old unit out.', stow: 'Hang the old unit on the bracket and take the new one.',
       insert: 'Slide the new unit in.', tighten: `Tighten the bolts (${4 - n} left).`, replug: 'Reconnect the plug.', unlock: 'Free your boots from the foot plate.',
-      return: 'Follow the rails back to the airlock.', close: 'Close the outer hatch.', repress: 'Air is coming back into the lock.', done: '',
+      return: 'Follow the rails back to the airlock.', close: 'Close the outer hatch.', closing: 'The outer hatch is closing.', repress: 'Air is coming back into the lock. The inner hatch stays locked until it is full.',
+      unseal: 'The pressures match. Open the inner hatch.', unsealing: 'The inner hatch is opening.', done: '',
       free: 'The hatch is yours. Come back inside when you like.',
     }[this.step] ?? '';
   }
@@ -44,6 +49,8 @@ export class Spacewalk {
     const bolts = (label, open) => BOLTS.map((p, i) => ({ ...t('bolt' + i, label, p, 2.2), i })).filter((b) => (open ? this.bolts[b.i] > 0 : this.bolts[b.i] === 0));
     switch (this.step) {
       case 'suitup': return [t('suit', 'Put on the spacesuit', P.suit, 2.5, 1.6)];
+      case 'seal': return this.inLock ? [t('inner', 'Close the inner hatch', P.inner, 1.2, 1.9)] : [];
+      case 'unseal': return [t('inner', 'Open the inner hatch', P.inner, 1.8, 1.9)];
       case 'vent1': return [t('panel', 'Start venting', P.panel, 0.8, 1.6)];
       case 'check': return [t('panel', 'Suit holds pressure: continue venting', P.panel, 1.2, 1.6)];
       case 'hatch': return [t('hatch', 'Open the outer hatch', P.hatch, 2.5, 1.7)];
@@ -66,11 +73,12 @@ export class Spacewalk {
   complete(id) {
     const s = this.sys;
     this.emit('did', { id });
-    if (id === 'suit') { this.suited = true; this.go('vent1'); }
+    if (id === 'suit') { this.suited = true; this.go('seal'); }
+    else if (id === 'inner') { this.innerShut = this.step === 'seal'; this.go(this.innerShut ? 'sealing' : 'unsealing'); }
     else if (id === 'panel' && this.step === 'vent1') { s.airlockTarget = LEAK_CHECK; this.go('venting1'); }
     else if (id === 'panel') { s.airlockTarget = 0; this.go('venting2'); }
-    else if (id === 'hatch' && this.step === 'hatch') { this.hatchOpen = true; this.go(this.repaired ? 'free' : 'clip'); }
-    else if (id === 'hatch') { this.hatchOpen = false; s.airlockTarget = 101.3; this.go('repress'); }
+    else if (id === 'hatch' && this.step === 'hatch') { this.hatchOpen = true; this.go('opening'); }
+    else if (id === 'hatch') { this.hatchOpen = false; this.go('closing'); }
     else if (id === 'ring') { this.reel = true; this.hook = 0; if (this.step === 'clip') this.go('travel'); }
     else if (id === 'feet' && this.step === 'unlock') { this.locked = false; this.go('return'); }
     else if (id === 'feet') { this.locked = true; this.hook = ANCHORS.length - 1; this.go('unplug'); } // the nearest ring, or an old one would hold you out of reach of the work
@@ -104,17 +112,29 @@ export class Spacewalk {
     return best;
   }
 
-  /** ctx: { pos, vel, dir, holding, outside } — pos and vel may be changed by the tether. */
-  update(dt, { pos, vel, dir, holding, outside = this.hatchOpen && pos.z > HATCH.z + 0.2 }) {
-    const s = this.sys; this.outside = outside;
+  /** May he pass through the outer hatch? */
+  get passable() { return this.hatchOpen && this.outer < 0.1; }
+  /** Swing the hatches. clear: { inner, outer }, false while he is in the way of one. */
+  doors(dt, clear) {
+    const move = (k, to) => { if (this[k] === to || clear?.[k] === false) return; const d = to - this[k]; this[k] = Math.abs(d) <= dt * SWING[k] ? to : this[k] + Math.sign(d) * dt * SWING[k]; if (this[k] === to) this.emit('swung', { door: k, shut: to === 1 }); };
+    move('inner', this.innerShut ? 1 : 0); move('outer', this.hatchOpen ? 0 : 1);
+    if (this.step === 'sealing' && this.inner === 1) this.go('vent1');
+    if (this.step === 'opening' && this.outer === 0) this.go(this.repaired ? 'free' : 'clip');
+    if (this.step === 'closing' && this.outer === 1) { this.sys.airlockTarget = 101.3; this.go('repress'); }
+    if (this.step === 'unsealing' && this.inner === 0) { this.suited = false; this.go('done'); }
+  }
+
+  /** ctx: { pos, vel, dir, holding, outside, clear } — pos and vel may be changed by the tether. */
+  update(dt, { pos, vel, dir, holding, outside = this.hatchOpen && pos.z > HATCH.z + 0.2, clear }) {
+    const s = this.sys; this.outside = outside; this.inLock = pos.z > LOCK && !outside; this.doors(dt, clear);
     if (this.step === 'venting1' && s.airlock <= LEAK_CHECK + 0.05) this.go('check');
     if (this.step === 'venting2' && s.airlock < 1) this.go('hatch');
     if (this.step === 'return' && !this.outside) { this.reel = false; this.hook = -1; this.go('close'); }
     if ((this.step === 'free' || this.step === 'travel') && !this.outside && this.reel) { this.reel = false; this.hook = -1; }
-    if (this.step === 'repress' && s.airlock > 101) { this.suited = false; this.go('done'); }
+    if (this.step === 'repress' && s.airlock > 101) this.go('unseal');
     // hold to work
     this.target = this.aim(pos, dir);
-    if (!holding || this.target?.id !== 'hatch') this.letGo = false;
+    if (!holding || this.target && this.target.id !== 'hatch') this.letGo = false;
     if (holding && this.target && !this.letGo) {
       if (this.hold !== this.target.id) { this.hold = this.target.id; this.progress = 0; this.emit('start', { id: this.hold }); }
       this.progress += dt / this.target.time;
@@ -128,5 +148,5 @@ export class Spacewalk {
     }
   }
   /** Start again from inside after a finished spacewalk (or a rescue). */
-  again() { this.hook = -1; this.reel = this.locked = this.hatchOpen = false; this.go(this.suited ? 'vent1' : 'suitup'); }
+  again() { this.hook = -1; this.reel = this.locked = this.hatchOpen = false; this.go(this.suited ? 'seal' : 'suitup'); }
 }

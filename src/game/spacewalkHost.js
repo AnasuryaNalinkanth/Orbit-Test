@@ -1,11 +1,11 @@
 // Connects the spacewalk's rules (eva.js) to the game: prompts, tether, worksite, jetpack, orbit timing, sounds.
 import * as THREE from 'three';
-import { Spacewalk } from './eva.js';
+import { LOCK, Spacewalk } from './eva.js';
 import { ANCHORS, FOOT, HATCH } from '../scene/evaRoute.js';
 import { Rope } from '../sim/tether.js';
 import { SPACEWALK } from '../audio/radioScript.js';
 
-const START = { hatch: 'hatch', suit: 'drawer', unit: 'drawer', slot: 'drawer' }, DONE = { ring: 'hook', plug: 'latch', feet: 'latch', slot: 'latch', bracket: 'latch' };
+const START = { hatch: 'hatch', inner: 'grab', suit: 'drawer', unit: 'drawer', slot: 'drawer' }, DONE = { ring: 'hook', plug: 'latch', feet: 'latch', slot: 'latch', bracket: 'latch' };
 
 const el = (cls, parent, html = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; parent.appendChild(d); return d; };
 const SIDES = 7;
@@ -30,9 +30,11 @@ export class Cord {
   }
 }
 
+const OPEN = Math.PI / 2 - 0.03; // how far a hatch swings
+
 export class SpacewalkHost {
-  constructor({ scene, camera, grade, player, sys, clock, audio, hud, site, places, cordMaterial, setTime, body, interaction, hangSuit }) {
-    Object.assign(this, { camera, grade, player, sys, clock, audio, site, setTime, body, interaction, hangSuit });
+  constructor({ scene, camera, grade, player, sys, clock, audio, hud, site, places, cordMaterial, setTime, body, interaction, hangSuit, doors }) {
+    Object.assign(this, { camera, grade, player, sys, clock, audio, site, setTime, body, interaction, hangSuit, doors });
     this.walk = new Spacewalk({ sys, places });
     this.task = el('task', hud); this.ring = el('hold', hud, '<i></i><span></span>'); this.fade = el('fade', document.body);
     this.rope = new Rope(30, 4.4); this.cord = new Cord(30, 0.0055, cordMaterial); this.reelRope = new Rope(44, 8); this.reelCord = new Cord(44, 0.004, cordMaterial);
@@ -58,8 +60,10 @@ export class SpacewalkHost {
 
   update(dt) {
     const w = this.walk, p = this.player, dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-    if (!this.story) w.update(dt, { pos: p.pos, vel: p.vel, dir, holding: p.enabled && p.keys.has('KeyE'), outside: p.eva });
+    const clear = this.story ? null : this.makeWay(dt);
+    if (!this.story) w.update(dt, { clear, pos: p.pos, vel: p.vel, dir, holding: p.enabled && p.keys.has('KeyE'), outside: p.eva });
     this.near = Math.abs(p.pos.x - HATCH.x) < 1.6 && p.pos.z > 1.7; // in the airlock
+    this.swing();
     if (!this.story) p.locked = w.locked ? FOOT.eye : null;
     if (this.body) { if (w.hold) this.body.press ??= { p: new THREE.Vector3(...w.target.p), t: 0, keep: true }; if (this.body.press?.keep && !w.hold) this.body.press.keep = false; }
     for (const e of w.events.splice(0)) this.on(e);
@@ -91,6 +95,18 @@ export class SpacewalkHost {
     if (lost) this.rescue();
     this.show();
   }
+  /** Float clear of a hatch that is swinging, before it moves. */
+  makeWay(dt) {
+    const w = this.walk, p = this.player, inner = w.inner !== (w.innerShut ? 1 : 0), outer = w.outer !== (w.hatchOpen ? 0 : 1), clear = { inner: true, outer: true }; if (p.eva || p.pos.z < LOCK - 0.6 || !inner && !outer) return clear;
+    const to = inner ? 6.2 : 5.95, off = inner ? to - p.pos.z : p.pos.z - to; if (off > 0) { p.rail = null; p.vel.multiplyScalar(Math.max(0, 1 - dt * 6)); p.pos.z += Math.sign(to - p.pos.z) * Math.min(off, dt * 0.8); p.pos.x += (-7.2 - p.pos.x) * Math.min(1, dt * 2); } clear[inner ? 'inner' : 'outer'] = off < 0.12; return clear;
+  }
+  /** Hang both hatches where they are in their swing. In the story the outer one is simply there or not, and chapter 9 has its own inner one. */
+  swing() {
+    const w = this.walk, D = this.doors, ease = (t) => t * t * (3 - 2 * t); if (!D) return;
+    D.outer.rotation.y = this.story ? Math.PI / 2 : Math.PI / 2 - OPEN * (1 - ease(w.outer)); D.outer.visible = this.story ? !w.hatchOpen : true;
+    D.inner.visible = !this.story; D.inner.rotation.y = 0.03 - Math.PI + OPEN * ease(w.inner); /* the leaf lies along its own -z */ D.inner.updateMatrixWorld(); D.outer.updateMatrixWorld(); const h = new THREE.Vector3(0, 0, -0.97).applyMatrix4(D.inner.matrixWorld); w.places.inner = h.toArray();
+    this.sys.lock = this.story ? null : { inner: w.innerShut ? (w.inner === 1 ? 'LOCKED' : 'CLOSING') : w.inner === 0 ? 'OPEN' : 'OPENING', outer: w.hatchOpen ? (w.outer === 0 ? 'OPEN' : 'OPENING') : w.outer < 1 ? 'CLOSING' : this.sys.airlock < 1 ? 'UNLOCKED' : 'LOCKED' };
+  }
   /** Back indoors in station clothes with air in the lock, whatever was going on: the story starts from here. */
   reset() {
     const w = this.walk, fresh = new Spacewalk({ sys: this.sys, places: w.places }); Object.assign(w, fresh); this.sys.airlock = this.sys.airlockTarget = 101.3; w.events.length = 0;
@@ -107,7 +123,9 @@ export class SpacewalkHost {
     const say = (t, ms = 5000) => this.interaction.notify(t, ms), a = this.audio;
     if (e.type === 'start') this.work = a.play(e.id.startsWith('bolt') ? 'bolt' : START[e.id] ?? 'grab');
     if (e.type === 'did') { this.work = null; a.play(DONE[e.id] ?? 'click'); if (e.id === 'panel') a.play('depress'); if (e.id === 'suit') this.wear(true); }
+    if (e.type === 'swung') { const at = e.door === 'inner' ? [-7.2, 0, 5.03] : [HATCH.x, 0, HATCH.z]; a.play(e.shut ? 'latch' : 'bump', at); }
     if (e.type === 'step') {
+      if (e.step === 'sealing' || e.step === 'unsealing') a.play('hatch', [-7.2, 0, 5.03]); if (e.step === 'closing') a.play('hatch', [HATCH.x, 0, HATCH.z]);
       if (SPACEWALK[e.step] && !(this.heard ??= new Set()).has(e.step)) { this.heard.add(e.step); a.say(SPACEWALK[e.step]); }
       if (e.step === 'clip') a.music('hatch');
       if (e.step === 'hatch' && !this.walk.repaired) this.timeSunset();
