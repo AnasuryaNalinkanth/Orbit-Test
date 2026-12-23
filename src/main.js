@@ -297,7 +297,8 @@ async function main() {
   api.vitals = vitals.v; const objectives = (api.objectives = new Objectives({ hud, camera: R.camera, story, player, interaction }));
   if (params.has('nohud')) hud.style.display = 'none';
   hud.insertAdjacentHTML('afterbegin', '<div id="crosshair"></div><div id="zone"></div><div id="prof"></div><div id="help"><b>W A S D R C</b> move hand-over-hand near surfaces · <b>hold Space</b> brace, release to push off · <b>right mouse</b> grip a handrail · <b>Z X</b> roll<br><b>E</b> use / inspect · <b>click</b> take or let go of floating objects · <b>G</b> show the way to Earth, or name the place you see · <b>[ ]</b> time warp · <b>Q</b> show a clue (story) · <b>H</b> hide help · <b>F3</b> profiler</div>');
-  api.solid?.ready?.then(async () => { await loosely?.learn(); api.givenBack = lighten(R.gl, R.scene, Object.values(tex), [landProps.root, ...floating.items.map((f) => f.object)]); }); // after everything that reads shapes
+  await loosely?.learn(); // while the loading screen is still up, where a pause does not show
+  api.solid?.ready?.then(() => { api.givenBack = lighten(R.gl, R.scene, Object.values(tex), [landProps.root, ...floating.items.map((f) => f.object)]); }); // after everything that reads shapes
   const zoneEl = document.getElementById('zone'), profEl = document.getElementById('prof');
   zoneEl.textContent = '';
   let showProf = params.has('prof');
