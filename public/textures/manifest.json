@@ -223,8 +223,8 @@
       "width": 8192,
       "height": 2048,
       "channels": 3,
-      "bytes": 1706820,
-      "sha256": "4bc89352277a78a25d74b9e9e1aa62233952e15e9b015e2152f8b6ccb2525f58"
+      "bytes": 1703486,
+      "sha256": "37555e18039dace0bcb95983f0476a93c3108ebe1ab25cecf1840c16fa4a584d"
     },
     {
       "name": "rackwall_emissive.png",

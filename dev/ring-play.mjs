@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { e
 const out = process.argv[2] ?? 'captures/ring', at = process.argv[3] ?? '6.1', stay = process.argv[4] === 'stay'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600))); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && console.log(m.text().slice(0, 700)));
-await p.addInitScript((at) => localStorage.setItem('story', at), at); await p.goto('http://localhost:5173/?prof'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 90000 }).catch(() => {});
+await p.addInitScript((at) => localStorage.setItem('story', at), at); await p.goto((process.env.GAME ?? 'http://localhost:5173/') + '?prof'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 90000 }).catch(() => {});
 if (!(await p.evaluate(() => window.__iss?.ready))) { console.log(await p.evaluate(() => String(window.__iss?.error?.stack ?? 'not ready'))); await b.close(); process.exit(1); }
 await p.click('button:visible >> nth=0'); await p.waitForFunction(() => __iss.audio.live, null, { timeout: 40000 }).catch(() => console.log('no sound')); await p.waitForTimeout(1200); const files = [];
 await p.evaluate(() => { window.seen = []; const h = __iss.story.ring, e = h.event.bind(h); h.event = (x) => { seen.push(x.type); e(x); }; });

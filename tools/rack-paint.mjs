@@ -94,7 +94,7 @@ export function makeBrush(p, rng, S) {
 
 export function paintRacks(p, rng, noise) {
   const S = p.h / 2100, BAYS = Math.round(p.w / p.h * 2);
-  const { part, box, disc, line, text, raise, screw, label, velcro, handle, connector, toggle, led } = makeBrush(p, rng, S);
+  const { part, box, disc, line, text, widthOf, raise, screw, label, velcro, handle, connector, toggle, led } = makeBrush(p, rng, S);
   const WORDS = ['PWR', 'DATA', 'VIDEO', 'COOL', 'FAN', 'HTR', 'AUX', 'N2', 'VAC', 'GND', 'BUS A', 'BUS B', 'TEMP'];
   const STOW = ['CREW PROVISIONS', 'FILTERS', 'TOOLS', 'SPARES', 'CLOTHING', 'FOOD - DAILY', 'WIPES', 'CABLES', 'BATTERIES', 'MEDICAL', 'OFFICE SUPPLIES', 'SAMPLE BAGS'];
   const CAUTION = [['CAUTION', 'HOT SURFACE'], ['CAUTION', 'ROTATING FAN'], ['DO NOT BLOCK', 'AIR RETURN']];
@@ -160,7 +160,7 @@ export function paintRacks(p, rng, noise) {
             const cx = x + (c + 0.5) * w / cols, cy = top + 78 + (r + 0.45) * (h - 96) / rows, t = kind === 'patch' ? rng.int(0, 1) : rng.int(0, 5);
             if (t <= 1) for (const q of [-62, 0, 62]) connector(cx + q, cy, t ? 17 : 22, `J${rng.int(1, 48)}`);
             else if (t === 2) for (let q = -1.5; q < 2; q++) toggle(cx + q * 48, cy, rng.pick(WORDS).split(' ')[0]);
-            else if (t === 3) { box(cx - 85, cy - 36, 170, 72, 5, { albedo: lin(0.02, 0.03, 0.03), rough: 0.12, bump: (d) => -1.6 * smoothstep(0, 2, d) }); text(`${rng.int(18, 26)}.${rng.int(0, 9)} C`, cx - 60, cy - 18, 30, lin(0.35, 0.95, 0.6)); }
+            else if (t === 3) { box(cx - 85, cy - 36, 170, 72, 5, { albedo: lin(0.02, 0.03, 0.03), rough: 0.12, bump: (d) => -1.6 * smoothstep(0, 2, d) }); const say = `${rng.int(18, 26)}.${rng.int(0, 9)} C`; text(say, cx - widthOf(say, 26) / 2, cy - 13, 26, lin(0.35, 0.95, 0.6)); }
             else if (t === 4) for (let q = 0; q < 5; q++) { const lx = cx - 72 + q * 36; led(lx, cy - 8, rng.pick([lin(0.1, 0.9, 0.2), lin(0.1, 0.9, 0.2), lin(0.95, 0.6, 0.05), lin(0.2, 0.5, 1)])); text(rng.pick(['P1', 'P2', 'TX', 'RX', 'OK']), lx - 5, cy + 6, 6.5, WHITE); }
             else for (let v = -30; v <= 30; v += 10) box(cx - 80, cy + v - 2, 160, 4.5, 2.2, { albedo: DARK, bump: () => -2 });
           }

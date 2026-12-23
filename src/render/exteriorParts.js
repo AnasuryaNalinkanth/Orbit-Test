@@ -74,6 +74,9 @@ export function railFoot(out) {
   for (const g of L) for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
   return mergeGeometries(L);
 }
+/** A post one unit long on Y, and the clamp plate at its foot, for rails with no hull straight under them. */
+export function railPost() { return new THREE.CylinderGeometry(0.0125, 0.0125, 1, 14).translate(0, 0.5, 0); }
+export function railPad() { return mergeGeometries([new RoundedBoxGeometry(0.075, 0.016, 0.06, 2, 0.005), new RoundedBoxGeometry(0.04, 0.034, 0.04, 2, 0.006).translate(0, 0.018, 0)]); }
 function handrail(kit, P, len, out = 0.075) {
   kit.add(railBar(), P.rail, at(0, out, 0).multiply(new THREE.Matrix4().makeScale(1, 1, len))); for (const s of [-1, 1]) kit.add(railFoot(out), P.rail, at(0, out, s * (len / 2 - 0.03)));
 }

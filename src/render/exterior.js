@@ -5,8 +5,9 @@
 import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { RNG } from '../core/rng.js';
-import { buildVehicle, equipment, railBar, railFoot, trussNode } from './exteriorParts.js';
+import { buildVehicle, equipment, railBar, railFoot, railPad, railPost, trussNode } from './exteriorParts.js';
 import { ANCHORS, BOLTS, BOOM, FOOT, PLUG, RAIL_OUT, ROUTE_RAILS, SITE, SPARE } from '../scene/evaRoute.js';
+import { MOUNTS } from '../scene/railMounts.js';
 
 export const TRUSS = { y: 3.9, half: 1.55, z0: -52, z1: 52, bay: 3.0 };
 export const ARRAYS = [-58, -43, 43, 58]; // SARJ outboard wing-pair stations along z
@@ -122,7 +123,7 @@ export function buildExterior(mats, station, seed = 1998) {
 
   // ---- hull details: EVA handrails (yellow), lights, grapple fixtures, debris shields
   {
-    const rails = [...ROUTE_RAILS];
+    let rails = [...ROUTE_RAILS];
     const addRail = (a, b, n) => rails.push({ a, b, n, out: RAIL_OUT });
     for (const [cx, R, len] of [[0, 2.2, 8], [-7.2, 2.35, 5], [7.4, 2.35, 5.4]]) {
       for (const ang of [0.5, 2.6, -0.6, -2.5]) for (let u = -len / 2 + 0.5; u < len / 2 - 0.6; u += 0.8) { const n = [0, Math.cos(ang), Math.sin(ang)]; addRail([cx + u, n[1] * R, n[2] * R], [cx + u + 0.55, n[1] * R, n[2] * R], n); }
@@ -133,6 +134,10 @@ export function buildExterior(mats, station, seed = 1998) {
       for (const [a, b, r] of [[7.22, 6.98, 1.62], [6.76, 6.20, 1.62], [6.02, 5.46, 1.62], [5.30, 4.86, 1.62], [4.52, 3.97, 2.05], [3.77, 3.22, 2.05], [3.02, 2.55, 2.05]]) addRail(q(r, a), q(r, b), s);
       addRail([-6.66, 1.02, 7.46], [-6.04, 0.86, 7.46], [0, 0, 1]); line(-5.06, -4.52, 2.33); for (let i = 0; i < 10; i++) line(-4.02 + i * 0.8, -3.47 + i * 0.8, 2.19); for (let i = 0; i < 7; i++) line(4.48 + i * 0.8, 5.03 + i * 0.8, 2.34);
       line(10.06, 10.50, 2.34); line(10.72, 11.36, 2.12, 1.52, 1.2, 0.98); line(11.52, 12.26, 1.38, 1.08, 0.92, 0.80); line(12.42, 13.02, 1.03, 0.90, 0.80); }
+    station.evaRailsRaw = rails; // as laid out; below, each foot goes down onto the hull, or gets a post to the nearest structure
+    if (MOUNTS.length !== rails.length) throw new Error('outside rails changed: run tools/make-rail-mounts.mjs');
+    const down = (p, n, g) => typeof g === 'number' ? p.map((v, k) => v - n[k] * g) : p, posts = [];
+    rails = rails.map((r, i) => { const [g, h] = MOUNTS[i], q = { ...r, a: down(r.a, r.n, g), b: down(r.b, r.n, h) }, len = Math.hypot(...q.b.map((v, k) => v - q.a[k])); [g, h].forEach((to, k) => { if (typeof to !== 'number') posts.push({ i, from: q.a.map((v, c) => v + (q.b[c] - v) * (k ? 1 - 0.03 / len : 0.03 / len)), to }); }); return q; });
     const ri = new THREE.InstancedMesh(railBar(), P.rail, rails.length), feet = new THREE.InstancedMesh(railFoot(RAIL_OUT), P.rail, rails.length * 2), one = new THREE.Vector3(1, 1, 1);
     rails.forEach((r, i) => {
       const A = new THREE.Vector3(...r.a), B = new THREE.Vector3(...r.b), n = new THREE.Vector3(...r.n), d = B.clone().sub(A), len = d.length(); d.divideScalar(len);
@@ -140,12 +145,14 @@ export function buildExterior(mats, station, seed = 1998) {
       m4.compose(A.clone().add(B).multiplyScalar(0.5).addScaledVector(n, r.out), q, new THREE.Vector3(1, 1, len)); ri.setMatrixAt(i, m4);
       [0.03 / len, 1 - 0.03 / len].forEach((t, k) => { m4.compose(A.clone().lerp(B, t).addScaledVector(n, r.out), q, one); feet.setMatrixAt(i * 2 + k, m4); });
     });
-    ri.castShadow = feet.castShadow = true; ri.name = 'eva-rails';
-    root.add(ri, feet);
+    const stems = new THREE.InstancedMesh(railPost(), P.rail, posts.length), pads = new THREE.InstancedMesh(railPad(), P.rail, posts.length);
+    posts.forEach(({ from, to }, i) => { const A = new THREE.Vector3(...from), B = new THREE.Vector3(...to), d = A.clone().sub(B), len = d.length(), q = new THREE.Quaternion().setFromUnitVectors(up, d.divideScalar(len)); m4.compose(B, q, new THREE.Vector3(1, len, 1)); stems.setMatrixAt(i, m4); m4.compose(B, q, one); pads.setMatrixAt(i, m4); });
+    ri.castShadow = feet.castShadow = stems.castShadow = true; ri.name = 'eva-rails'; stems.name = 'eva-posts'; pads.name = 'eva-pads';
+    root.add(ri, feet, stems, pads);
     station.evaRails = rails; feet.name = 'eva-feet';
-    const kept = rails.map((_, i) => { const m = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()]; ri.getMatrixAt(i, m[0]); feet.getMatrixAt(i * 2, m[1]); feet.getMatrixAt(i * 2 + 1, m[2]); return m; }), none = new THREE.Matrix4().makeScale(0, 0, 0);
+    const kept = rails.map((_, i) => { const m = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()]; ri.getMatrixAt(i, m[0]); feet.getMatrixAt(i * 2, m[1]); feet.getMatrixAt(i * 2 + 1, m[2]); return m; }), none = new THREE.Matrix4().makeScale(0, 0, 0), held = posts.map((_, i) => { const m = [new THREE.Matrix4(), new THREE.Matrix4()]; stems.getMatrixAt(i, m[0]); pads.getMatrixAt(i, m[1]); return m; });
     /** Rails torn off, or put back. which: (rail) => true for those that go. */
-    station.tearRails = (which) => { rails.forEach((r, i) => { const off = which?.(r); ri.setMatrixAt(i, off ? none : kept[i][0]); feet.setMatrixAt(i * 2, off ? none : kept[i][1]); feet.setMatrixAt(i * 2 + 1, off ? none : kept[i][2]); }); ri.instanceMatrix.needsUpdate = feet.instanceMatrix.needsUpdate = true; return rails.filter((r) => !which?.(r)); };
+    station.tearRails = (which) => { rails.forEach((r, i) => { const off = which?.(r); ri.setMatrixAt(i, off ? none : kept[i][0]); feet.setMatrixAt(i * 2, off ? none : kept[i][1]); feet.setMatrixAt(i * 2 + 1, off ? none : kept[i][2]); }); posts.forEach((q, j) => { const off = which?.(rails[q.i]); stems.setMatrixAt(j, off ? none : held[j][0]); pads.setMatrixAt(j, off ? none : held[j][1]); }); ri.instanceMatrix.needsUpdate = feet.instanceMatrix.needsUpdate = stems.instanceMatrix.needsUpdate = pads.instanceMatrix.needsUpdate = true; return rails.filter((r) => !which?.(r)); };
   }
   const site = buildWorksite(P, kit, root);
   root.add(kit.build('truss-equipment'));

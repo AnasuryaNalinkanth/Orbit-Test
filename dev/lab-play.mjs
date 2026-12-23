@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { e
 const out = process.argv[2] ?? 'captures/lab', at = process.argv[3] ?? '2.1'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 500))); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && console.log(m.text().slice(0, 700)));
-await p.addInitScript((at) => localStorage.setItem('story', at), at); await p.goto('http://localhost:5173/?prof'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 45000 }).catch(() => {});
+await p.addInitScript((at) => localStorage.setItem('story', at), at); await p.goto((process.env.GAME ?? 'http://localhost:5173/') + '?prof'); await p.waitForFunction(() => window.__iss?.ready || window.__iss?.error, null, { timeout: 45000 }).catch(() => {});
 if (!(await p.evaluate(() => window.__iss?.ready))) { console.log(await p.evaluate(() => String(window.__iss?.error?.stack ?? 'not ready'))); process.exit(1); }
 await p.click('button:visible >> nth=0'); await p.waitForTimeout(900); const files = [];
 const shot = async (n) => { files.push(`${n}.png`); await p.screenshot({ path: `${out}/${n}.png` }); console.log(n, await p.evaluate(() => { const a = __iss, l = a.story.lab, P = a.player.pos; return `${l.ch?.mission} x ${P.x.toFixed(2)} y ${P.y.toFixed(2)} z ${P.z.toFixed(2)} burns ${l.ch?.scorched} rate ${l.rate.toFixed(0)} rail ${a.player.rail?.module ?? '-'} | ${document.getElementById('prof').textContent.slice(0, 60)}`; })); };

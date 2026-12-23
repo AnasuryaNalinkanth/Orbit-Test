@@ -22,6 +22,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
   const screenMeshes = [];
   const lights = []; // small LED status lights: [pos, color]
   const floating = []; // dynamic objects
+  const tablets = [], wires = []; // where wall tablets hang, and points along the cables that leave the bundles: nothing may cross a display
 
   const screen = (w, h, slot, local) => {
     // screens are separate meshes because each shows a different region of the screen atlas
@@ -525,18 +526,20 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
         kit.cyl(at(0.006), at(0.03), s.r * 0.98, P.metal, 16);
         const mid = new THREE.Vector3(...start).lerp(s.p, 0.55).addScaledVector(s.n, r.range(0.05, 0.1)).toArray();
         kit.frame(start, F.A, F.U); kit.soft([0, 0, 0], [0.105, 0.105, 0.034], P.plastic, 0.008, C(0.1, 0.105, 0.115)); kit.pop(); // it leaves the bundle at a clamp
+        for (let q = 0; q <= 8; q++) wires.push(new THREE.Vector3(...start).lerp(s.p, q / 8));
         kit.tube([start, mid, at(0.075), at(0.025)], rad, P.cable, r.pick(CABLE_COLORS), 7);
       }
     }
     // stowage bags strapped to rack faces, clear of doorways, windows, curtains, equipment and each other
     const nBags = mod.kind === 'lab' ? 3 : mod.kind === 'node' ? 5 : 2, taken = station.props.map((p) => [new THREE.Vector3(...p.p), 0.75]);
-    const spotFor = (across, along, depth, reach) => {
+    const spotFor = (across, along, depth, reach, r_ = r, fits = null) => {
       for (let t = 0; t < 40; t++) {
-        const [sv, sw] = r.pick([[0, 1], [0, -1], [1, 0], [-1, 0]]), u = r.range(-L + 0.4, L - 0.4), c = r.range(-reach, reach);
+        const [sv, sw] = r_.pick([[0, 1], [0, -1], [1, 0], [-1, 0]]), u = r_.range(-L + 0.4, L - 0.4), c = r_.range(-reach, reach);
         const face = sv ? (sv > 0 ? '+v' : '-v') : sw > 0 ? '+w' : '-w';
         if (mod.openings.some((o) => o.face === face && Math.abs(u - o.u) < (o.size[0] + along) / 2 + (o.kind === 'cupola' || face === '-v' ? 0.3 : 0.06) && Math.abs(c) < (o.size[1] + across) / 2 + 0.06)) continue;
         const pos = F.p(u, sv * (W - depth / 2 - 0.03) + (sv ? 0 : c), sw * (W - depth / 2 - 0.03) + (sw ? 0 : c)), P0 = new THREE.Vector3(...pos);
         if (taken.some(([q, d]) => q.distanceTo(P0) < d + along / 2)) continue;
+        if (fits && !fits(P0)) continue;
         taken.push([P0, along / 2 + 0.05]);
         return [pos, F.d(0, -sv, -sw)];
       }
@@ -561,19 +564,32 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       kit.pop();
     }
     // small things parked on velcro: tablets, notes, pens, wipes, cups
+    const tabs = [];
     for (let i = 0; i < (mod.kind === 'lab' ? 12 : mod.kind === 'node' ? 7 : 3); i++) {
       const where = spotFor(0.2, 0.2, 0.02, 0.55);
       if (!where) continue;
+      const tilt = r.range(-0.12, 0.12), kind = r.int(0, 5);
+      if (kind === 0) { tabs.push([tilt, r.chance(0.5) ? 'lab0' : 'lab1']); continue; } // hung last, where nothing pokes through it
       kit.frame(where[0], where[1], [0, 1, 0]);
-      kit.push(new THREE.Matrix4().makeRotationZ(r.range(-0.12, 0.12)));
+      kit.push(new THREE.Matrix4().makeRotationZ(tilt));
       kit.box([0, 0, -0.012], [0.05, 0.05, 0.02], P.fabric, null, C(0.86, 0.85, 0.8));
-      const kind = r.int(0, 5);
-      if (kind === 0) { kit.box([0, 0, 0.004], [0.25, 0.175, 0.009], P.plastic); screen(0.225, 0.15, r.chance(0.5) ? 'lab0' : 'lab1', new THREE.Matrix4().makeTranslation(0, 0, 0.0089)); }
-      else if (kind === 1) for (let k = 0; k < 3; k++) kit.box([-0.05 + k * 0.045, r.range(-0.03, 0.03), 0.001 + k * 0.0012], [0.076, 0.076, 0.001], P.fabric, [r.range(-0.14, 0), 0, r.range(-0.2, 0.2)], r.pick([C(0.95, 0.86, 0.3), C(0.6, 0.85, 0.9), C(0.95, 0.6, 0.55)]));
+      if (kind === 1) for (let k = 0; k < 3; k++) kit.box([-0.05 + k * 0.045, r.range(-0.03, 0.03), 0.001 + k * 0.0012], [0.076, 0.076, 0.001], P.fabric, [r.range(-0.14, 0), 0, r.range(-0.2, 0.2)], r.pick([C(0.95, 0.86, 0.3), C(0.6, 0.85, 0.9), C(0.95, 0.6, 0.55)]));
       else if (kind === 2) { kit.box([0, 0, 0.004], [0.15, 0.03, 0.012], P.fabric, null, C(0.2, 0.22, 0.28)); for (let k = 0; k < 4; k++) { const x = -0.055 + k * 0.036, c = r.pick([C(0.1, 0.18, 0.6), C(0.6, 0.08, 0.06), C(0.05, 0.05, 0.05)]); kit.cyl([x, -0.055, 0.014], [x, 0.07, 0.014], 0.0045, P.plastic, 10, c); kit.cyl([x, 0.07, 0.014], [x, 0.085, 0.014], 0.0048, P.plastic, 10, C(0.8, 0.8, 0.8), 0.003); } }
       else if (kind === 3) { kit.soft([0, 0, 0.028], [0.19, 0.1, 0.055], P.fabric, 0.018, C(0.55, 0.72, 0.82), i); kit.box([0, 0, 0.057], [0.07, 0.035, 0.003], P.white); kit.soft([0.0, 0.005, 0.068], [0.05, 0.03, 0.03], P.fabric, 0.012, C(0.95, 0.95, 0.95), i + 3); }
       else if (kind === 4) { kit.box([0, 0, 0.004], [0.16, 0.225, 0.01], P.white); kit.box([0, 0.105, 0.012], [0.06, 0.018, 0.008], P.metal); for (let k = 0; k < 8; k++) kit.box([-0.01 + 0.01 * (k % 2), 0.07 - k * 0.02, 0.0093], [0.11 - 0.02 * (k % 2), 0.0025, 0.0006], P.darkMetal); }
       else { kit.soft([0, 0, 0.012], [0.1, 0.16, 0.026], P.fabric, 0.01, C(0.84, 0.84, 0.82), i); kit.cyl([0, 0.075, 0.012], [0, 0.115, 0.012], 0.0045, P.plastic, 10, C(0.85, 0.85, 0.85)); kit.box([0, 0.105, 0.012], [0.022, 0.012, 0.012], P.plastic, null, C(0.75, 0.15, 0.1)); kit.box([0, -0.02, 0.027], [0.06, 0.05, 0.001], P.white); }
+      kit.pop(); kit.pop();
+    }
+    const own = r.fork('tablets'), REACH = 0.19, seg = new THREE.Line3(), hit = new THREE.Vector3(); // half a tablet's diagonal and a little air
+    const near = (P0, a, b, d) => seg.set(new THREE.Vector3(...a), new THREE.Vector3(...b)).closestPointToPoint(P0, true, hit).distanceTo(P0) < d;
+    const clear = (P0) => !sockets.some((s) => s.p.distanceTo(P0) < REACH + s.r) && !wires.some((q) => q.distanceTo(P0) < REACH + 0.03) && !station.rails.some((q) => near(P0, q.a, q.b, REACH + 0.03));
+    for (const [tilt, slot] of tabs) {
+      const where = spotFor(0.2, 0.26, 0.02, 0.55, own, clear);
+      if (!where) continue;
+      tablets.push(new THREE.Vector3(...where[0]));
+      kit.frame(where[0], where[1], [0, 1, 0]); kit.push(new THREE.Matrix4().makeRotationZ(tilt));
+      kit.box([0, 0, -0.012], [0.05, 0.05, 0.02], P.fabric, null, C(0.86, 0.85, 0.8));
+      kit.box([0, 0, 0.004], [0.25, 0.175, 0.009], P.plastic); screen(0.225, 0.15, slot, new THREE.Matrix4().makeTranslation(0, 0, 0.0089));
       kit.pop(); kit.pop();
     }
     // velcro strips and placards scattered on surfaces
@@ -599,13 +615,15 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
       const b = r.pick(near), d = a.p.distanceTo(b.p), out = Math.min(0.11, 0.045 + d * r.range(0.06, 0.14));
       free.splice(free.indexOf(b), 1);
       const col = r.pick(CABLE_COLORS), rad = Math.min(a.r, b.r) * r.range(0.2, 0.32);
+      const line = new THREE.Line3(a.p, b.p), over = tablets.some((t) => line.closestPointToPoint(t, true, new THREE.Vector3()).distanceTo(t) < 0.24);
       const at = (s, z) => s.p.clone().addScaledVector(s.n, z).toArray();
-      for (const s of [a, b]) {
+      if (!over) for (const s of [a, b]) {
         kit.cyl(at(s, 0.006), at(s, 0.03), s.r * 0.98, P.metal, 16);
         kit.cyl(at(s, 0.03), at(s, 0.043), s.r * 0.72, P.plastic, 12, null, rad * 1.3);
       }
       const mid = (t, z) => a.p.clone().lerp(b.p, t).addScaledVector(a.n, z).addScaledVector(a.up, r.range(-0.3, 0.12) * d).toArray();
-      kit.tube([at(a, 0.035), at(a, 0.06), mid(0.33, out), mid(0.68, out * r.range(0.8, 1.1)), at(b, 0.06), at(b, 0.035)], rad, P.cable, col, 7);
+      const run = [at(a, 0.035), at(a, 0.06), mid(0.33, out), mid(0.68, out * r.range(0.8, 1.1)), at(b, 0.06), at(b, 0.035)];
+      if (!over) kit.tube(run, rad, P.cable, col, 7);
     }
   }
 
@@ -616,7 +634,7 @@ export function buildProps(station, mats, screens, sockets = [], seed = 1998) {
     kit.push(new THREE.Matrix4().makeTranslation(0.0, 0, -0.5));
     kit.soft([0, -0.12, -0.2], [0.6, 1.5, 0.12], P.fabric, 0.05, [C(0.2, 0.28, 0.45), C(0.35, 0.18, 0.15), C(0.25, 0.35, 0.25), C(0.4, 0.4, 0.42)][i % 4]); // sleeping bag
     for (let k = 0; k < 3; k++) kit.box([rng.range(-0.25, 0.25), rng.range(0.2, 0.6), -0.33], [0.1, 0.07, 0.002], P.white); // photos
-    laptop(`cq${i}`, 1.7);
+    kit.push(new THREE.Matrix4().makeTranslation(0, 0, 0.09)); laptop(`cq${i}`, 1.7); kit.pop(); // clear of the sleeping bag behind it
     kit.pop();
     kit.pop();
   });
