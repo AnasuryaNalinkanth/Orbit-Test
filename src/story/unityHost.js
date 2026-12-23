@@ -65,7 +65,7 @@ export class UnityHost {
     const a = ease(s.t / 0.75), b = ease((s.t - 0.95) / 0.7), c = ease((s.t - 2.05) / 0.55); s.p = rest.clone().lerp(reach, a).lerp(view.p, b).lerp(rest, c); s.q = qr.clone().slerp(view.q, b);
     h.body.act = { R: () => ({ p: s.p, q: s.q }), grip: s.t < 0.7 ? { curl: Object.fromEntries(Object.entries(T.grip.curl).map(([f, v]) => [f, v.map((x) => x * 0.45)])) } : T.grip };
     if (s.t > 0.8) { if (!s.got) { s.got = true; s.q0 = obj.quaternion.clone(); h.audio.once(s.what === 'key' ? 'latch' : 'strap-1', s.home.toArray(), 0.14); h.interaction.notify(`${T.name}. ${T.text}`, 3200); } const k = ease((s.t - 0.95) / 0.7), mask = s.what === 'mask', X = L(mask ? 0.25 : -0.2, 0.25, mask ? 1 : -1).normalize(), Y = L(0, 1, 0).addScaledVector(X, -X.dot(L(0, 1, 0))).normalize(); // turned so that its face is towards him
-      obj.position.copy(T.at).applyQuaternion(s.q).add(s.p).addScaledVector(L(mask ? -0.050 : -0.004, mask ? 0.045 : 0.012, 0.03), k); obj.quaternion.copy(s.q0).slerp(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, V().crossVectors(X, Y))), k); }
+      obj.position.copy(T.at).applyQuaternion(s.q).add(s.p).addScaledVector(L(-0.004, 0.012, 0.03), mask ? 0 : k); if (mask) obj.position.lerp(V(0, -0.050, -0.098).applyQuaternion(s.q).add(s.p).add(L(-0.052, 0.006, 0.006)), k); /* its rim between his fingers and thumb */ obj.quaternion.copy(s.q0).slerp(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, V().crossVectors(X, Y))), k); }
   }
 
   /** It is cold enough here to see his breath. */
