@@ -2,6 +2,7 @@
 import { heightAt } from './heights.js';
 import { EVEN } from './chapter8.js';
 import { TENSE } from '../game/vitals.js';
+import { HUM } from './chapter6.js'; import { T as T12 } from './chapter12.js';
 import * as THREE from 'three';
 import { lighting } from '../render/materials.js';
 import { WET } from '../render/bodyMesh.js';
@@ -94,6 +95,19 @@ export class StoryHost {
   /** How tense the mission being played is (vitals.js). */
   get chapters() { return [this.homeward, this.gap, this.walk, this.glove, this.cross, this.pod, this.ring, this.pass, this.node, this.unity, this.lab]; }
   get tension() { const c = this.chapters.find((h) => h.on && h.ch); return TENSE[(c?.ch ?? this.ch)?.mission] ?? 0.2; }
+
+  /** Moments that belong to silence: no tension music at all (SOUND.md, "Tension music"). */
+  get quiet() {
+    const c = (this.chapters.find((h) => h.on && h.ch)?.ch ?? this.ch); switch (c?.mission) {
+      case '2.3': return true; // Mei
+      case '6.1': return c.hum !== null && c.hum >= HUM.stop - 0.6; // the hum has stopped
+      case '6.2': return c.t < 1.5 && c.fails === 0;
+      case '7.1': case '7.2': return c.screen !== 'call'; // hook 7 stays red, and the nine seconds of what happened to it
+      case '9.1': return true; // Tomas
+      case '11.2': return c.phase === 'flight'; // the gap, once the tether is open
+      case '12.1': return c.run !== null && c.run > T12.fade; // the station is gone, and the way down
+    } return false;
+  }
 
   /** The pressure in the Lab in kPa: ordinary, until the explosion holes its walls; then nothing, until he lets some in. */
   get labAir() { const c = this.cross.on ? this.cross.ch : null; if (c) return c.even === null || c.mission === 'end' ? 0 : c.level ? 101.3 * c.pressure : 42 * (1 - (1 - c.even / EVEN) ** 2); const r = this.ring.on ? this.ring.ch : null; return this.pod.on || this.glove.on || this.walk.on || r && (r.mission === 'end' || r.shut && r.x >= 1) ? 0 : 101; }

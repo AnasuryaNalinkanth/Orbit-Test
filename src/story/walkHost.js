@@ -29,7 +29,7 @@ export class WalkHost {
   get guide() {
     const c = this.ch; if (!c || c.mission === 'end' || c.done !== null) return null; const L = c.line, at = (i) => PLACES[Math.min(LAST, i)][0];
     if (!L.on.length) return { goal: 'Climb across the torn hull and hook on.', v: at(TEAR + 1) }; if (L.on.length === 1 && L.at === TEAR) return { goal: 'Let go of the line. It is too short to cross.', v: at(TEAR) };
-    return { goal: L.at === 0 ? 'Go out and hook on to the first ring.' : L.at <= TEAR && L.on[0] < TEAR ? 'Climb from ring to ring.' : 'Follow the rings to the pod.', v: at(L.at + 1) };
+    return { goal: L.at === 0 ? 'Go out and hook on to the first ring.' : L.at <= TEAR && L.on[0] < TEAR ? `Climb from ring to ring. ${L.at} of ${LAST} done.` : `Follow the rings to the pod. ${L.at} of ${LAST} done.`, v: at(L.at + 1) };
   }
   /** Asked for once, from chapter 9 on. */
   warm() { if (this.warmed) return; this.warmed = true; this.host.warmOutside(); } // main.js already does this while loading

@@ -133,8 +133,8 @@ export class AudioEngine {
     return { at: (q) => place(pan, q), rate: (x) => s.playbackRate.setTargetAtTime(x, ctx.currentTime, 0.3), level: (x) => g.gain.setTargetAtTime(gain * x, ctx.currentTime, 0.12), stop: () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.04); s.stop(ctx.currentTime + 0.4); } };
   }
   /** The tension music, each frame: base is how tense the mission is (0: none), shock what has just happened. It makes room for voices. */
-  danger(dt, base, shock) {
-    if (!this.live) return; const t = this.ctx.currentTime, g = this.score.update(dt, { base, shock, hush: (this.talking ? 0.5 : 1) * (this.dipped ?? 1) });
+  danger(dt, base, shock, quiet = false) {
+    if (!this.live) return; const t = this.ctx.currentTime, g = this.score.update(dt, { base, shock, hush: (this.talking ? 0.5 : 1) * (this.dipped ?? 1) * (this.rest = Math.max(0, Math.min(1, (this.rest ?? 1) + (quiet ? -dt / 0.8 : dt / 4)))) }); // it gets out of the way at once and comes back slowly
     if ((this.scored = (this.scored ?? 0) + dt) < 0.1) return; this.scored = 0; g.forEach((v, i) => this.layers[i].gain.setTargetAtTime(v, t, 0.25));
   }
   /** Everything but voices steps back: x is how much of it is left. */
