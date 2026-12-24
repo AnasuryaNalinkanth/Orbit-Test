@@ -9,7 +9,7 @@ export const START = { 5.1: [[-7.72, -0.42, -4.38], [-6.9, -1.7, -4.5]] };
 const NOSE = V(1, 0, 0), BELOW = V(-7.2, -2.4, -4.5), WALL_HURTS = 0.38, HARD = 0.30, TILT = THREE.MathUtils.degToRad(10);
 
 export class PassHost {
-  constructor(host, props) { this.host = host; this.props = props; this.on = false; this.items = []; this.dark = this.hurt = this.dull = 0; }
+  constructor(host, props) { this.host = host; this.props = props; this.on = false; this.items = [{ kind: 'story', id: 'orbit-read', v: host.node.props.screenAt, label: 'Orbit screen', verb: 'read', act: () => { if (this.ch.act('read')) this.drain(); }, on: () => this.on && this.ch.mission === '5.1' && this.ch.counting }]; this.dark = this.hurt = this.dull = 0; }
   get left() { return this.on && this.ch.counting ? this.ch.left : null; }
   /** Which way everything falls just now, or null. */
   get pull() { return this.on && Math.abs(this.ch.pull) > 1e-3 ? [this.ch.pull, 0, 0] : null; }

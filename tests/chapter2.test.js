@@ -26,4 +26,5 @@ describe('chapter 2', () => {
     expect(n(JETS.low)).toBeGreaterThan(1); expect(n(JETS.low)).toBeLessThan(along.length / 3); expect(n(JETS.high)).toBe(0); expect(inJet(PATH[1], JETS.low)).toBe(false); expect(CRACK.z).toBeLessThan(-0.5);
   });
   it('keeps the way through inside the ring', () => { for (const p of PATH) expect(Math.hypot(p.y, p.z)).toBeLessThan(0.56); expect(PATH.some((p) => p.x > RING.x) && PATH.some((p) => p.x < RING.x)).toBe(true); expect(Object.keys(HOLDS)).toEqual(['door', 'pipe', 'lid']); });
+  it('counts a press of E on a lock as having looked at it, and says which is left', () => { const c = new Chapter2('2.3'); expect(c.unread).toBe('left'); c.act('pulse'); expect(c.act('left')).toBe(false); for (let i = 0; i < 600; i++) c.update(1 / 60, {}); expect(c.act('strap')).toBe(true); expect(c.act('left')).toBe(true); expect(c.unread).toBe('right'); expect(c.act('left')).toBe(false); c.act('right'); c.update(1 / 60, {}); expect(c.mission).toBe('end'); });
 });

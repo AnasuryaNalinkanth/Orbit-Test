@@ -41,7 +41,10 @@ export class Chapter2 {
     }
     return this;
   }
+  /** The lock he has not looked at yet, or null. */
+  get unread() { return ['left', 'right'].find((s) => this.seen[s] < T.look) ?? null; }
   act(what) {
+    if (what === 'left' || what === 'right') { if (this.mission !== '2.3' || this.still || this.seen[what] >= T.look) return false; this.seen[what] = T.look; this.emit('seen', { what }); return true; }
     if (what === 'pulse' && this.mission === '2.3' && this.pulse === null) { this.pulse = 0; this.emit('pulse'); return true; }
     if (what === 'strap' && !this.strapped && this.pulse !== null && !this.still) { this.strapped = true; this.emit('strap'); return true; }
     return false;

@@ -35,7 +35,7 @@ export class GloveHost {
   }
   /** The next step, for the list and the marker (objectives.js). */
   get guide() {
-    const c = this.ch, k = c?.step; if (!k) return null; const meter = c.inner ? { label: 'Airlock pressure', p: c.air, text: c.air > 0 ? `${Math.ceil(101 * c.air)} kPa` : 'Empty' } : null;
+    const c = this.ch, k = c?.step; if (c?.mission === '9.2' && c.cut === null && !this.peek) return { goal: 'Reach for the floating glove.', v: this.tomas.glove.position }; if (c?.mission === '9.1' && c.has.size === 1 && !this.hand) { const left = c.has.has('socket') ? 'hook' : 'socket'; return { goal: 'Take the other tool from his chest.', v: this.items.find((i) => i.id === `tomas-${left}`).v }; } if (!k) return null; const meter = c.inner ? { label: 'Airlock pressure', p: c.air, text: c.air > 0 ? `${Math.ceil(101 * c.air)} kPa` : 'Empty' } : null;
     return { in: { goal: 'Go through the hatch and hook your line inside.', v: RINGS[1] }, inner: { goal: 'Pull the inner hatch shut.', v: this.handle }, on: { goal: 'Hook your line beside the outer hatch.', v: RINGS[2], meter }, pump: { goal: 'Wait for the pump to empty the airlock.', v: null, meter }, outer: { goal: 'Open the outer hatch.', v: OUTER, meter } }[k];
   }
   /** Tomas is there for the whole story, whether or not Dev has come this far. */

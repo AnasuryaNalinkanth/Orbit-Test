@@ -45,6 +45,7 @@ export class Chapter5 {
     if (this.counting) { if (this.t > PASS.read + T.hint) this.hint('screen', 'The orbit screen is down in the Cupola.'); this.seen = f.looks ? this.seen + dt : Math.max(0, this.seen - dt); if (this.seen > T.look) this.go('end'); }
     return this;
   }
+  act(what) { if (what !== 'read' || this.mission !== '5.1' || !this.counting) return false; this.go('end'); return true; }
   /** Something hit him, or he hit a wall, hard enough to hurt. */
   hit(by) { if (this.mission !== '5.1' || this.down !== null || this.safe > 0 || this.t > PASS.quiet) return false; this.hits++; this.safe = T.grace; if (this.hits >= HITS) { this.down = 0; this.emit('down', { by }); } else this.emit('hurt', { by }); return true; }
 }

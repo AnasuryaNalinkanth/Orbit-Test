@@ -29,6 +29,12 @@ export class AirHost {
       item({ id: 'ines-belt', v: host.ines.maskAt, label: 'Ines', verb: 'clip the mask back on her belt', act: () => this.clip(), on: at((c) => c.mission === 'end' && !host.ines.spare.visible) }),
     ];
   }
+  /** The next step, for the list and the marker (objectives.js). */
+  get guide() {
+    const c = this.ch; if (!c || c.mission === 'end' || c.down !== null) return null; const to = (id) => this.items.find((i) => i.id === id).v;
+    if (c.mission === '8.1') return c.mask === null ? { goal: 'Put on Ines’s mask, at the hatch to the Lab.', v: to('mask-on') } : c.even === null ? { goal: 'Open the valve beside the hatch.', v: to('lab-valve') } : !c.level ? { goal: 'Wait for the air to even out.', v: null } : { goal: c.open ? 'Glide through the Lab to Unity.' : 'Open the hatch to the Lab.', v: to(c.open ? 'unity-hatch' : 'lab-hatch') };
+    return !c.free ? { goal: 'Hold E on the valve until the wind drops.', v: VALVE } : !c.way ? { goal: 'Push the hatch to Unity open.', v: to('unity-hatch') } : !c.shut ? { goal: 'Go through and shut the hatch behind you.', v: this.handle } : null;
+  }
   begin(at = '8.1') {
     const h = this.host; this.ch = new Chapter8(at); this.on = true; this.props.root.visible = true; this.angle = this.want = 0; this.rush = null; this.kick = 0; this.hold = false; this.sat ??= h.grade.quad.material.uniforms.uSat.value; this.gust = 0; this.grey = this.thin();
     this.shown = new Map(h.burst.root.children.map((o) => [o, o.visible])); for (const o of h.burst.root.children) o.visible = o.name === 'meridian-ring'; // everything else has gone through the walls

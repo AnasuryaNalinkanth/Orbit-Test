@@ -55,7 +55,7 @@ export class StoryHost {
       item({ id: 'hatch', v: V(4.5, 0, -0.42), label: 'Hatch to the Lab', verb: 'pull', act: act('hatch'), on: () => !this.ch.freed && this.ch.mission > '1.2' && this.ch.cuts < 3 }),
       item({ id: 'pod', v: V(11.7, 0, 0), label: 'Escape pod', verb: 'look', act: () => this.interaction.show('Escape pod', 'Docked. Hatch closed. No power.', 5000), on: () => !this.pod.open }),
     ];
-    this.lab = new LabHost(this, this.labProps); this.unity = new UnityHost(this, this.unityProps, this.ines); this.node = new NodeHost(this, this.nodeProps); this.pass = new PassHost(this, this.passProps); this.bodies = BODIES; this.doorBox = DOOR_BOX; this.ring = new RingHost(this, this.mats); this.pod = new PodHost(this, this.podProps, this.vehicleHatch); this.cross = new AirHost(this, this.airProps); this.outerBox = this.colliders.at(-1); this.glove = new GloveHost(this, this.gloveProps, this.tomas); this.walk = new WalkHost(this, this.walkProps); this.gap = new GapHost(this, this.gapProps, this.tomas); this.homeward = new HomeHost(this, this.homeProps, this.landProps, this.chuteProps); this.items.push(...this.walk.items, ...this.gap.items, ...this.homeward.items); this.items.push(...this.lab.items, ...this.unity.items, ...this.node.items, ...this.ring.items, ...this.pod.items, ...this.cross.items, ...this.glove.items);
+    this.lab = new LabHost(this, this.labProps); this.unity = new UnityHost(this, this.unityProps, this.ines); this.node = new NodeHost(this, this.nodeProps); this.pass = new PassHost(this, this.passProps); this.bodies = BODIES; this.doorBox = DOOR_BOX; this.ring = new RingHost(this, this.mats); this.pod = new PodHost(this, this.podProps, this.vehicleHatch); this.cross = new AirHost(this, this.airProps); this.outerBox = this.colliders.at(-1); this.glove = new GloveHost(this, this.gloveProps, this.tomas); this.walk = new WalkHost(this, this.walkProps); this.gap = new GapHost(this, this.gapProps, this.tomas); this.homeward = new HomeHost(this, this.homeProps, this.landProps, this.chuteProps); this.items.push(...this.walk.items, ...this.gap.items, ...this.homeward.items); this.items.push(...this.lab.items, ...this.unity.items, ...this.node.items, ...this.pass.items, ...this.ring.items, ...this.pod.items, ...this.cross.items, ...this.glove.items);
     this.hatchItem = this.items.find((i) => i.id === 'hatch');
     addEventListener('keydown', (e) => { if (this.active && e.code === 'Tab') { e.preventDefault(); this.showGoal(); } });
   }
@@ -128,6 +128,7 @@ export class StoryHost {
       if (e.mission === 'end') this.lab.begin(); else this.mission(e.mission, e.goal);
       if (e.mission === '1.2') { this.player.held = false; this.home.copy(this.player.pos); }
     }
+    if (e.type === 'goal') { this.ch.goalText = e.goal; if (e.goal) this.showGoal(); else this.goal.classList.remove('on'); }
     if (e.type === 'say') this.later(() => a.speak(e.text), e.after ?? 0);
     if (e.type === 'hint') this.interaction.notify(e.text, 6000);
     if (e.type === 'adrift') { this.player.spin.add(V(0.1, 0.5, 0.22)); this.player.assist = true; }

@@ -52,7 +52,7 @@ export class Chapter1 {
         break;
       case '1.2':
         if (this.phase === 0) {
-          if (f.pushed) { this.phase = 1; this.emit('adrift'); this.still = 0; } else if (t > 2.5) this.hint('push', 'Look where you want to go. Hold Space, then let go to push off.');
+          if (f.pushed) { this.phase = 1; this.emit('adrift'); this.emit('goal', { goal: 'Take hold of a blue handrail.' }); this.still = 0; } else if (t > 2.5) this.hint('push', 'Look where you want to go. Hold Space, then let go to push off.');
         } else if (this.phase === 1) {
           this.still = f.rail && f.speed < 0.12 ? this.still + dt : 0;
           if (!f.rail && (this.wait = (this.wait ?? 0) + dt) > 1.5) this.hint('grab', 'Hold the right mouse button near a blue handrail to grab it.');
@@ -73,7 +73,7 @@ export class Chapter1 {
           if (this.phase === 0 && t > 2.6) { this.phase = 1; this.emit('say', { text: '...Ines?' }); }
           if (this.phase === 1 && t > 4.6) { this.phase = 2; this.freed = true; this.emit('open'); }
           if (this.phase === 2 && t > 10.5) this.go('end');
-        } else if (f.holding) { this.tools = true; if (f.nearHatch) this.hint('cut', 'Press E to cut.'); } else if (t > 14) this.hint('kit', 'The medical kit has burst open. Look for the shears.');
+        } else if (f.holding) { if (!this.tools) this.emit('goal', { goal: 'Cut the strap that holds the hatch.' }); this.tools = true; if (f.nearHatch) this.hint('cut', 'Press E to cut.'); } else if (t > 14) this.hint('kit', 'The medical kit has burst open. Look for the shears.');
         break;
     }
     return this;
@@ -85,7 +85,7 @@ export class Chapter1 {
     if (ALARMS.includes(what)) {
       if (now < '1.2' || this.muted.has(what)) return false; // awake enough to press things from 1.2 on
       this.muted.add(what); this.emit('mute', { what });
-      if (this.muted.size === ALARMS.length) { this.calling = true; this.emit('call'); }
+      if (this.muted.size === ALARMS.length) { this.calling = true; this.emit('call'); } else this.emit('goal', { goal: `Silence the alarms. ${ALARMS.length - this.muted.size} left.` });
       return true;
     }
     if (what === 'join' || what === 'snooze') {
@@ -93,8 +93,8 @@ export class Chapter1 {
       if (what === 'join') this.emit('say', { text: 'Running late. Don’t wait up.', after: 1.6 }); return true;
     }
     if (what === 'hatch') {
-      if (now === '1.4' && !this.pulled) { this.pulled = true; this.pulledAt = this.t; this.emit('jam'); this.emit('say', { text: 'Guys, your door’s stuck.', after: 1.2 }); return true; }
-      if (now === '1.5' && f.holding && this.cuts < CUTS) { this.cuts++; this.emit('cut', { n: this.cuts }); if (this.cuts === CUTS) this.t = 0; return true; }
+      if (now === '1.4' && !this.pulled) { this.pulled = true; this.pulledAt = this.t; this.emit('jam'); this.emit('goal', { goal: 'Look through the gap in the hatch.' }); this.emit('say', { text: 'Guys, your door’s stuck.', after: 1.2 }); return true; }
+      if (now === '1.5' && f.holding && this.cuts < CUTS) { this.cuts++; this.emit('cut', { n: this.cuts }); if (this.cuts === CUTS) { this.t = 0; this.emit('goal', { goal: '' }); } return true; }
       if (now !== 'end' && !this.freed) { this.emit('rattle'); return true; }
     }
     return false;

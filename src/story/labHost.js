@@ -22,13 +22,13 @@ export class LabHost {
     this.items = [
       item({ id: 'pulse', v: host.mei?.wrist ?? V(-3.1, 0, -0.6), label: 'Mei', verb: 'take her wrist', act: () => this.use('pulse'), on: () => at2('2.3')() && this.ch.pulse === null }),
       item({ id: 'strap', v: host.mei?.belt ?? V(-3.2, -0.3, -0.6), label: 'Mei', verb: 'strap her in place', act: () => this.use('strap'), on: () => at2('2.3')() && this.ch.pulse !== null && !this.ch.still && !this.ch.strapped }),
-      item({ id: 'left-lock', v: LOCKS.left, label: 'Left lock', verb: 'look', act: () => host.interaction.show('Left lock', 'Her key, still turned.', 4000), on: at2('2.3') }),
-      item({ id: 'right-lock', v: LOCKS.right, label: 'Right lock', verb: 'look', act: () => host.interaction.show('Right lock', 'No key.', 4000), on: at2('2.3') }),
+      item({ id: 'left-lock', v: LOCKS.left, label: 'Left lock', verb: 'look', act: () => { this.use('left'); host.interaction.show('Left lock', 'Her key, still turned.', 4000); }, on: at2('2.3') }),
+      item({ id: 'right-lock', v: LOCKS.right, label: 'Right lock', verb: 'look', act: () => { this.use('right'); host.interaction.show('Right lock', 'No key.', 4000); }, on: at2('2.3') }),
     ];
   }
   /** Chapter 2 begins, or is picked up at one of its checkpoints. */
   /** The next step, for the list and the marker (objectives.js). */
-  get guide() { const c = this.ch, m = this.host.mei; return !m || c?.mission !== '2.3' || c.still ? null : c.pulse === null ? { goal: 'Check on Mei.', v: m.wrist } : !c.strapped ? { goal: 'Strap Mei in place.', v: m.belt } : null; }
+  get guide() { const c = this.ch, m = this.host.mei; return !m || c?.mission !== '2.3' || c.still ? null : c.pulse === null ? { goal: 'Check on Mei.', v: m.wrist } : !c.strapped ? { goal: 'Strap Mei in place.', v: m.belt } : c.unread ? { goal: 'Look at the two locks beside her.', v: LOCKS[c.unread] } : null; }
   begin(at = '2.1') { this.ch = new Chapter2(at); this.on = true; if (at === 'end') { this.ch.events.length = 0; this.ch.pulse = 99; } if (at >= '2.3') DRIED.value = 1; this.chill(0); this.clock = 0; this.host.burst.settle(); this.host.mei?.reset(at === 'end'); this.drain(); }
   end() { this.on = false; this.ch = null; DRIED.value = 0; this.pulse = null; this.dark = 0; this.host.fire.intensity = this.host.beam.intensity = 0; this.chill(0); this.host.burst.settle(); const pl = this.host.player; pl.rails = pl.rails.filter((r) => !r.story); pl.lockedView = false; }
   use(id) { if (this.ch.act(id)) this.drain(); }

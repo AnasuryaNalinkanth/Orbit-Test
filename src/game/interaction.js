@@ -62,33 +62,36 @@ export class Interaction {
       this.lastHand.copy(hand);
       if (this.body) this.body.work = this.reachOut; if (!this.body?.root.visible) { if (this.reachOut) hand.lerp(this.reachOut.p, this.reachOut.k); f.holdAt(hand, cam.quaternion, v); } // otherwise the body carries it
       const use = this.focus = this.useHeld?.(o, dir) ?? null; if (use) { this.prompt.textContent = `${use.label} — E to ${use.verb}`; return; }
+      const other = f.items[f.held].story ? null : this.#aimed(o, dir); if (other) { this.focus = other; this.prompt.textContent = `${other.label} — E to ${other.verb ?? verb(other.kind)}`; return; } // hands full of something ordinary: E still works, and he lets go of it
       this.prompt.textContent = (this.heldFor += dt) > 4 ? '' : `Holding ${f.items[f.held].name} — click to let go, hold and release Space to throw`;
       return;
     }
     if (this.mode === 'arm') { this.updateArm(dt); return; }
     if (this.isBusy?.()) { this.prompt.textContent = ''; this.focus = null; this.focusFloat = -1; return; }
     // focus: nearest interactable roughly under the crosshair
-    let best = null, bs = 0.0;
-    for (const it of this.items) {
-      if (it.on && !it.on()) continue;
-      const to = it.v.clone().sub(o); const dist = to.length();
-      if (dist > (it.reach ?? REACH + 0.6)) continue;
-      const s = to.normalize().dot(dir);
-      const score = s - dist * 0.05;
-      if (s > 0.9 && score > bs) { bs = score; best = it; }
-    }
+    const best = this.#aimed(o, dir);
     const fi = f.pick(o, dir, REACH);
     this.focusFloat = fi;
     this.focus = best;
     if (fi >= 0 && (!best || o.distanceTo(new THREE.Vector3(...f.state.subarray(fi * 16, fi * 16 + 3))) < o.distanceTo(best.v))) {
       const it = f.items[fi];
       this.prompt.textContent = it.liquid ? 'Water droplet — click to catch it' : `${it.name} — click to grab`;
-      this.focus = null;
+      if (best) this.prompt.textContent += `   ·   ${best.label} — E to ${best.verb ?? verb(best.kind)}`; // something drifting past does not take E away from what is behind it
     } else if (best) {
       this.prompt.textContent = `${best.label} — E to ${best.verb ?? verb(best.kind)}`;
     } else this.prompt.textContent = !this.story && this.seesEarth() ? 'Earth — G to name this place' : '';
     // Earth feature identification: look out of a window with the camera (or just look) and hold E
     this.earthCtx = earthCtx;
+  }
+
+  /** The usable thing nearest the middle of the view, or null. */
+  #aimed(o, dir) {
+    let best = null, bs = 0;
+    for (const it of this.items) {
+      if (it.on && !it.on()) continue; const to = it.v.clone().sub(o), dist = to.length(); if (dist > (it.reach ?? REACH + 0.6)) continue;
+      const s = to.normalize().dot(dir), score = s - dist * 0.05; if (s > 0.9 && score > bs) { bs = score; best = it; }
+    }
+    return best;
   }
 
   click() {
@@ -126,6 +129,7 @@ export class Interaction {
     if (this.isBusy?.()) return; // holding E works on a spacewalk task
     const it = this.focus;
     if (!it) return;
+    const f = this.floating; if (this.story && f.held >= 0 && !f.items[f.held].story) { f.release(this.player.vel.clone(), null, this.camera.position); this.audio?.play('release'); }
     if (it.act) { it.act(); return; }
     this.audio?.play('click'); this.onUse?.(it.v);
     const s = this.sys, o = this.clock.out;

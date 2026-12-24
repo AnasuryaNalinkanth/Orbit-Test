@@ -28,7 +28,7 @@ export class PodHost {
   /** The next step, for the list and the marker (objectives.js). */
   get guide() {
     const c = this.ch, I = this.items; if (!c || c.mission === 'end' || this.host.gap?.on) return null; if (c.bent) return c.side !== null ? null : c.seated ? { goal: 'Undo the straps.', v: I[2].v } : { goal: 'Open the side hatch, overhead.', v: I[5].v };
-    if (c.mission !== '7.1') return null; if (!c.shut) return this.host.player.pos.x > 13.2 ? { goal: 'Pull the pod’s hatch shut.', v: this.handle } : { goal: 'Get to the escape pod.', v: this.handle }; return !c.seated ? { goal: 'Strap in.', v: I[1].v } : c.run === null && c.told === null ? { goal: 'Press UNDOCK.', v: I[3].v } : null;
+    if (c.mission === '7.2') return c.replay === null ? { goal: 'Press the red light, hook 7.', v: I[4].v } : null; if (!c.shut) return this.host.player.pos.x > 13.2 ? { goal: 'Pull the pod’s hatch shut.', v: this.handle } : { goal: 'Get to the escape pod.', v: this.handle }; return !c.seated ? { goal: 'Strap in.', v: I[1].v } : c.run === null && c.told === null ? { goal: 'Press UNDOCK.', v: I[3].v } : null;
   }
   /** The way into the pod is open from the moment it has power. */
   unlock() { const h = this.host; if (this.open) return; this.open = true; this.props.root.visible = true; this.hatch.visible = false; this.kick = 0; h.player.rails.push(...this.props.rails); this.world(); }

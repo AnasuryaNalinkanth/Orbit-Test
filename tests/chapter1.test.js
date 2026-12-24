@@ -15,8 +15,8 @@ describe('chapter 1', () => {
     expect(types(run(c, 1, { rail: true, speed: 0.02 }))).toContain('hand');
     expect(run(c, 6, { rail: true }).at(-1).mission).toBe('1.3');
     for (const a of ALARMS) expect(c.act(a)).toBe(true);
-    expect(types(c.events.splice(0))).toEqual(['mute', 'mute', 'mute', 'call']); run(c, 0.1); expect(c.mission).toBe('1.4');
-    expect(c.act('snooze')).toBe(true); c.act('hatch'); expect(types(c.events.splice(0))).toEqual(['snooze', 'jam', 'say']);
+    expect(types(c.events.splice(0))).toEqual(['mute', 'goal', 'mute', 'goal', 'mute', 'call']); run(c, 0.1); expect(c.mission).toBe('1.4');
+    expect(c.act('snooze')).toBe(true); c.act('hatch'); expect(types(c.events.splice(0))).toEqual(['snooze', 'jam', 'goal', 'say']);
     run(c, 2, { throughGap: true }); expect(c.mission).toBe('1.5');
     expect(c.act('hatch', { holding: false })).toBe(true); expect(c.cuts).toBe(0);
     for (let i = 0; i < 3; i++) c.act('hatch', { holding: true });

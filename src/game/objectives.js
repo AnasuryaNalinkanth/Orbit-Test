@@ -71,6 +71,7 @@ export class Objectives {
     const s = this.story; this.el.classList.toggle('on', s.active && this.list.items.length > 0); if (!s.active) { this.left = 0; this.mark.classList.remove('on'); this.meter.classList.remove('on'); this.list = new ObjectiveList(); return; }
     // a chapter that guides step by step: each step is an objective, comes back if nothing happens for a while, and is marked where it is
     const g = this.guide; if (g && s.ch.goalText !== g.goal) { s.ch.goalText = g.goal; s.showGoal(); this.idle = 0; } else if (g && !g.meter && (this.idle += dt) > REMIND) { this.idle = 0; s.showGoal(); } this.gauge(g?.meter);
+    if (g) this.led = g.goal; else if (this.led) { if (s.ch.goalText === this.led) { s.ch.goalText = ''; s.goal.classList.remove('on'); } this.led = null; } // that step is done and nothing follows it yet: it must not stay up as if it were not
     const { n } = this.now; if (this.list.set(n, s.ch.goalText || null)) this.draw(n);
     this.left = Math.max(0, this.left - dt); const soft = this.left <= 0 && !!g?.v && s.settings.marker !== false && !(this.interaction.focus && this.interaction.focus.v.distanceTo(g.v) < 0.25), v = soft ? g.v : g?.v ?? this.target?.v, show = soft || this.left > 0 && !!v && !!this.target?.v; this.mark.classList.toggle('on', show); this.mark.classList.toggle('soft', soft); if (!show) return;
     const cam = this.camera, p = v.clone().applyMatrix4(cam.matrixWorldInverse), f = 1 / Math.tan(cam.fov * Math.PI / 360), z = Math.max(Math.abs(p.z), 0.05); let x = p.x * f / cam.aspect / z, y = p.y * f / z;
