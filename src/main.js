@@ -371,6 +371,7 @@ async function main() {
     if (guide.update(zoneAt(R.camera.position)?.id, eva)) interaction.notify('The Cupola. Look out at the Earth and press G to name what you see.', 7000);
     api.armPose = interaction.armPose;
     objectives.update(dt); vitals.update(dt, { base: story.active ? story.tension : 0, breathers: [body?.breath, spacewalk, story.cross?.masked ? story.cross : null] });
+    audio.danger(dt, story.active ? story.tension : 0, vitals.v.shock);
     if (body) { body.outside = !nearZone(R.camera.position); body.update(dt); }
     if (!!player.rail !== gripping) { gripping = !!player.rail; if (!api.manual) audio.play(gripping ? 'grab' : 'release'); }
     audio.update(dt, R.camera, { eva, suited: spacewalk.walk.suited && !spacewalk.bare || !!story.cross?.masked, breath: breathing(), sunVisible: clock.out.sunVisible });

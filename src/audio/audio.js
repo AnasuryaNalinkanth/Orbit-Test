@@ -6,6 +6,7 @@ import { BreathSound } from '../game/alive.js';
 import { Rooms, through } from './rooms.js';
 import { materials, voices, TAKES } from './synth.js';
 import { PITCH, COMMS } from './radioScript.js';
+import { LAYERS, Score } from './score.js';
 
 const SR = 32000, TAKE_COUNT = 5, BREATHS = [1, 1.5, 2.3];
 const CONTACT = new Set(['grab', 'release', 'hands', 'bump', 'latch', 'hook', 'bolt', 'hatch', 'drawer', 'click']); // felt through the gloves in vacuum
@@ -39,6 +40,7 @@ export class AudioEngine {
     add('heart', 'heartbeat', SR); add('gasp', 'breath', SR, false, 0.42, 31);
     for (const a of ['power', 'air', 'orbit']) add(`alarm-${a}`, 'alarm', SR, a); add('call', 'call', SR); add('line', 'openLine', SR); add('tape-room', 'tapeRoom', SR); add('ratchet', 'clockTick', SR, 720, 0.016); for (const n of [1, 2, 3]) add(`static-${n}`, 'radioStatic', SR, n); add('sizzle', 'sizzle', SR); add('sear', 'sear', SR); add('jet', 'jet', SR); add('pumps', 'pumps', SR); add('scream', 'scream', SR); add('tick-wall', 'clockTick', SR, 2100, 0.03); add('ring', 'ringNote', SR); add('pass-hum', 'passHum', SR); add('pass-air', 'passAir', SR); add('fire-roar', 'fireRoar', SR); add('wind', 'wind', SR); add('buzz', 'buzz', SR); for (const n of [1, 2, 3]) add(`groan-${n}`, 'groan', SR, n); add('wing-off', 'wingOff', SR); add('blast-door', 'blastDoor', SR); add('hooks', 'hooks', SR); add('crash', 'crash', SR); for (const n of [1, 2, 3]) add(`strap-${n}`, 'strap', SR, n);
     add('rush-out', 'rush', SR, 7, 3); add('rush-in', 'rush', SR, 5, 4);
+    for (const l of LAYERS) add(`tension-${l}`, 'tension', SR, l);
     add('music-earth', 'pad', SR, [73.4, 110, 164.8, 246.9, 370], 28, 9); add('music-hatch', 'pad', SR, [55, 82.4, 123.5, 185, 277.2], 28, 12);
     return (this.ready = Promise.all(want));
   }
@@ -74,6 +76,7 @@ export class AudioEngine {
       near.gain.value = far.gain.value = 0; lp.connect(near).connect(bus[0]); lp.connect(far).connect(pan).connect(bus[0]); loop(`voice-${voices.includes(z.id) ? z.id : 'unity'}`, lp); return { lp, near, far, pan };
     });
     this.echo = this.station.zones.map((_, i) => { const c = ctx.createConvolver(), g = ctx.createGain(), b = ctx.createBuffer(2, this.lib.get(`room${i}L`).length, SR); ['L', 'R'].forEach((s, k) => b.copyToChannel(this.lib.get(`room${i}${s}`), k)); c.buffer = b; g.gain.value = 0.35; c.connect(g).connect(this.bus.effects[0]); return c; });
+    this.score = new Score(); this.layers = LAYERS.map((l) => { const g = ctx.createGain(); g.gain.value = 0; g.connect(this.bus.music[0]); loop(`tension-${l}`, g); return g; });
     loop('voice-suit', bus[1]); this.live = true; this.#enter(this.room);
   }
   /** The listener is now in this room: re-aim every other room's hum at the hatch it comes through. */
@@ -128,6 +131,11 @@ export class AudioEngine {
   loopAt(key, p, gain, bus = 'effects', ref = 0.7) {
     if (!this.live || !this.lib.has(key)) return null; const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(); const pan = panner(ctx, p, ref); s.buffer = this.#buf(key); s.loop = true; g.gain.value = 0; s.connect(g).connect(pan).connect(this.bus[bus][0]); s.start();
     return { at: (q) => place(pan, q), rate: (x) => s.playbackRate.setTargetAtTime(x, ctx.currentTime, 0.3), level: (x) => g.gain.setTargetAtTime(gain * x, ctx.currentTime, 0.12), stop: () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.04); s.stop(ctx.currentTime + 0.4); } };
+  }
+  /** The tension music, each frame: base is how tense the mission is (0: none), shock what has just happened. It makes room for voices. */
+  danger(dt, base, shock) {
+    if (!this.live) return; const t = this.ctx.currentTime, g = this.score.update(dt, { base, shock, hush: (this.talking ? 0.5 : 1) * (this.dipped ?? 1) });
+    if ((this.scored = (this.scored ?? 0) + dt) < 0.1) return; this.scored = 0; g.forEach((v, i) => this.layers[i].gain.setTargetAtTime(v, t, 0.25));
   }
   /** Everything but voices steps back: x is how much of it is left. */
   dip(x) { if (!this.live || Math.abs(x - (this.dipped ?? 1)) < 0.01 && x !== 1 || x === (this.dipped ?? 1)) return; this.dipped = x; for (const k of ['ambience', 'effects']) this.bus[k][0].gain.setTargetAtTime(this.volume[k] ** 2 * x, this.ctx.currentTime, 0.15); }

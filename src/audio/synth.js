@@ -219,6 +219,21 @@ export function pad(sr, notes, seconds = 26, seed = 9) {
   return peak(d);
 }
 
+/** One layer of the tension music. Every tone fits a whole number of times into the loop, so there is no seam and the layers stay together. */
+export function tension(sr, layer, seconds = 24) {
+  const d = make(sr, seconds), n = d.length, fit = (f) => Math.round(f * seconds) / seconds;
+  const tone = (f, g, swells, at, shake = 0) => { const turn = (w, a) => ({ s: Math.sin(a), c: Math.cos(a), ds: Math.sin(w), dc: Math.cos(w) }), A = turn(TAU * fit(f) / sr, at * 7), S = turn(TAU * swells / n, at), Q = turn(TAU * fit(shake) / sr, at), step = (o) => { const s = o.s * o.dc + o.c * o.ds; o.c = o.c * o.dc - o.s * o.ds; o.s = s; }; // turning a point round a circle: far cheaper than a sine each time
+    for (let i = 0; i < n; i++) { const v = 0.5 + 0.5 * S.s; d[i] += g * A.s * v * Math.sqrt(Math.max(0, v)) * (shake ? 0.72 + 0.28 * Q.s : 1); step(A); step(S); if (shake) step(Q); } };
+  if (layer === 'drone') { for (const [f, g, s, a] of [[55, 1, 1, 0], [55.21, 0.9, 2, 2], [82.4, 0.5, 1, 4], [110, 0.35, 3, 1], [110.33, 0.3, 2, 5], [164.8, 0.10, 3, 3]]) tone(f, g, s, a); for (let i = 0; i < n; i++) d[i] = Math.tanh(1.1 * d[i]); }
+  if (layer === 'strings') for (const [f, s, a] of [[110, 2, 0], [116.54, 3, 2.1], [164.81, 2, 4], [174.61, 3, 5.2]]) for (let h = 1; h <= 7; h++) { tone(f * h, 0.6 / h ** 1.35, s, a); tone(f * h * 1.0035, 0.5 / h ** 1.35, s, a + 0.4); }
+  if (layer === 'edge') for (const [f, s, a, q] of [[659.26, 2, 0, 7.5], [698.46, 3, 2, 8.25], [932.33, 2, 4, 6.75], [1318.5, 3, 1, 9]]) { tone(f, 1, s, a, q); tone(f * 1.002, 0.7, s, a + 0.5, q); }
+  if (layer === 'pulse') { // 80 beats a minute: two blows and an answer in every four
+    const beat = 0.75, thud = noise(new RNG(181), Math.floor(sr * 0.5)); filter(thud, sr, 'low', 260, 0.8);
+    for (let b = 0; b < seconds / beat; b++) { const g = [1, 0, 0.62, 0.34][b % 4]; if (!g) continue; const i0 = Math.floor(b * beat * sr); let ph = 0; for (let i = 0; i < sr * 0.7; i++) { const t = i / sr; ph += (52 + 58 * Math.exp(-t / 0.035)) / sr; d[(i0 + i) % n] += g * Math.min(1, t / 0.006) * (Math.sin(TAU * ph) * Math.exp(-t / 0.17) + 0.22 * Math.sin(2 * TAU * ph) * Math.exp(-t / 0.10) + 0.8 * (thud[i] ?? 0) * Math.exp(-t / 0.05)) * Math.min(1, (0.7 - t) / 0.1); } }
+  }
+  return peak(d, 0.9);
+}
+
 // ---- the first pass
 /** The structure humming in thin air: low, slightly rough, beating against itself. Loops. */
 export function passHum(sr, seconds = 6) {
