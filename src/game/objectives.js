@@ -82,6 +82,7 @@ export class Objectives {
   /** A bar with a name and a number, low in the middle: how far something that takes time has got. */
   gauge(m) { const e = this.meter; e.classList.toggle('on', !!m); if (!m) return; const [a, b, i] = e.children; if (a.textContent !== m.label) a.textContent = m.label; if (b.textContent !== m.text) b.textContent = m.text; const w = `scaleX(${Math.max(0, Math.min(1, m.p)).toFixed(3)})`; if (w !== this.wide) i.firstChild.style.transform = this.wide = w; }
   draw(n) {
+    const ticked = this.list.items.filter((i) => i.done).length; if (ticked > (this.ticked ?? 0) && n === this.drawn) this.interaction.audio?.play('done'); this.ticked = ticked; this.drawn = n;
     const items = this.list.items.slice(-KEEP); this.el.replaceChildren(); const add = (tag, text, cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; this.el.append(e); };
     add('h4', `Chapter ${n}`); for (const i of items) add('p', i.text, i.done ? 'done' : 'now'); add('small', 'Q  show a clue');
   }

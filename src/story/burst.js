@@ -193,5 +193,5 @@ export function buildBurst(mats) {
   stir(0.001); press(0.8, 0); root.traverse((o) => { if (o.isMesh && !o.material.isShaderMaterial && !o.material.isMeshBasicMaterial) o.receiveShadow = true; });
   /** Lends the story's one point light to the gauge, and to the cable when it sparks. on: 0 to 1. */
   const lend = (light, on = 1) => { if (flash > 0.05) { light.position.copy(CABLE); light.position.x -= 0.12; light.color.set(0xb9ceff); light.distance = 5; light.intensity = 1.6 * flash * on; } else { light.position.set(-0.12, 0.10, -0.10); light.color.set(0xd5e6ff); light.distance = 3; light.intensity = (level > 0.85 ? 0.40 : 0.28) * on; } };
-  return { root, materials, pieces, movers, clouds, vapour, lend, stir, press, power, hold, settle };
+  return { root, noise, materials, pieces, movers, clouds, vapour, lend, stir, press, power, hold, settle };
 }

@@ -2,7 +2,7 @@
 import { heightAt } from './heights.js';
 import { EVEN } from './chapter8.js';
 import { TENSE } from '../game/vitals.js';
-import { DreadHost } from './dread.js'; import { HUM } from './chapter6.js'; import { T as T12 } from './chapter12.js';
+import { DreadHost } from './dread.js'; import { Leaks } from './leaks.js'; import { HUM } from './chapter6.js'; import { T as T12 } from './chapter12.js';
 import * as THREE from 'three';
 import { lighting } from '../render/materials.js';
 import { WET } from '../render/bodyMesh.js';
@@ -85,7 +85,7 @@ export class StoryHost {
     this.lamps(1e3); this.body?.settle(1); this.resetExposure();
   }
   stop() {
-    if (!this.active) return; this.active = false; this.dread?.end(); this.clock.el.heightKm = undefined; this.spacewalk.story = false; this.homeward.end(); this.gap.end(); this.walk.end(); this.glove.end(); this.lab.end(); this.unity.end(); this.node.end(); this.cross.end(); this.pod.end(); this.ring.end(); this.pass.end(); this.nodeProps.root.visible = false; if (this.kept) { this.clock.el.altitudeKm = this.kept.altitude; this.cities.value = this.kept.cities; this.kept = null; this.setTime(this.clock.t); } this.unityProps.root.visible = false; this.labProps.root.visible = this.labProps.watch.visible = false; this.timers?.forEach(clearTimeout); this.timers = []; this.audio.hush(); this.floating.held = this.kit.includes(this.floating.held) ? -1 : this.floating.held; const pl = this.player, u = this.grade.quad.material.uniforms;
+    if (!this.active) return; this.active = false; this.dread?.end(); this.leaks?.end(); this.clock.el.heightKm = undefined; this.spacewalk.story = false; this.homeward.end(); this.gap.end(); this.walk.end(); this.glove.end(); this.lab.end(); this.unity.end(); this.node.end(); this.cross.end(); this.pod.end(); this.ring.end(); this.pass.end(); this.nodeProps.root.visible = false; if (this.kept) { this.clock.el.altitudeKm = this.kept.altitude; this.cities.value = this.kept.cities; this.kept = null; this.setTime(this.clock.t); } this.unityProps.root.visible = false; this.labProps.root.visible = this.labProps.watch.visible = false; this.timers?.forEach(clearTimeout); this.timers = []; this.audio.hush(); this.floating.held = this.kit.includes(this.floating.held) ? -1 : this.floating.held; const pl = this.player, u = this.grade.quad.material.uniforms;
     this.props.root.visible = false; lighting.uPowerOn.value = 0; this.floating.dropMat.envMapIntensity = 2.5; this.interaction.items = this.keep; this.interaction.story = false; this.interaction.useHeld = this.interaction.reachOut = null; this.world = null; this.floating.setBoxes(this.colliders); this.stow();
     pl.held = false; pl.assist = true; pl.eyeOffset.set(0, 0, 0); if (this.body) this.body.act = null; u.uLids.value = 1; u.uSoft.value = 0; this.audio.dull = 0; WET.value = 0; this.lamp.color.set(0xf2f6ff); this.lamp.angle = 0.62; this.lamp.distance = 14; this.lamp.intensity = 0; this.moment = this.cutting = null;
     for (const s of Object.values(this.loops ?? {})) s?.stop(); this.loops = null; for (const e of [this.goal, this.caption, this.ended]) e.classList.remove('on');
@@ -151,10 +151,10 @@ export class StoryHost {
     if (e.type === 'adrift') { this.player.spin.add(V(0.1, 0.5, 0.22)); this.player.assist = true; }
     if (e.type === 'hand') { this.interaction.toast.classList.remove('on'); this.goal.classList.remove('on'); }
     if (e.type === 'hand') this.moment = { t: 0, q: this.player.quat.clone() };
-    if (e.type === 'mute') { a.play('click'); this.loops?.[e.what]?.level(0); this.sound(`The ${NAMES[e.what]} alarm stops`); P.keys.find((k) => k.id === e.what).down = 1; }
-    if (e.type === 'snooze') { if (!e.byItself) a.play('click'); saveCall('snoozed'); this.sound('The call goes quiet'); }
-    if (e.type === 'join') { a.play('click'); saveCall('joined'); this.sound('An open line, nobody on it'); }
-    if (e.type === 'jam') { a.play('latch', GAP); this.later(() => a.play('bump', GAP), 0.42); this.want = AJAR; this.shake = 1; this.sound('The hatch jams', GAP); }
+    if (e.type === 'mute') { a.play('button', null, 1.2); this.loops?.[e.what]?.level(0); this.sound(`The ${NAMES[e.what]} alarm stops`); P.keys.find((k) => k.id === e.what).down = 1; }
+    if (e.type === 'snooze') { if (!e.byItself) a.play('button'); saveCall('snoozed'); this.sound('The call goes quiet'); }
+    if (e.type === 'join') { a.play('button'); saveCall('joined'); this.sound('An open line, nobody on it'); }
+    if (e.type === 'jam') { a.play('pry', GAP); this.later(() => a.play('bump', GAP), 0.42); this.want = AJAR; this.shake = 1; this.sound('The hatch jams', GAP); }
     if (e.type === 'rattle') { a.play('latch', GAP, 0.7); this.shake = 0.6; }
     if (e.type === 'cut') { this.cutting = { t: 0, n: e.n }; a.once(`strap-${e.n}`, STRAP, 0.5); this.sound(['The blades rasp', 'The strap rips', 'The strap snaps'][e.n - 1]); }
     if (e.type === 'open') { this.want = Math.PI / 2; a.play('hatch', GAP); this.sound('A low hum from the Lab', GAP); }
@@ -177,7 +177,7 @@ export class StoryHost {
     if (!waking && pl.eyeOffset.lengthSq() > 1e-7) pl.eyeOffset.multiplyScalar(Math.exp(-dt * (c.mission === '1.2' && !this.away ? 0 : 2.5)));
     this.waking = waking;
 
-    if (this.moment) this.redHand(dt); this.lamps(dt); this.sounds(dt); this.door(dt); this.lab.update(dt, c.freed ? 1 : c.pulled ? 0.6 : 0); this.unity.update(dt); this.node.update(dt); this.pass.update(dt); this.ring.update(dt); this.pod.update(dt); this.cross.update(dt); this.glove.update(dt); this.hideFar(); this.walk.update(dt); this.gap.update(dt); this.homeward.update(dt); this.dread?.update(dt); this.beads(dt); this.keepShears(dt);
+    if (this.moment) this.redHand(dt); this.lamps(dt); this.sounds(dt); this.door(dt); this.lab.update(dt, c.freed ? 1 : c.pulled ? 0.6 : 0); this.unity.update(dt); this.node.update(dt); this.pass.update(dt); this.ring.update(dt); this.pod.update(dt); this.cross.update(dt); this.glove.update(dt); this.hideFar(); this.walk.update(dt); this.gap.update(dt); this.homeward.update(dt); this.dread?.update(dt); (this.leaks ??= new Leaks(this, this.scene, this.burst.noise)).update(dt); this.beads(dt); this.keepShears(dt);
     P.fan.rotation.z -= dt * 17; P.keys.forEach((k) => { k.down = Math.max(c.muted.has(k.id) ? 0.35 : 0, k.down - dt * 3); k.group.position.z = 0.0695 - 0.007 * k.down; k.lamp.visible = !c.muted.has(k.id) && (this.time * RATE[k.id]) % 1 < 0.5; });
     { const k = Math.round(this.labAir), g = P.gauge; if (g && k !== this.gauged) { this.gauged = k; drawGauge(g.ctx, k); g.tex.needsUpdate = true; } }
     const left = this.ring.on ? this.pass.ch.left : null, face = left !== null ? (this.camera.position.x < 3.5 ? this.drawn : `left${Math.ceil(left)}`) : `${[...c.muted]}${c.ringing ? `${Math.floor(this.time * 8)}${this.interaction.focus?.id}` : ALARMS.map((id) => !c.muted.has(id) && blink(id, this.time))}${c.call}`; if (face !== this.drawn) { this.drawn = face; drawPanel(P.screen.ctx, { muted: c.muted, calling: c.calling, call: c.call, aim: this.interaction.focus?.id, time: this.time, left }); P.screen.tex.needsUpdate = true; }

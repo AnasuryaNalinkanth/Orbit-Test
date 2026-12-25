@@ -23,12 +23,12 @@ export function buildAir(mats, door) {
     fragmentShader: 'uniform float uGain; varying float vT; varying vec3 vN, vE; void main() { float edge = pow(abs(dot(normalize(vN), normalize(vE))), 1.6); gl_FragColor = vec4(vec3(0.60, 0.78, 1.0) * uGain * 0.030 * edge * pow(1.0 - vT, 1.5) * smoothstep(0.0, 0.03, vT), 1.0); }' }), HOLES);
   for (const m of [rims, skies, rays]) { m.frustumCulled = false; root.add(m); } rims.name = 'holes'; skies.name = 'hole-sky'; rays.name = 'hole-light';
   /** cast(o, d): the first wall that way, as { t, n }. */
-  const pierce = (cast) => {
-    let made = 0; for (let tries = 0; made < HOLES && tries < 900; tries++) {
+  const spots = [], pierce = (cast) => {
+    spots.length = 0; let made = 0; for (let tries = 0; made < HOLES && tries < 900; tries++) {
       const u = rng.range(-1, 1), a = rng.next() * TAU, o = V(RING.x + u * 2.9, 0, 0).add(V(0, Math.cos(a) * 0.25, Math.sin(a) * 0.25)), d = V(u * 0.55, Math.cos(a), Math.sin(a)).normalize(), h = cast(o.toArray(), d.toArray()); if (!h || h.t > 1.6 || h.t < 0.35) continue;
       const p = o.addScaledVector(d, h.t), n = V(...h.n); if (Math.abs(p.x) > 3.9 || n.dot(d) > -0.55 || p.distanceTo(V(-2.95, -0.25, -0.56)) < 0.7) continue; const r = 0.004 + 0.007 * rng.next() ** 2, q = Q.clone().setFromUnitVectors(Z, n), turn = new THREE.Quaternion().setFromAxisAngle(Z, a * 3);
       rims.setMatrixAt(made, M.compose(p.clone().addScaledVector(n, 0.0016), q.clone().multiply(turn), V(r, r, 0.02))); skies.setMatrixAt(made, M.compose(p.clone().addScaledVector(n, 0.0011), q.clone().multiply(turn), V(r, r, 1)));
-      const aim = n.clone().add(V(rng.range(-0.5, 0.5), rng.range(-0.45, 0.45), rng.range(-0.45, 0.45))).normalize(), far = cast(p.clone().addScaledVector(n, 0.02).toArray(), aim.toArray()); rays.setMatrixAt(made, M.compose(p, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), aim), made % 5 < 2 ? V(r * 0.30, Math.min(far?.t ?? 1.6, 1.7), r * 0.30) : V(0, 0, 0))); made++;
+      const aim = n.clone().add(V(rng.range(-0.5, 0.5), rng.range(-0.45, 0.45), rng.range(-0.45, 0.45))).normalize(), far = cast(p.clone().addScaledVector(n, 0.02).toArray(), aim.toArray()); rays.setMatrixAt(made, M.compose(p, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), aim), made % 5 < 2 ? V(r * 0.30, Math.min(far?.t ?? 1.6, 1.7), r * 0.30) : V(0, 0, 0))); spots.push({ p: p.clone(), n }); made++;
     }
     for (const m of [rims, skies, rays]) { m.count = made; m.instanceMatrix.needsUpdate = true; } return made;
   };
@@ -53,5 +53,5 @@ export function buildAir(mats, door) {
   // the same valve on Harmony's side of the other hatch
   const inlet = new THREE.Group(), inletWheel = wheel.clone(true); { const k = new Kit(); k.box([0, 0, 0.006], [0.19, 0.25, 0.012], P.metal); for (const u of [-1, 1]) for (const v of [-1, 1]) k.cyl([u * 0.078, v * 0.108, 0.012], [u * 0.078, v * 0.108, 0.019], 0.0075, P.darkMetal, 6); k.cyl([0, 0, 0.01], [0, 0, 0.065], 0.046, P.metal, 48, null, 0.036); k.cyl([0, 0, 0.065], [0, 0, 0.075], 0.040, P.darkMetal, 40); k.cyl([0, 0, 0.07], [0, 0, 0.125], 0.0095, P.metal, 28); inlet.add(k.build('inlet-valve')); inletWheel.position.set(0, 0, 0.125); inletWheel.rotation.y = 0; inlet.add(inletWheel); inlet.position.copy(INLET); inlet.rotation.y = Math.PI / 2; root.add(inlet); }
   root.traverse((o) => { if (o.isMesh && !o.material.isShaderMaterial && !o.material.isMeshBasicMaterial) o.castShadow = o.receiveShadow = true; }); rims.castShadow = false;
-  return { root, materials, pierce, gale, drift, hatch, wheel, inlet, inletWheel, rays };
+  return { root, materials, spots, pierce, gale, drift, hatch, wheel, inlet, inletWheel, rays };
 }

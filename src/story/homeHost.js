@@ -47,15 +47,15 @@ export class HomeHost {
     const h = this.host, a = h.audio, say = (t, ms = 6000) => h.interaction.notify(t, ms);
     if (e.type === 'mission') { if (e.mission === 'end') h.chapterDone(12); else h.mission(e.mission, e.goal); }
     if (e.type === 'hint') say(e.text, 6500);
-    if (e.type === 'sit') { this.belt(); this.neck(true); this.from = { p: h.player.pos.clone(), q: h.player.quat.clone() }; a.once('strap-1', SEAT.toArray(), 0.25); h.later(() => { if (this.on) { a.play('latch', null, 1.1); h.sound('The helmet comes off'); } }, BARE * 1000 / 1000 - 0.3); h.later(() => { if (this.on) a.play('latch', null, 0.6); }, 2.7); }
-    if (e.type === 'fire') { this.press = { t: 0 }; a.speak('Harmony, go.'); h.later(() => { a.play('click', ENGINE.toArray()); }, 0.74); h.later(() => { if (this.on) { a.once('groan-1', [15.9, 0, 0], 0.35); this.kick = 0.45; h.sound('The engine pushes him into the seat'); } }, 1.0); h.goal.classList.remove('on'); }
+    if (e.type === 'sit') { this.belt(); this.neck(true); this.from = { p: h.player.pos.clone(), q: h.player.quat.clone() }; a.play('webbing'); h.later(() => { if (this.on) { a.play('latch', null, 1.1); h.sound('The helmet comes off'); } }, BARE * 1000 / 1000 - 0.3); h.later(() => { if (this.on) a.play('latch', null, 0.6); }, 2.7); }
+    if (e.type === 'fire') { this.press = { t: 0 }; a.speak('Harmony, go.'); h.later(() => { a.play('toggle', ENGINE.toArray(), 1.4); }, 0.74); h.later(() => { if (this.on) { a.once('groan-1', [15.9, 0, 0], 0.35); this.kick = 0.45; h.sound('The engine pushes him into the seat'); } }, 1.0); h.goal.classList.remove('on'); }
     if (e.type === 'cutoff') { a.play('bump', null, 0.8); h.sound('The engine stops'); }
     if (e.type === 'glow') h.sound('A whisper along the hull');
     if (e.type === 'steer') { say('The heat turns the pod. Hold it straight until it fades.', 6000); }
     if (e.type === 'alarm') { this.beeps = 0; h.sound('The pod’s alarm'); } if (e.type === 'lost') this.back();
     if (e.type === 'roar') h.sound('The whisper has become a roar'); if (e.type === 'fading') { h.goal.classList.remove('on'); h.ch.goalText = ''; h.sound('The roar fades'); }
-    if (e.type === 'tug') { this.kick = 1.1 - 0.15 * e.n; this.jerk = 1; a.play('blast-door'); a.once('blast-door', [14.0, 0, 0], 0.75); a.play('bump', null, 1.6); a.once(`strap-${e.n}`, SEAT.toArray(), 0.5); h.sound(['A parachute opens', 'The second', 'The third'][e.n - 1]); }
-    if (e.type === 'jolt') { this.kick = 1.3; this.jerk = 1; a.play('blast-door'); a.play('bump', null, 2); a.once('strap-2', SEAT.toArray(), 0.6); }
+    if (e.type === 'tug') { this.kick = 1.1 - 0.15 * e.n; this.jerk = 1; a.once('blast-door', null, 0.45); a.once('blast-door', [14.0, 0, 0], 0.75); a.play('bump', null, 1.6); a.once(`strap-${e.n}`, SEAT.toArray(), 0.5); h.sound(['A parachute opens', 'The second', 'The third'][e.n - 1]); }
+    if (e.type === 'jolt') { this.kick = 1.3; this.jerk = 1; a.once('blast-door', null, 0.45); a.play('bump', null, 2); a.once('strap-2', SEAT.toArray(), 0.6); }
     if (e.type === 'clear') h.sound('Wind');
     if (e.type === 'land') { this.kick = 1.7; this.jerk = 1.4; a.once('blast-door', [15.9, 0, 0], 1.0); a.play('bump', null, 2); a.once('groan-2', [15.9, 0, 0], 0.5); h.sound('The ground'); }
   }

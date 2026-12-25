@@ -174,3 +174,17 @@ From space, 85 to 90% of the light over open sea comes from the **air**, not the
 - The pod hangs from one shoulder under its parachutes. That puts the horizon nearly level in the window, instead of on its side.
 - While he is strapped in, the camera is placed directly: the player's own collision smoothing pushed it 40 cm back into the seat.
 - The suit is modelled with a closed top under the helmet. With the helmet off, that lid goes, the cloth folds up against a metal neck ring, and a lining goes down inside.
+
+## Gas, dust, and sound (after looking at other space games, films and shows)
+
+Techniques only. Nothing here is copied from them: every sound is computed in `src/audio/synth.js`.
+
+- *Alien: Isolation*: the closer the danger, the more its sounds stand out, while the station's creaks and hums fall back (https://www.pcgamer.com/the-audio-of-alien-isolation). Here: `audio.machines` lowers the station by up to 45% with the threat.
+- *Alien: Isolation*: the team kept the music from giving the alien's place away. Here the music follows the mission and what has just happened, never a hidden position.
+- *Gravity*: in vacuum she hears through touch; most things were recorded with contact microphones (https://britishcinematographer.co.uk/glenn-freemantle-gravity/). Here: with no air only what his gloves and suit touch is heard, below 260 Hz.
+- *The Expanse*: well-kept ships do not creak, and badly kept ones always sound a little broken (https://www.asoundeffect.com/the-expanse-sound/). Here: when the ring drags the power down, the fans run down after the lamps and spin up again.
+- *Dead Space* (remake): walls block and muffle sound, and the hero's breath and pulse follow what happens to him. Both were already in.
+- A jet reads as pressure when its puffs are stretched along their flight and pinched across it. Round puffs read as smoke, however many there are.
+- Gas needs the light of whatever lamp reaches it. White mist against white frost needs more light than the wall behind it.
+- Gas drawn into a hole: puffs start apart, stretch towards the hole and shrink. Short round ones look like cauliflower.
+- Two layers for each leak: a soft body for the room, and torn, spitting noise that only rises inside about 1.5 m.

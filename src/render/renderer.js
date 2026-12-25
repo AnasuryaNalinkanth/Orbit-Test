@@ -262,7 +262,7 @@ export class Renderer {
     if (quality.ao) {
       this.gtao = new OcclusionPass(this.scene, this.camera, 4, 4);
       this.gtao.output = GTAOPass.OUTPUT.Off; this.gtao.needsSwap = false;
-      lighting.uAO.value = this.gtao.pdRenderTarget.texture; lighting.uAoOn.value = 1;
+      lighting.uAO.value = this.gtao.pdRenderTarget.texture; lighting.uAoOn.value = 1; lighting.uDepth.value = this.gtao.depthTexture; lighting.uDepthOn.value = 1;
       this.gtao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: quality.ao === 'high' ? 16 : 8 });
       this.composer.addPass(this.gtao);
       if (quality.rayTracing) {

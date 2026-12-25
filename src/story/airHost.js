@@ -58,17 +58,17 @@ export class AirHost {
     const h = this.host, a = h.audio, pl = h.player;
     if (e.type === 'mission') { if (e.mission === 'end') h.chapterDone(8); else h.mission(e.mission, e.goal); if (e.mission === '8.2') h.sound('The hatch has shut itself'); }
     if (e.type === 'hint') h.interaction.notify(e.text, 6500);
-    if (e.type === 'mask') { this.wear = { t: 0, on: true }; a.once('strap-1', null, 0.18); h.sound('Rubber, then his own breath'); }
+    if (e.type === 'mask') { this.wear = { t: 0, on: true }; a.play('rubber'); h.later(() => a.play('buckle', null, 0.5), 1.0); h.sound('Rubber, then his own breath'); }
     if (e.type === 'sealed') this.mask(true);
     if (e.type === 'open') { this.openLab(); a.play('hatch', [4.4, 0, 0], 1.2); }
-    if (e.type === 'let') { this.rush = 0; a.play('latch', INLET.toArray(), 0.6); a.once('rush-out', INLET.toArray(), 0.7); h.sound('Air roars into the Lab', INLET); }
+    if (e.type === 'let') { this.rush = 0; a.play('wheel', INLET.toArray(), 0.9); a.once('rush-out', INLET.toArray(), 0.7); h.sound('Air roars into the Lab', INLET); }
     if (e.type === 'level') { this.mask(true); a.play('latch', [4.5, 0, -0.4], 0.8); h.sound('The roar dies away. The hatch is free', V(4.5, 0, 0)); }
     if (e.type === 'tick') a.once('tick-wall', null, this.ch.air < LATE ? 0.20 : 0.08, 'radio');
     if (e.type === 'fail') { a.once('in3', null, 0.4, 'radio'); }
     if (e.type === 'again') this.restart();
     if (e.type === 'wind') { this.kick = 1; a.once('blast-door', [-4.4, 0, 0], 0.35); h.sound('Wind roars into the Lab', V(-4.4, 0, 0)); }
     if (e.type === 'blown') { this.kick = 1; pl.locked = null; pl.rail = null; pl.vel.set(3.3, 0.22, 0.12); pl.spin.set(0.4, 0.9, 0.3); a.once('rush-out', null, 0.3); h.interaction.notify('Blown back. Hold on until the wind drops.', 4500); }
-    if (e.type === 'calm') { a.play('latch', VALVE.toArray(), 0.6); h.sound('The wind drops. There is air'); pl.locked = null; pl.vel.set(0, 0, 0); h.interaction.toast.classList.remove('on'); }
+    if (e.type === 'calm') { a.play('thud', VALVE.toArray(), 0.5); h.sound('The wind drops. There is air'); pl.locked = null; pl.vel.set(0, 0, 0); h.interaction.toast.classList.remove('on'); }
     if (e.type === 'way') { this.want = 1; a.play('hatch', [-4.4, 0, 0], 1); h.later(() => this.on && this.place(), 0.9); }
     if (e.type === 'seal') { this.want = 0; this.place(); h.later(() => a.play('hatch', [-4.4, 0, 0], 1), 0.6); h.interaction.toast.classList.remove('on'); this.wear = { t: -0.9, on: false }; }
   }
@@ -110,12 +110,12 @@ export class AirHost {
   /** The mask comes up to his face, or away from it. */
   wearing(dt) {
     const s = this.wear, h = this.host, m = this.maskModel; if (!s) return; s.t += dt; if (s.t < 0) return; const cam = h.camera, b = h.body, L = (x, y, z) => V(x, y, z).applyQuaternion(cam.quaternion), k = s.on ? ease((s.t - 0.35) / 1.2) : 1 - ease(s.t / 1.0);
-    if (!s.on && this.masked) { this.mask(false); h.audio.once('strap-1', null, 0.2); } const from = L(0.13, -0.24, -0.42), to = L(0, -0.01, -0.105); m.visible = s.on ? s.t > 0.1 && s.t < 1.7 : s.t < 2.1; m.position.copy(from).lerp(to, k).add(cam.position); if (!s.on && s.t > 1.4) m.position.add(L(0.12, -0.35, 0.1).multiplyScalar(ease((s.t - 1.4) / 0.6))); m.quaternion.copy(cam.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.75 * (1 - k), Math.PI * (s.on ? 0 : 0) + 0.5 * (1 - k), 0)));
+    if (!s.on && this.masked) { this.mask(false); h.audio.play('rubber'); } const from = L(0.13, -0.24, -0.42), to = L(0, -0.01, -0.105); m.visible = s.on ? s.t > 0.1 && s.t < 1.7 : s.t < 2.1; m.position.copy(from).lerp(to, k).add(cam.position); if (!s.on && s.t > 1.4) m.position.add(L(0.12, -0.35, 0.1).multiplyScalar(ease((s.t - 1.4) / 0.6))); m.quaternion.copy(cam.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.75 * (1 - k), Math.PI * (s.on ? 0 : 0) + 0.5 * (1 - k), 0)));
     if (b) { const q = handFrame(L(0.55, -0.35, -0.75).normalize(), L(-0.45, 0.85, -0.25).normalize()); this.H = { p: m.position.clone().add(L(0.045, -0.085, -0.055)).sub(V(0, -0.045, -0.09).applyQuaternion(q)), q }; b.act = { R: () => this.H, grip: CUP, close: true }; }
     if (s.t > (s.on ? 1.75 : 2.1)) { this.wear = null; m.visible = false; if (b) b.act = null; }
   }
   sounds(dt) {
-    const h = this.host, a = h.audio; if (!a.live || !h.loops) return; void dt; this.loops ??= { wind: a.loopAt('pass-air', [-4.2, 0, -0.3], 1.1, 'effects', 2.2), hiss: a.loopAt('sizzle', VALVE.toArray(), 0.5, 'radio', 0.6), leak: a.loopAt('sizzle', [0.5, 0, 0], 0.5, 'effects', 2.5), inlet: a.loopAt('pass-air', INLET.toArray(), 0.9, 'effects', 1.4) };
+    const h = this.host, a = h.audio; if (!a.live || !h.loops) return; void dt; this.loops ??= { wind: a.loopAt('pass-air', [-4.2, 0, -0.3], 1.1, 'effects', 2.2), hiss: a.loopAt('sizzle', VALVE.toArray(), 0.5, 'radio', 0.6), leak: a.loopAt('gas-thin', [0.5, 0, 0], 0.30, 'effects', 2.5), inlet: a.loopAt('pass-air', INLET.toArray(), 0.9, 'effects', 1.4) };
     const q = this.ch; this.loops.leak?.level(q.open && !q.shut ? 0.35 : 0); this.loops.inlet?.level(q.even !== null && !q.level ? 1 - q.even / 6 : 0);
     this.loops.wind?.level(this.gust); this.loops.hiss?.level(this.hold && this.ch.wind === null ? 0.25 + 0.5 * this.ch.turn : 0);
   }

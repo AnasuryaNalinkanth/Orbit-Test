@@ -61,7 +61,8 @@ export class DreadHost {
   }
   happen(e, eye) {
     const h = this.h, a = h.audio;
-    if (e === 'draw') { h.audio.once('buzz', [1.5, 0, 0], 0.22); return; }
+    if (e === 'draw') { a.play('relay', eye.clone().add(new THREE.Vector3(1.2, -0.7, 0.5)).toArray(), 0.8); a.once('buzz', eye.clone().add(new THREE.Vector3(0, 0.8, 0)).toArray(), 0.05); return; }
+    if (e === 'contact') { if (h.settings.flicker !== false) a.play('lamp', eye.clone().add(new THREE.Vector3(0.6, 0.8, 0)).toArray()); return; }
     if (e === 'drift') return this.drift(eye);
     if (e !== 'strain') return;
     // out of sight: the end of the station behind him

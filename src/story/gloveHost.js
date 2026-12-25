@@ -57,10 +57,10 @@ export class GloveHost {
     if (e.type === 'mission') { if (e.mission === 'end') h.chapterDone(9); else h.mission(e.mission, e.goal); }
     if (e.type === 'hint') h.interaction.notify(e.text, 6500);
     if (e.type === 'seen') h.interaction.notify('Hook 7, at the pod. A bent strut is jammed over it.', 5000);
-    if (e.type === 'take') { this.hand = { t: 0, what: e.what }; h.interaction.hide(); }
+    if (e.type === 'take') { a.play('buckle', null, 0.7); this.hand = { t: 0, what: e.what }; h.interaction.hide(); }
     if (e.type === 'say') a.speak(e.text);
     if (e.type === 'reach') { this.lead = { t: 0 }; h.interaction.toast.classList.remove('on'); h.goal.classList.remove('on'); h.player.vel.set(0, 0, 0); h.player.spin.set(0, 0, 0); }
-    if (e.type === 'cut') { this.dress(); this.tomas.set({ laid: true }); a.play('latch', null, 1.6); h.pass.ch.left = SUITED; h.sound('The wrist lock clicks'); for (const l of this.lines) l.rope.fresh = true; }
+    if (e.type === 'cut') { this.dress(); this.tomas.set({ laid: true }); a.play('toggle', null, 1.4); a.play('latch', null, 1.4); h.pass.ch.left = SUITED; h.sound('The wrist lock clicks'); for (const l of this.lines) l.rope.fresh = true; }
     if (e.type === 'free') { this.lead = null; if (h.body) h.body.act = null; h.player.locked = null; h.showGoal(); }
     if (e.type === 'hooked' || e.type === 'freed') { a.play(e.type === 'hooked' ? 'hook' : 'click', RINGS[e.i].toArray()); h.interaction.toast.classList.remove('on'); this.lines.forEach((l) => { l.rope.fresh = true; }); }
     if (e.type === 'inner') { this.place(); h.later(() => a.play('hatch', [-7.2, 0, 5.03], 1), 0.7); h.later(() => a.play('depress'), 1.6); h.sound('The pumps start'); }

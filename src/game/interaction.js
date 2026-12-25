@@ -101,7 +101,7 @@ export class Interaction {
       const it = f.items[this.focusFloat];
       f.grab(this.focusFloat); this.heldFor = 0;
       this.lastHand.copy(this.camera.position);
-      this.audio?.play('grab');
+      this.audio?.pick(it.name);
       if (it.liquid) this.notify('A trembling sphere of water: surface tension holds it together.');
     }
   }
@@ -116,7 +116,7 @@ export class Interaction {
     // conservation of momentum: the player recoils (body mass ~ 80 kg)
     this.player.vel.addScaledVector(this.dir, -(0.6 + strength * 2.2) * m / 80);
     f.release(v, new THREE.Vector3((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4), this.camera.position);
-    this.audio?.play('release');
+    this.audio?.play('toss', null, 0.5 + strength);
     return true;
   }
 
@@ -131,7 +131,7 @@ export class Interaction {
     if (!it) return;
     const f = this.floating; if (this.story && f.held >= 0 && !f.items[f.held].story) { f.release(this.player.vel.clone(), null, this.camera.position); this.audio?.play('release'); }
     if (it.act) { it.act(); return; }
-    this.audio?.play('click'); this.onUse?.(it.v);
+    this.audio?.play('button'); this.onUse?.(it.v);
     const s = this.sys, o = this.clock.out;
     switch (it.kind) {
       case 'terminal': this.show(it.label, `${it.text || ''}<br><br>Cabin ${s.pressure.toFixed(1)} kPa · O₂ ${s.ppO2.toFixed(1)} kPa · CO₂ ${s.ppCO2.toFixed(2)} kPa · ${s.cabinTemp.toFixed(1)} °C<br>Power ${s.powerKw.toFixed(0)} kW · battery ${s.soc.toFixed(0)} %<br>Altitude ${o.altitudeKm.toFixed(1)} km · ${(o.speed * 1000).toFixed(0)} m/s · β ${o.beta.toFixed(1)}°`, 9000); break;

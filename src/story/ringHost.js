@@ -46,10 +46,10 @@ export class RingHost {
     if (e.type === 'mission') { if (e.mission === 'end') h.chapterDone(6); else h.mission(e.mission, e.goal); }
     if (e.type === 'hint') h.interaction.notify(e.text, 6500);
     if (e.type === 'sure') a.speak('Sure.');
-    if (e.type === 'inserted') { a.play('latch', LOCKS.right, 0.7); h.sound('The key slides home', LOCKS.right); }
+    if (e.type === 'inserted') { a.play('key', LOCKS.right); h.sound('The key slides home', LOCKS.right); }
     if (e.type === 'reach') a.once('in2', null, 0.3);
-    if (e.type === 'spring') { a.play('latch', LOCKS.right); h.interaction.notify('The key springs back. Hold on until both have turned.', 3500); }
-    if (e.type === 'turned') { a.play('latch', LOCKS.left, 1.4); a.play('latch', LOCKS.right, 1.4); }
+    if (e.type === 'spring') { a.play('turnkey', LOCKS.right, 0.6); h.interaction.notify('The key springs back. Hold on until both have turned.', 3500); }
+    if (e.type === 'turned') { a.play('turnkey', LOCKS.left, 1.4); a.play('turnkey', LOCKS.right, 1.4); }
     if (e.type === 'fall') h.sound('The hum slides down', RING);
     if (e.type === 'stop') h.sound('Silence. The pumps have stopped too');
     if (e.type === 'answer') a.speak('Yeah. I’ve got it.');

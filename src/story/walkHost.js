@@ -44,9 +44,9 @@ export class WalkHost {
     if (e.type === 'hooked') { a.play('hook'); h.interaction.toast.classList.remove('on'); } if (e.type === 'freed') { a.play('click'); h.interaction.toast.classList.remove('on'); }
     if (e.type === 'loose') a.play('click'); if (['hooked', 'freed', 'loose'].includes(e.type)) for (const l of L) l.rope.fresh = true;
     if (e.type === 'dusk') { h.spacewalk.lampOn = false; h.sound('The Sun is gone'); }
-    if (e.type === 'glow') h.later(() => { if (this.on) { h.spacewalk.lampOn = true; a.play('click'); } }, 1.2);
+    if (e.type === 'glow') h.later(() => { if (this.on) { h.spacewalk.lampOn = true; a.play('toggle'); } }, 1.2);
     if (e.type === 'tremble') this.quake = 0.001;
-    if (e.type === 'jolt') { this.quake = 0; this.kick = 1; a.play('bump'); a.play('wing', null, 0.25); this.shed(e.n); if (pl.rail) pl.vel.add(V(-0.25, 0.1, 0)); }
+    if (e.type === 'jolt') { this.quake = 0; this.kick = 1; a.play('bump'); this.shed(e.n); if (pl.rail) pl.vel.add(V(-0.25, 0.1, 0)); }
     if (e.type === 'thrown') { pl.vel.add(V(-0.9, 0.95, 0.75)); pl.spin.add(V(0.5, 0.3, -0.7)); this.reel = 6; say('Hold the right mouse button to pull yourself in along the line.', 6000); }
     if (e.type === 'scorched') { a.play('bump'); this.kick = Math.max(this.kick, 0.35); pl.rail = null; const near = PLACES[this.ch.line.last][0]; pl.vel.copy(near.clone().sub(pl.pos).setLength(1.1)); pl.spin.multiplyScalar(0.3); }
     if (e.type === 'lost') this.back(e.stretch);

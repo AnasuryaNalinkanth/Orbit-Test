@@ -43,7 +43,7 @@ export class LabHost {
     if (e.type === 'back') this.back = 0;
     if (e.type === 'pulse' || e.type === 'own') this.pulse = { t: 0, own: e.type === 'own', from: this.pulse };
     if (e.type === 'done') { this.pulse = null; if (h.body) h.body.act = null; h.later(() => a.once('in2', null, 0.32), 0.5); h.later(() => a.once('out2', null, 0.3), 2.1); h.sound('He breathes again'); }
-    if (e.type === 'strap') { a.once('strap-1', h.mei?.belt ?? null, 0.25); h.mei?.strap(); h.body?.use(h.mei.belt); h.sound('A strap pulled snug'); }
+    if (e.type === 'strap') { a.play('webbing', h.mei?.belt?.toArray() ?? null); h.mei?.strap(); h.body?.use(h.mei.belt); h.sound('A strap pulled snug'); }
   }
 
   /** Thrown back by the jet, the way it blows and away from the ring's middle. */
@@ -71,8 +71,8 @@ export class LabHost {
     const h = this.host, B = h.burst, pl = h.player, r = h.ring, six = r.on && r.ch?.mission === '6.2'; this.clock += dt; const j = six ? { warn: 0, fire: r.jet } : r.on && !r.ch.running ? { warn: 0, fire: 0 } : jetAt(this.clock); this.warn = j.warn; this.fire = j.fire; this.dir = six ? JETS.high : JETS.low;
     const inside = !pl.eva && pl.pos.x < 5 && pl.pos.x > -5, { hit, spat, flash } = B.stir(dt, { him: inside ? pl.pos : null, his: pl.vel, jet: this.fire, dir: this.dir, energy: six ? r.energy : 0 }); this.flash = flash; this.spat = spat;
     if (hit) { const [b, v] = hit; h.audio.impact(b.at.toArray(), (b.size ? 0.15 : 0.5) * v, 'wrench'); if (!b.size) { const n = pl.pos.clone().sub(b.at).normalize(); pl.vel.addScaledVector(n, Math.min(0.12, v * 0.3)); } } // what he pushes pushes him
-    B.press(six || r.on && !r.ch.running ? r.press : 0.80, h.time); B.lend(h.fire, seen); const base = B.vapour.lit.value.set(0.080, 0.092, 0.108); if (flash > 0) base.addScalar(0.05 * flash);
-    B.vapour.update(dt, { crack: CRACK, dir: this.dir, fire: this.fire, warn: this.warn, fog: six ? r.fog : 0, ring: RING });
+    B.press(six || r.on && !r.ch.running ? r.press : 0.80, h.time); B.lend(h.fire, seen); const base = B.vapour.lit.value.set(0.080, 0.092, 0.108).multiplyScalar(h.dread?.d.level ?? 1); if (flash > 0) base.addScalar(0.05 * flash);
+    B.vapour.update(dt, { crack: CRACK, dir: this.dir, fire: this.fire, warn: this.warn, fog: six ? r.fog : 0, idle: !r.on || r.ch.running || six ? 0.6 : 0, ring: RING, him: inside ? pl.pos : null, his: pl.vel });
     ['door', 'pipe', 'lid'].forEach((n, i) => { const [a, b, f] = B.hold(n), o = this.o.rails[i]; o.a.copy(a); o.b.copy(b); o.n.copy(f); });
   }
   /** Two fingers on her wrist; then on his own, to check that he is doing it right. */

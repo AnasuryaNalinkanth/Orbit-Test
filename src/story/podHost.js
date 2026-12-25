@@ -45,17 +45,17 @@ export class PodHost {
     if (e.type === 'goal') { h.ch.goalText = e.goal; h.showGoal(); }
     if (e.type === 'hint') h.interaction.notify(e.text, 6000);
     if (e.type === 'shut' || e.type === 'open') { this.set(); h.interaction.toast.classList.remove('on'); h.later(() => a.play('hatch', [MOUTH, 0, 0], 0.9), e.type === 'shut' ? 0.55 : 0); }
-    if (e.type === 'sit') { this.sit(true); a.once('strap-1', SEAT.toArray(), 0.2); h.later(() => a.play('latch', null, 0.5), 0.7); h.interaction.toast.classList.remove('on'); }
-    if (e.type === 'stand') { this.sit(false); a.play('latch', null, 0.5); }
-    if (e.type === 'undock') { h.later(() => a.play('click', P.undock.at.toArray()), 0.32); this.motor = a.once('hooks', CONSOLE.toArray(), 0.35); }
+    if (e.type === 'sit') { this.sit(true); a.play('webbing', null, 0.9); h.later(() => a.play('buckle'), 0.7); h.interaction.toast.classList.remove('on'); }
+    if (e.type === 'stand') { this.sit(false); a.play('buckle'); a.play('cloth', null, 1.4); }
+    if (e.type === 'undock') { h.later(() => a.play('toggle', P.undock.at.toArray(), 1.2), 0.32); this.motor = a.once('hooks', CONSOLE.toArray(), 0.35); }
     if (e.type === 'light') a.once('tick-wall', P.face[e.i].toArray(), 0.22);
     if (e.type === 'stall') { this.motor?.stop(); a.once('buzz', CONSOLE.toArray(), 0.35); this.kick = e.n === 2 ? 0.8 : 0.45; a.once(`groan-${e.n + 1}`, [13.4, 0, 0], 0.5); h.sound(e.n === 2 ? 'The same groan. One hook is holding' : 'A motor stalls', V(13.4, 0, 0)); }
     if (e.type === 'seven') a.speak('Seven.');
-    if (e.type === 'replay') { h.later(() => a.play('click', P.face[BAD].toArray()), 0.3); a.dip(0.35); this.room = a.loopAt('tape-room', P.screen.at.toArray(), 0.5, 'radio'); this.room?.level(1); }
+    if (e.type === 'replay') { h.later(() => a.play('button', P.face[BAD].toArray()), 0.3); a.dip(0.35); this.room = a.loopAt('tape-room', P.screen.at.toArray(), 0.5, 'radio'); this.room?.level(1); }
     if (e.type === 'line') a.tape(e.who, e.text, P.screen.at.toArray(), 120);
     if (e.type === 'crash') { this.room?.stop(); a.once('crash', P.screen.at.toArray(), 0.8, 'radio'); h.sound('Everything on board hits a wall'); this.kick = 0.25; }
     if (e.type === 'bent') { a.dip(1); a.once('buzz', CONSOLE.toArray(), 0.2); }
-    if (e.type === 'side') h.later(() => a.play('latch', SIDE.toArray(), 1), 0.75);
+    if (e.type === 'side') h.later(() => a.play('pry', SIDE.toArray(), 1), 0.55);
     if (e.type === 'unlatched') { P.sideLamp.material.color.setRGB(0.1, 1.6, 0.35); a.speak('Don’t go anywhere.'); }
   }
   paint() {

@@ -60,10 +60,10 @@ export class GapHost {
     const h = this.host, a = h.audio, pl = h.player, c = this.ch, say = (t, ms = 6000) => h.interaction.notify(t, ms);
     if (e.type === 'mission') { if (e.mission === 'end') { if (h.body) h.body.act = h.body.sit = null; h.chapterDone(11); } else h.mission(e.mission, e.goal); if (e.mission === '11.2') this.loosen(); }
     if (e.type === 'hint') say(e.text, 6500);
-    if (e.type === 'strut') h.later(() => a.play('latch', null, 0.9), 0.5);
+    if (e.type === 'strut') h.later(() => a.play('pry', null, 1.1), 0.3);
     if (e.type === 'socket') { h.later(() => a.play('hook', null, 1), T.fit * 0.8); }
-    if (e.type === 'grind') { a.play('latch', null, 0.22 + 0.2 * c.speed); this.kick = Math.max(this.kick, 0.05); }
-    if (e.type === 'strain') { a.play('click', null, 1); this.kick = 0.18; }
+    if (e.type === 'grind') { a.play('grind', null, 0.35 + 0.3 * c.speed); this.kick = Math.max(this.kick, 0.05); }
+    if (e.type === 'strain') { a.play('grind', null, 0.7); this.kick = 0.18; }
     if (e.type === 'slip') { a.play('bump', null, 1.2); a.play('latch', null, 1.4); this.kick = 0.55; this.slipped = 1; h.pass.ch.left = Math.max(60, h.pass.ch.left - e.cost); say('It slipped. Five seconds gone.', 3500); }
     if (e.type === 'free') { a.play('hook', null, 1.8); a.play('bump', null, 1.8); a.once('groan-1', null, 0.5, 'radio'); this.kick = 1; h.sound('One deep thump'); }
     if (e.type === 'snap') { a.play('bump', null, 1.8); a.play('hook', null, 1.4); this.kick = 0.9; }
@@ -73,9 +73,9 @@ export class GapHost {
     if (e.type === 'caught') this.caught();
     if (e.type === 'missed') this.back();
     if (e.type === 'climb') { this.from = { p: pl.pos.clone(), q: pl.quat.clone() }; a.play('grab'); }
-    if (e.type === 'in') { this.enter(); a.play('hands'); h.later(() => { if (this.on) { h.spacewalk.lampOn = false; a.play('click'); } }, 0.5); }
+    if (e.type === 'in') { this.enter(); a.play('hands'); h.later(() => { if (this.on) { h.spacewalk.lampOn = false; a.play('toggle'); } }, 0.5); }
     if (e.type === 'closed') { a.play('hatch', SIDE.toArray(), 1.2); a.play('latch', SIDE.toArray(), 1); this.kick = 0.25; }
-    if (e.type === 'valve') h.later(() => { a.play('latch', VALVE.toArray(), 0.7); h.sound('A hiss, growing', VALVE); }, 0.5);
+    if (e.type === 'valve') h.later(() => { a.play('toggle', VALVE.toArray(), 1.2); h.sound('A hiss, growing', VALVE); }, 0.5);
     if (e.type === 'strap') h.sound('A strap begins to rattle');
     if (e.type === 'fan') h.sound('The fan comes back');
   }

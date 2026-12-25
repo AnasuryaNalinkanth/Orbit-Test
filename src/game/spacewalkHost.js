@@ -41,7 +41,7 @@ export class SpacewalkHost {
     // helmet lamps: always present so shaders never recompile, dark until switched on
     this.lamp = new THREE.SpotLight(0xf2f6ff, 0, 14, 0.62, 0.75, 2); this.lampOn = false; this.power = 9; this.look = new THREE.Vector3(0, 0, -1); this.helmet = 0; this.breath = 0;
     scene.add(this.cord.mesh, this.reelCord.mesh, this.lamp, this.lamp.target);
-    addEventListener('keydown', (e) => { if (!player.enabled || e.repeat) return; if (e.code === 'KeyT') this.hookKey(); if (e.code === 'KeyL' && this.walk.suited) { this.lampOn = !this.lampOn; audio.play('click'); } if (e.code === 'KeyJ' && this.walk.outside) this.jet(!player.jet); });
+    addEventListener('keydown', (e) => { if (!player.enabled || e.repeat) return; if (e.code === 'KeyT') this.hookKey(); if (e.code === 'KeyL' && this.walk.suited) { this.lampOn = !this.lampOn; audio.play('toggle'); } if (e.code === 'KeyJ' && this.walk.outside) this.jet(!player.jet); });
   }
   get busy() { return !this.story && !!this.walk.target; }
   jet(on) { this.player.jet = on; this.audio.play('click'); this.interaction.notify(on ? `Emergency jetpack on: ${(this.player.propellant * 3).toFixed(1)} m/s left. WASD, R and C to thrust.` : 'Jetpack stowed.', 3500); }

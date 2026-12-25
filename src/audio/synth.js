@@ -32,7 +32,10 @@ export function strike(sr, material, { size = 1, seed = 1 } = {}) {
   const m = MATERIALS[material], rng = new RNG(seed), ring = m.ring * Math.sqrt(size), d = make(sr, Math.min(1.8, ring * 5 + 0.06));
   m.ratios.forEach((r, k) => {
     const f = (m.f / size) * r * rng.range(0.96, 1.04), a = rng.range(0.5, 1) / (1 + k * 0.7), t = ring / (1 + k * 0.6), ph = rng.range(0, TAU);
-    if (f < sr * 0.45) for (let i = 0; i < d.length; i++) d[i] += a * Math.sin(TAU * f * i / sr + ph) * Math.exp(-i / sr / t) * Math.min(1, i / (sr * 0.0006));
+    const f2 = f * (1 + rng.range(0.0015, 0.006)); if (f2 < sr * 0.45) for (const [w, g, tau] of [[f, 0.465, t], [f2, 0.285, t], [f, 0.155, t * 0.22], [f2, 0.095, t * 0.22]]) { // a point going round a circle and in: far cheaper than a sine each time
+      const fall = Math.exp(-1 / (sr * tau)), c = Math.cos(TAU * w / sr) * fall, q = Math.sin(TAU * w / sr) * fall, n = Math.min(d.length, Math.ceil(sr * tau * 7.5)), up = sr * 0.0005; let x = Math.sin(ph) * a * g, y = Math.cos(ph) * a * g;
+      for (let i = 0; i < n; i++) { d[i] += i < up ? x * i / up : x; const z = x * c + y * q; y = y * c - x * q; x = z; }
+    }
   });
   const tick = filter(noise(rng, Math.floor(sr * 0.05)), sr, 'low', m.tickF * rng.range(0.85, 1.15)), tl = material === 'fabric' ? 0.018 : 0.004;
   for (let i = 0; i < tick.length; i++) tick[i] *= Math.exp(-i / sr / tl); mix(d, peak(tick), m.tick * 1.5);
@@ -132,7 +135,8 @@ export const voices = Object.keys(VOICES);
 /** Room echo. */
 export function room(sr, seconds, damp, seed = 3) {
   const rng = new RNG(seed), d = make(sr, seconds); let lp = 0;
-  for (let i = 0; i < d.length; i++) { lp += (rng.next() * 2 - 1 - lp) * (1 - damp * 0.8); d[i] = lp * (1 - i / d.length) ** (2.5 + damp * 3) * Math.min(1, i / 40); } return d;
+  for (let i = 0; i < d.length; i++) { lp += (rng.next() * 2 - 1 - lp) * (1 - damp * 0.8); const u = i / d.length; d[i] = lp * (1 - u) ** (2.5 + damp * 3) * Math.min(1, i / 40); } let soft = 0; for (let i = 0; i < d.length; i++) { const u = i / d.length; soft += (d[i] - soft) * (1 - 0.85 * u * (0.5 + damp * 0.5)); d[i] = soft; }
+  for (let k = 0; k < 9; k++) { const at = Math.floor(sr * (0.0035 + 0.0042 * k * rng.range(0.7, 1.4)) * (0.5 + seconds)), g = (k % 2 ? -1 : 1) * 1.5 * (1 - damp * 0.6) * 0.78 ** k; for (let i = 0; i < 14 && at + i < d.length; i++) d[at + i] += g * Math.exp(-i / (2 + damp * 5)) * (1 - Math.exp(-1 / (2 + damp * 5))); } return d;
 }
 
 /** One round of an alarm, made to loop. Each has its own pitch and pace, so they can be told apart with eyes closed. */
@@ -290,3 +294,47 @@ export function crash(sr) {
   const d = make(sr, 2.6), rng = new RNG(91), kinds = ['metal', 'plastic', 'hull', 'metal', 'glass']; for (let k = 0; k < 60; k++) mix(d, strike(sr, kinds[k % kinds.length], { size: rng.range(0.3, 1.9), seed: 200 + k }), rng.range(0.15, 0.9), Math.floor(rng.next() ** 2.2 * 1.3 * sr));
   const n = filter(noise(rng, d.length), sr, 'band', 700, 0.5); for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = Math.tanh(3.2 * (d[i] + 0.8 * n[i] * Math.exp(-t / 0.22))); } filter(filter(d, sr, 'high', 380), sr, 'low', 3400); return fade(peak(d), sr, 0.4);
 }
+
+// ---- gas, up close
+/** Loops of escaping gas: thin (a crack, steady), spit (close detail: turbulence tearing at the ear), whistle (a small round hole), frost (ice ticking as metal cools). */
+export function gas(sr, kind, seconds = 5) {
+  const rng = new RNG({ thin: 301, spit: 303, whistle: 305, frost: 307 }[kind]), n = Math.floor(sr * seconds), x = Math.floor(sr * 0.5), m = n + x, d = new Float32Array(m), white = () => noise(rng, m);
+  const wander = (rate, lo, hi) => { let v = (lo + hi) / 2, to = v; const every = Math.floor(sr / rate), k = 4 / every; return (i) => { if (i % every === 0) to = rng.range(lo, hi); v += (to - v) * k; return v; }; };
+  if (kind === 'thin') { const a = filter(white(), sr, 'band', 5400, 0.7), b = filter(white(), sr, 'band', 2100, 0.8), w = wander(9, 0.75, 1); for (let i = 0; i < m; i++) d[i] = (a[i] + 0.35 * b[i]) * w(i); }
+  if (kind === 'spit') { const a = filter(white(), sr, 'high', 4200), b = filter(white(), sr, 'band', 900, 0.6), w = wander(38, 0.15, 1), s = wander(6, 0.4, 1); for (let i = 0; i < m; i++) { const g = w(i); d[i] = a[i] * g * g + 0.75 * b[i] * s(i) * (0.4 + 0.6 * g); } }
+  if (kind === 'whistle') { const a = filter(white(), sr, 'band', 2650, 22), b = filter(white(), sr, 'band', 3970, 26), c = filter(white(), sr, 'band', 5200, 0.8), w = wander(3, 0.45, 1); for (let i = 0; i < m; i++) d[i] = 2.4 * a[i] * w(i) + 1.1 * b[i] + 0.55 * c[i]; }
+  if (kind === 'frost') { const a = filter(white(), sr, 'band', 3400, 0.6), w = wander(2, 0.3, 1); for (let i = 0; i < m; i++) d[i] = 0.16 * a[i] * w(i); for (let t = 0.05; t < seconds; t += 0.02 + 0.5 * rng.next() ** 3) { const i0 = Math.floor(t * sr), f = rng.range(2600, 7800), g = 0.15 + rng.next() ** 3, l = rng.range(0.002, 0.009); for (let i = 0; i < l * 7 * sr && i0 + i < m; i++) d[i0 + i] += g * Math.exp(-i / sr / l) * (Math.sin(TAU * f * i / sr) + 0.5 * Math.sin(TAU * f * 1.63 * i / sr)); } }
+  const o = new Float32Array(n); for (let i = 0; i < n; i++) { const k = Math.min(1, i / x); o[i] = d[i] * Math.sqrt(k) + (i < x ? d[n + i] * Math.sqrt(1 - k) : 0); } return peak(o, 0.8);
+}
+
+// ---- what his hands do: cloth, skin or rubber first, then the thing itself
+/** Cloth moving: a few overlapping strokes. */
+function rustle(sr, seed, len, f = 2300, strokes = 3) { const rng = new RNG(seed * 13 + 5), d = make(sr, len + 0.04); for (let k = 0; k < strokes; k++) { const l = len * rng.range(0.35, 0.7), at = rng.range(0, len - l), s = filter(noise(rng, Math.floor(sr * l)), sr, 'band', f * rng.range(0.6, 1.5), 0.7); let g = 0.5; for (let i = 0; i < s.length; i++) { if (i % 160 === 0) g += (rng.range(0.1, 1) - g) * 0.5; s[i] *= g * Math.sin(Math.PI * i / s.length) ** 1.4; } mix(d, s, rng.range(0.5, 1), Math.floor(at * sr)); } return fade(peak(d), sr); }
+/** Something rubbed along a surface; stick makes it stutter. */
+function rub(sr, seed, len, f, { q = 1, stick = 0, rise = 0 } = {}) { const rng = new RNG(seed * 17 + 3), n = Math.floor(sr * len), a = filter(noise(rng, n), sr, 'band', f, q), b = filter(noise(rng, n), sr, 'band', f * 2.6, q), d = make(sr, len + 0.03); let ph = 0; for (let i = 0; i < n; i++) { const t = i / n; ph += (34 + 60 * t * (1 + rise)) / sr; d[i] = (a[i] * (1 - t * rise) + b[i] * (0.3 + rise * t)) * Math.sin(Math.PI * Math.min(1, t * 1.05)) ** 0.7 * (1 - stick + stick * Math.max(0, Math.sin(TAU * ph)) ** 3); } return fade(peak(d), sr); }
+/** Several finished sounds, each at its own time: [[seconds, samples, gain], ...]. */
+function layer(sr, parts) { const d = new Float32Array(Math.max(...parts.map(([t, s]) => Math.floor(t * sr) + s.length))); for (const [t, s, g] of parts) mix(d, s, g, Math.floor(t * sr)); return fade(peak(d), sr); }
+const hit = (sr, m, size, seed) => strike(sr, m, { size, seed });
+Object.assign(TAKES, {
+  cloth: (sr, s) => rustle(sr, s, 0.34 + 0.05 * s, 2100),
+  skin: (sr, s) => layer(sr, [[0, hit(sr, 'fabric', 0.55, s), 1], [0.006, rub(sr, s, 0.09, 1500), 0.35]]),
+  slide: (sr, s) => layer(sr, [[0, rub(sr, s, 0.42 + 0.06 * s, 1250, { q: 0.8 }), 1], [0.03, rub(sr, s + 9, 0.3, 3600), 0.25]]),
+  shove: (sr, s) => layer(sr, [[0, rustle(sr, s, 0.4, 1500), 0.6], [0.05, hit(sr, 'fabric', 1.2, s), 0.9], [0.055, hit(sr, 'hull', 0.8, s), 0.35], [0.12, rub(sr, s, 0.55, 520, { q: 0.5 }), 0.22]]),
+  pick: (sr, s) => layer(sr, [[0, rustle(sr, s, 0.16, 2600, 2), 0.5], [0.05, hit(sr, 'fabric', 0.5, s), 0.9]]),
+  toss: (sr, s) => layer(sr, [[0, rustle(sr, s, 0.26, 1900), 1], [0.08, rub(sr, s, 0.24, 700, { q: 0.6, rise: 0.5 }), 0.7]]),
+  blip: (sr, s) => { const d = make(sr, 0.5), f = 1180 * 2 ** (((s * 2) % 5) / 48); for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = Math.min(1, t / 0.0008) * (Math.sin(TAU * (f + 900 * Math.exp(-t / 0.012)) * t) * Math.exp(-t / 0.05) + 0.4 * Math.sin(TAU * f * 1.51 * t) * Math.exp(-t / 0.09)); } return fade(peak(d), sr); }, // a drop of water, caught
+  button: (sr, s) => layer(sr, [[0, hit(sr, 'plastic', 0.9, s), 0.5], [0.004, hit(sr, 'fabric', 0.4, s), 0.4], [0.075 + 0.006 * (s % 3), hit(sr, 'plastic', 0.6, s + 7), 0.9]]),
+  toggle: (sr, s) => layer(sr, [[0, rub(sr, s, 0.03, 3000), 0.25], [0.028, hit(sr, 'metal', 0.35, s), 0.8], [0.032, hit(sr, 'plastic', 1.3, s), 1], [0.040, hit(sr, 'hull', 0.35, s), 0.3]]),
+  key: (sr, s) => layer(sr, [...Array.from({ length: 5 }, (_, i) => [0.045 * i + 0.004 * ((i * s) % 3), hit(sr, 'metal', 0.28, s + i), 0.3 + 0.08 * i]), [0.27, hit(sr, 'metal', 0.6, s + 9), 1], [0.275, hit(sr, 'hull', 0.4, s), 0.4]]),
+  turnkey: (sr, s) => layer(sr, [[0, rub(sr, s, 0.16, 1700, { stick: 0.7 }), 0.4], [0.15, hit(sr, 'metal', 1.1, s), 0.8], [0.156, hit(sr, 'hull', 0.7, s), 1], [0.30, hit(sr, 'metal', 0.5, s + 3), 0.35]]),
+  buckle: (sr, s) => layer(sr, [[0, rustle(sr, s, 0.2, 2800, 2), 0.35], [0.16, hit(sr, 'metal', 0.42, s), 0.7], [0.19, hit(sr, 'plastic', 0.7, s), 1], [0.194, hit(sr, 'fabric', 0.8, s), 0.5]]),
+  webbing: (sr, s) => layer(sr, [[0, rub(sr, s, 0.5, 1900, { stick: 0.85, rise: 0.4 }), 1], [0.02, rustle(sr, s, 0.48, 1200), 0.35], [0.5, hit(sr, 'fabric', 0.9, s), 0.8], [0.51, hit(sr, 'plastic', 0.8, s), 0.45]]),
+  rubber: (sr, s) => { const n = Math.floor(sr * 0.6), d = make(sr, 0.62), rng = new RNG(s * 5 + 2); let ph = 0; for (let i = 0; i < n; i++) { const t = i / n; ph += (105 + 85 * Math.sin(Math.PI * t) + 10 * rng.next()) / sr; d[i] = ((ph % 1) < 0.16 ? 1 : -0.18) * Math.sin(Math.PI * t) ** 2; } filter(d, sr, 'band', 760, 1.1); return layer(sr, [[0, peak(d), 0.6], [0.05, rustle(sr, s, 0.45, 900), 0.7], [0.5, hit(sr, 'fabric', 0.7, s), 0.9]]); },
+  wheel: (sr, s) => layer(sr, [[0, rub(sr, s, 0.8, 620, { q: 5, stick: 0.6 }), 0.9], ...Array.from({ length: 5 }, (_, i) => [0.08 + i * 0.14, hit(sr, 'metal', 0.5 + 0.1 * (i % 2), s + i), 0.22]), [0.8, hit(sr, 'hull', 0.5, s), 0.7]]),
+  grind: (sr, s) => layer(sr, [[0, rub(sr, s, 0.16, 480, { q: 2.5, stick: 0.8 }), 1], [0.10, hit(sr, 'metal', 0.9, s), 0.55], [0.104, hit(sr, 'hull', 0.6, s), 0.7]]),
+  pry: (sr, s) => layer(sr, [[0, rub(sr, s, 0.45, 850, { q: 4, stick: 0.9, rise: 0.6 }), 0.8], [0.45, hit(sr, 'metal', 1.8, s), 1], [0.46, hit(sr, 'hull', 0.9, s), 0.9], [0.62, hit(sr, 'metal', 1.2, s + 4), 0.3]]),
+  thud: (sr, s) => layer(sr, [[0, hit(sr, 'hull', 1.3, s), 1], [0.002, hit(sr, 'plastic', 2.4, s), 0.5], [0.09, hit(sr, 'metal', 1.5, s), 0.18], [0.13, hit(sr, 'hull', 0.9, s + 5), 0.3]]),
+  relay: (sr, s) => layer(sr, [[0, hit(sr, 'metal', 0.6, s), 0.5], [0.003, hit(sr, 'hull', 0.6, s), 1], [0.05, hit(sr, 'metal', 0.45, s + 2), 0.3]]), // the ring takes the power, somewhere behind a panel
+  lamp: (sr, s) => { const rng = new RNG(s * 11), d = make(sr, 1.4); for (const at of [0, 0.45, 1.24]) { const i0 = Math.floor(at * sr), g = rng.range(0.6, 1); for (let i = 0; i < 0.14 * sr && i0 + i < d.length; i++) { const t = i / sr; d[i0 + i] += g * (Math.exp(-t / 0.004) * (rng.next() * 2 - 1) + 0.5 * Math.exp(-t / 0.03) * Math.sin(TAU * 3150 * t) + 0.25 * Math.sign(Math.sin(TAU * 100 * t)) * Math.exp(-t / 0.05)); } } return fade(peak(d), sr); }, // timed with the three blinks in dread.js
+  done: (sr, s) => { const d = make(sr, 0.5); for (const [at, f] of [[0, 1046.5], [0.07, 1568]]) for (let i = Math.floor(at * sr); i < d.length; i++) { const t = i / sr - at; d[i] += Math.min(1, t / 0.004) * Math.exp(-t / 0.09) * (Math.sin(TAU * f * t) + 0.15 * Math.sin(TAU * f * 2 * t + s * 0)); } return fade(peak(d), sr, 0.1); },
+});

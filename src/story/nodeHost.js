@@ -51,9 +51,9 @@ export class NodeHost {
   }
   touch(i) {
     const u = this.units, a = this.host.audio; if (u.held?.id !== i) { if (u.grab(u.list[i])) { a.play('grab'); this.sinceGrab = 0; } return; }
-    const f = u.frame(); if (f >= 0 && u.slow()) { u.tie(f); saveTied(u.list.map((b) => b.tied)); this.host.interaction.hide(); this.release(); a.once('strap-1', FRAMES[f].p, 0.4); this.host.later(() => a.play('latch', V(...FRAMES[f].p)), 0.45); this.use('tie'); } else { u.drop(); this.release(); a.play('release'); }
+    const f = u.frame(); if (f >= 0 && u.slow()) { u.tie(f); saveTied(u.list.map((b) => b.tied)); this.host.interaction.hide(); this.release(); a.play('thud', FRAMES[f].p, 0.8); this.host.later(() => a.play('webbing', FRAMES[f].p, 1.3), 0.25); this.use('tie'); } else { u.drop(); this.release(); a.play('release'); }
   }
-  stir() { const h = this.host, a = h.audio; this.units.shake(); this.props.units.forEach((_, i) => h.later(() => a.live && a.play('bump', V(...FRAMES[i].p)), 0.2 + i * 0.35)); h.sound('Something heavy has come loose', V(-7.2, 0, -5.5)); }
+  stir() { const h = this.host, a = h.audio; this.units.shake(); this.props.units.forEach((_, i) => h.later(() => a.live && a.play('thud', FRAMES[i].p), 0.2 + i * 0.35)); h.sound('Something heavy has come loose', V(-7.2, 0, -5.5)); }
   release() { if (this.host.body) this.host.body.act = null; }
   event(e) {
     const h = this.host, a = h.audio;
@@ -66,9 +66,9 @@ export class NodeHost {
     if (e.type === 'hint') h.interaction.notify(e.text, 7000);
     if (e.type === 'say') a.speak(e.text);
     if (e.type === 'click') a.once('ratchet', CRANK.toArray(), 0.22 + 0.05 * Math.sin(e.at * 90));
-    if (e.type === 'opened') { a.play('latch', CRANK); this.release(); }
-    if (e.type === 'wake') { a.play('click'); h.body?.use(this.props.screenAt); }
-    if (e.type === 'call') { a.play('click'); h.body?.use(this.props.channels[e.n - 1].at); a.speak(e.text); h.later(() => h.sound(['Static', 'Static, thinner', 'Static, and nothing under it'][this.ch?.tried.length - 1] ?? 'Static', CONSOLE), 1.6); }
+    if (e.type === 'opened') { a.play('turnkey', CRANK); this.release(); }
+    if (e.type === 'wake') { a.play('button'); h.body?.use(this.props.screenAt); }
+    if (e.type === 'call') { a.play('toggle'); h.body?.use(this.props.channels[e.n - 1].at); a.speak(e.text); h.later(() => h.sound(['Static', 'Static, thinner', 'Static, and nothing under it'][this.ch?.tried.length - 1] ?? 'Static', CONSOLE), 1.6); }
     if (e.type === 'dead') a.play('click');
   }
 

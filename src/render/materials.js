@@ -22,6 +22,7 @@ export const lighting = {
   uAmbientFallback: { value: new THREE.Vector3(0.35, 0.35, 0.33) },
   uLightScale: { value: 1.0 },
   uAO: { value: null }, uAoOn: { value: 0 }, uRt: { value: null }, uRtOn: { value: 0 }, uRtRes: { value: new THREE.Vector2(1, 1) }, // screen-space occlusion, rendered before the scene
+  uDepth: { value: null }, uDepthOn: { value: 0 }, // how far away the solid things are, drawn before the scene (vapour)
   uDetail: { value: null }, uSmudge: { value: null },
   uPowerOn: { value: 0 }, uPower: { value: Array.from({ length: MAX_ZONES }, () => new THREE.Vector3(1, 1, 1)) }, uPool: { value: Array.from({ length: MAX_ZONES }, () => new THREE.Vector4()) }, // lamps failing or turning red, room by room
 };

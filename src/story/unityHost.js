@@ -37,12 +37,12 @@ export class UnityHost {
     const h = this.host, a = h.audio;
     if (e.type === 'mission') { if (e.mission === 'end') h.chapterDone(3); else h.mission(e.mission, e.goal); }
     if (e.type === 'hint') h.interaction.notify(e.text, 6000);
-    if (e.type === 'take') { this.hand = { t: 0, what: e.what, from: null }; h.interaction.hide(); }
+    if (e.type === 'take') { a.play('cloth', null, 1.4); h.later(() => a.play(e.what === 'key' ? 'hook' : 'buckle', null, 0.6), 0.75); this.hand = { t: 0, what: e.what, from: null }; h.interaction.hide(); }
     if (e.type === 'taken') { this.ines[e.what === 'key' ? 'key' : 'spare'].visible = false; this.hand = null; if (h.body) h.body.act = null; h.player.vel.set(0, 0, 0); h.player.spin.set(0, 0, 0); }
-    if (e.type === 'play') { a.play('click'); this.down = 1; h.body?.use(V(INTERCOM.x + 0.105, INTERCOM.y - 0.058, INTERCOM.z + 0.05)); this.told = 0; h.sound('The recording starts', INTERCOM); }
+    if (e.type === 'play') { a.play('button'); this.down = 1; h.body?.use(V(INTERCOM.x + 0.105, INTERCOM.y - 0.058, INTERCOM.z + 0.05)); this.told = 0; h.sound('The recording starts', INTERCOM); }
     if (e.type === 'line') a.tape(e.who, e.text, INTERCOM.toArray());
-    if (e.type === 'stop') { a.play('click'); this.down = 1; h.sound('The recording stops'); }
-    if (e.type === 'strap') { a.once('strap-1', this.ines.belt.toArray(), 0.25); this.ines.strap(); h.sound('A strap pulled snug'); }
+    if (e.type === 'stop') { a.play('button'); this.down = 1; h.sound('The recording stops'); }
+    if (e.type === 'strap') { a.play('webbing', this.ines.belt.toArray()); this.ines.strap(); h.sound('A strap pulled snug'); }
   }
 
   update(dt) {

@@ -3,7 +3,7 @@ import { chromium } from './browser.mjs'; import fs from 'node:fs';
 const out = process.argv[2] ?? 'captures/story', from = process.argv[3] ?? '1.1'; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERROR', e.stack.slice(0, 600))); p.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) console.log('console', m.text().slice(0, 700)); });
-await p.goto('http://localhost:5173/?capture'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 45000 });
+await p.goto((process.env.GAME ?? 'http://localhost:5173/') + '?capture'); await p.waitForFunction(() => window.__iss?.ready, null, { timeout: 45000 });
 await p.evaluate((from) => { const a = __iss; a.manual = true; document.getElementById('help').classList.add('off'); a.setPose([5, 0, 0], [4, 0, 0], 78); a.log = []; a.story.start(from); const on = a.story.on.bind(a.story); a.story.on = (e) => { a.log.push(`${a.story.time.toFixed(1)}s ${e.type} ${e.mission ?? e.what ?? e.text ?? e.n ?? ''}${e.goal ? ' "' + e.goal + '"' : ''}`); on(e); };
   const THREE_ = a.player.pos.constructor, Q = a.player.quat.constructor;
   a.look = (t, k = 0.12) => { const c = a.R.camera.position, d = new THREE_(...t).sub(c).normalize(), f = new THREE_(0, 0, -1).applyQuaternion(a.player.quat); a.player.quat.premultiply(new Q().slerp(new Q().setFromUnitVectors(f, d), k)); };
