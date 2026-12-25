@@ -32,7 +32,8 @@ export class Leaks {
   }
   end() { this.gas.clear(); for (const l of this.loops ?? []) { l.body?.stop(); l.near?.stop(); } this.loops = null; }
   update(dt) {
-    const lit = this.h.unity.on && !this.h.cross.on ? 0.17 : 0.034; this.gas.lit.value.set(lit * 0.9, lit, lit * 1.12); // Unity's work lamp falls right on the frosted valve; the Lab has only the stars and what comes through its holes
+    const wide = this.h.gap.on ? 1.6 : 0.95, [lo, hi] = this.gas.walls; lo[1] = lo[2] = -wide; hi[1] = hi[2] = wide; // the pod is wider than the station's rooms
+    const lit = this.h.gap.on ? 0.60 : this.h.unity.on && !this.h.cross.on ? 0.17 : 0.034; this.gas.lit.value.set(lit * 0.9, lit, lit * 1.12); // Unity's work lamp falls right on the frosted valve; the Lab has only the stars and what comes through its holes
     const h = this.h, a = h.audio, eye = h.camera.position, pl = h.player, spots = h.cross.props?.spots;
     if (this.air() > 0 && spots?.length) { if ((this.sort = (this.sort ?? 0) - dt) < 0) { this.sort = 0.5; this.holes = [...spots].sort((p, q) => p.p.distanceToSquared(eye) - q.p.distanceToSquared(eye)).slice(0, NEAREST); } } else this.holes = null;
     if (a.live && !this.loops) this.loops = this.list.map((l) => ({ body: l.body && a.loopAt(l.body[0], l.at.toArray(), 1, 'effects', 0.55), near: l.near && a.loopAt(l.near[0], l.at.toArray(), 1, 'effects', 0.4) }));
