@@ -10,7 +10,7 @@ export function createDust(count = 500, size = 2.4) {
   g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aRand', new THREE.BufferAttribute(r, 2));
   const L = lighting, m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uEye: { value: new THREE.Vector3() }, uTime: { value: 0 }, uPx: { value: 1 }, uProbe0: L.uProbe0, uProbeMin: L.uProbeMin, uProbeSize: L.uProbeSize, uLightScale: L.uLightScale, uEarthshine: L.uEarthshine, uZoneN: L.uZoneN, uZoneMin: L.uZoneMin, uZoneMax: L.uZoneMax, uPowerOn: L.uPowerOn, uPower: L.uPower },
+    uniforms: { uEye: { value: new THREE.Vector3() }, uTime: { value: 0 }, uPx: { value: 1 }, uProbe0: L.uProbe0, uProbeMin: L.uProbeMin, uProbeSize: L.uProbeSize, uLightScale: L.uLightScale, uEarthshine: L.uEarthshine, uZoneN: L.uZoneN, uZoneMin: L.uZoneMin, uZoneMax: L.uZoneMax, uPowerOn: L.uPowerOn, uPower: L.uPower, uPool: L.uPool },
     vertexShader: `attribute vec2 aRand; uniform vec3 uEye, uProbeMin, uProbeSize, uEarthshine; uniform float uTime, uPx, uLightScale; uniform highp sampler3D uProbe0; varying vec3 vCol; ${ZONES_GLSL} ${POWER_GLSL}
       void main() {
         vec3 w = position + vec3(sin(uTime * 0.11 + aRand.x * 40.0), cos(uTime * 0.09 + aRand.y * 40.0), sin(uTime * 0.07 + aRand.x * 90.0)) * 0.12 + uTime * vec3(0.012, 0.003, 0.008);

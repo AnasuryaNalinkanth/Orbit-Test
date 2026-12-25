@@ -23,22 +23,22 @@ export const lighting = {
   uLightScale: { value: 1.0 },
   uAO: { value: null }, uAoOn: { value: 0 }, uRt: { value: null }, uRtOn: { value: 0 }, uRtRes: { value: new THREE.Vector2(1, 1) }, // screen-space occlusion, rendered before the scene
   uDetail: { value: null }, uSmudge: { value: null },
-  uPowerOn: { value: 0 }, uPower: { value: Array.from({ length: MAX_ZONES }, () => new THREE.Vector3(1, 1, 1)) }, // lamps failing or turning red, room by room
+  uPowerOn: { value: 0 }, uPower: { value: Array.from({ length: MAX_ZONES }, () => new THREE.Vector3(1, 1, 1)) }, uPool: { value: Array.from({ length: MAX_ZONES }, () => new THREE.Vector4()) }, // lamps failing or turning red, room by room
 };
 /** The colour each room's lamps have left, 1 when all is well. Costs nothing while uPowerOn is 0. Needs the zone uniforms. */
 export const POWER_GLSL = /* glsl */ `
-  uniform float uPowerOn; uniform vec3 uPower[${MAX_ZONES}];
+  uniform float uPowerOn; uniform vec3 uPower[${MAX_ZONES}]; uniform vec4 uPool[${MAX_ZONES}]; // xyz: the lamps still working in a room, w: 1 / reach squared, 0 when all of them do
   vec3 lampPower(vec3 p) {
     if (uPowerOn < 0.5) return vec3(1.0);
     float best = 1e9; vec3 c = vec3(1.0);
-    for (int i = 0; i < uZoneN; i++) { vec3 o = max(max(uZoneMin[i] - p, p - uZoneMax[i]), vec3(0.0)); float e = dot(o, o); if (e < best) { best = e; c = uPower[i]; } }
+    for (int i = 0; i < uZoneN; i++) { vec3 o = max(max(uZoneMin[i] - p, p - uZoneMax[i]), vec3(0.0)); float e = dot(o, o); if (e < best) { best = e; vec3 q = p - uPool[i].xyz; c = uPower[i] * max(0.10, exp(-dot(q, q) * uPool[i].w)); } }
     return c;
   }`;
 export const ZONES_GLSL = `uniform int uZoneN; uniform vec3 uZoneMin[${MAX_ZONES}], uZoneMax[${MAX_ZONES}];`;
 /** A plain glowing material (lamp panels) that follows its room's power. */
 export function patchLamps(mat) {
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uZoneN: lighting.uZoneN, uZoneMin: lighting.uZoneMin, uZoneMax: lighting.uZoneMax, uPowerOn: lighting.uPowerOn, uPower: lighting.uPower });
+    Object.assign(s.uniforms, { uZoneN: lighting.uZoneN, uZoneMin: lighting.uZoneMin, uZoneMax: lighting.uZoneMax, uPowerOn: lighting.uPowerOn, uPower: lighting.uPower, uPool: lighting.uPool });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + ZONES_GLSL + POWER_GLSL).replace('#include <color_vertex>', '#include <color_vertex>\nif (uPowerOn > 0.5) { vec3 lp = lampPower((modelMatrix * vec4(position, 1.0)).xyz); vColor.rgb *= lp * vec3(0.42, 0.42 * smoothstep(0.0, 0.4, lp.g / max(lp.r, 1e-5)) + 0.02, 0.42 * smoothstep(0.0, 0.4, lp.b / max(lp.r, 1e-5)) + 0.01); } // a dim lamp keeps its colour instead of burning out');
   };
   return mat;

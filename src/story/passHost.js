@@ -55,7 +55,7 @@ export class PassHost {
     if (h.leads && this.gone !== null && this.gone > 0.25 && this.gone < 4.8 && eye.y > -1.6) { const look = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, BELOW, V(0, 1, 0))); pl.quat.slerp(look, 1 - Math.exp(-dt * 2.6 * ease((this.gone - 0.25) / 0.4) * ease((4.8 - this.gone) / 0.8))); }
 
     // lights: they dip before each shake; orange climbs out of the Cupola
-    const flick = 0.86 + 0.14 * Math.sin(t * 19) * Math.sin(t * 7.3), dip = 1 - 0.82 * warn * (0.75 + 0.25 * Math.sign(Math.sin(t * 23))) - 0.35 * Math.min(1, this.kick), w = lighting.uPower.value, glow = heat * heat * flick;
+    const flick = 0.86 + 0.14 * Math.sin(t * 19) * Math.sin(t * 7.3), dip = 1 - 0.82 * warn * (0.75 + 0.25 * Math.sign(Math.sin(t * 15))) - 0.35 * Math.min(1, this.kick), w = lighting.uPower.value, glow = heat * heat * flick;
     for (const [id, k] of [['tranquility', 0.13], ['cupola', 0.30], ['unity', 0.012]]) { const z = w[h.zone(id)]; z.multiplyScalar(Math.max(0.06, dip)); z.x += k * glow; z.y += k * 0.24 * glow; z.z += k * 0.05 * glow; } h.lamp.intensity *= Math.max(0.05, dip);
     if (eye.x < -5.2) { h.fire.position.set(-7.2 + 0.12 * Math.sin(t * 5), -5.6 + 0.9 * heat, -4.5 + 0.1 * Math.sin(t * 6.1)); h.fire.color.setRGB(1, 0.30, 0.075); h.fire.distance = 16; h.fire.intensity = 34 * glow + 40 * this.flash; }
     P.update(t, heat, this.flash * 0.9, this.gone, eye);

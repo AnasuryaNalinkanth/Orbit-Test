@@ -297,7 +297,7 @@ async function main() {
 
   // ---- HUD (minimal for now)
   const hud = document.getElementById('hud');
-  const vitals = new VitalsHost({ hud, audio, player }); story.vitals = vitals.v; for (const c of story.chapters) { const event = c.event; c.event = (e) => { vitals.v.feel(e.type); event.call(c, e); }; } // every chapter's events reach his heart
+  const vitals = new VitalsHost({ hud, audio, player }); story.vitals = vitals.v; story.feels(vitals); for (const c of story.chapters) { const event = c.event; c.event = (e) => { vitals.v.feel(e.type); event.call(c, e); }; } // every chapter's events reach his heart
   api.vitals = vitals.v; const objectives = (api.objectives = new Objectives({ hud, camera: R.camera, story, player, interaction }));
   if (params.has('nohud')) hud.style.display = 'none';
   hud.insertAdjacentHTML('afterbegin', '<div id="crosshair"></div><div id="zone"></div><div id="prof"></div><div id="help"><b>W A S D R C</b> move hand-over-hand near surfaces · <b>hold Space</b> brace, release to push off · <b>right mouse</b> grip a handrail · <b>Z X</b> roll<br><b>E</b> use / inspect · <b>click</b> take or let go of floating objects · <b>G</b> show the way to Earth, or name the place you see · <b>[ ]</b> time warp · <b>Q</b> show a clue (story) · <b>H</b> hide help · <b>F3</b> profiler</div>');
